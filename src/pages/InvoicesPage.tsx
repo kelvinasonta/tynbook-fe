@@ -1,0 +1,373 @@
+import { Download, ExternalLink, FilePlus2, Loader2, Search } from 'lucide-react';
+import { useEffect, useId, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { InvoiceEmptyState } from '../components/InvoiceEmptyState';
+import { InvoiceExportModal } from '../components/InvoiceExportModal';
+import { InvoiceImportModal } from '../components/InvoiceImportModal';
+import { PageHeader } from '../components/PageHeader';
+import { Pagination } from '../components/Pagination';
+import { InvoiceStatusBadge } from '../components/StatusBadge';
+import { BTN_PRIMARY, BTN_SECONDARY, CARD_CLASS, INPUT_CLASS } from '../components/uiStyles';
+import { useAuth } from '../context/useAuth';
+import { useToast } from '../context/useToast';
+import { ApiError, apiFetch } from '../lib/api';
+import { formatDate, formatNaira, getCustomerDisplayName } from '../lib/format';
+import { orgPath } from '../lib/workspaceRoute';
+import type { Invoice, PaginationMeta } from '../types';
+
+const STATUS_TABS = ['all', 'overdue', 'partial', 'sent', 'draft', 'paid', 'void'] as const;
+
+export function InvoicesPage() {
+  const { business } = useAuth();
+  const { pushToast } = useToast();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const initialQuery = searchParams.get('search') ?? '';
+
+  const [invoices, setInvoices] = useState<Invoice[]>([]);
+  const [meta, setMeta] = useState<PaginationMeta | null>(null);
+  const [page, setPage] = useState(1);
+  const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [search, setSearch] = useState(initialQuery);
+  const [prevInitialQuery, setPrevInitialQuery] = useState(initialQuery);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [reloadTick, setReloadTick] = useState(0);
+  const searchId = useId();
+
+  if (prevInitialQuery !== initialQuery) {
+    setPrevInitialQuery(initialQuery);
+    setSearch(initialQuery);
+    setPage(1);
+  }
+
+  useEffect(() => {
+    let active = true;
+    const timer = setTimeout(() => {
+      const params = new URLSearchParams();
+      params.set('page', String(page));
+      params.set('per_page', '15');
+      if (statusFilter !== 'all') params.set('status', statusFilter);
+      if (search) params.set('search', search);
+
+      apiFetch<{ invoices: Invoice[]; meta?: PaginationMeta }>(`/invoices?${params.toString()}`)
+        .then((res) => {
+          if (!active) return;
+          setError(null);
+          setInvoices(res.invoices);
+          setMeta(res.meta ?? null);
+        })
+        .catch((err: unknown) => {
+          if (!active) return;
+          setError(err instanceof ApiError ? err.message : 'Unable to load invoices.');
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+    }, search ? 180 : 0);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [page, statusFilter, search, reloadTick]);
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Invoices"
+        subtitle="Create VAT/WHT-compliant invoices, track due dates, and manage payment settlements."
+        actions={
+          <>
+            {(loading || invoices.length > 0 || statusFilter !== 'all' || search.trim() !== '') && (
+              <button type="button" onClick={() => setExportOpen(true)} className={BTN_SECONDARY}>
+                <Download className="h-4 w-4 text-[#787D86]" /> Export
+              </button>
+            )}
+            <Link to={orgPath(business?.uuid, '/invoices/new')} className={BTN_PRIMARY}>
+              <FilePlus2 className="h-4 w-4" /> Create Invoice
+            </Link>
+          </>
+        }
+      />
+
+      {error && (
+        <div
+          role="alert"
+          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700"
+        >
+          {error}
+        </div>
+      )}
+
+      {loading && invoices.length === 0 && statusFilter === 'all' && search.trim() === '' ? (
+        <div className="flex min-h-[280px] flex-col items-center justify-center gap-2.5 px-6 py-16 text-center">
+          <Loader2 className="h-6 w-6 animate-spin text-[#0B5D38]" />
+          <p className="text-sm font-medium text-[#667085]">Loading invoices...</p>
+        </div>
+      ) : invoices.length === 0 && statusFilter === 'all' && search.trim() === '' ? (
+        <InvoiceEmptyState
+          businessUuid={business?.uuid}
+          onImportClick={() => setImportOpen(true)}
+        />
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex flex-wrap gap-1 rounded-lg border border-[#EAECF0] bg-[#F9FAFB] p-1" role="tablist" aria-label="Invoice status filter">
+          {STATUS_TABS.map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              role="tab"
+              aria-selected={statusFilter === tab}
+              onClick={() => {
+                setStatusFilter(tab);
+                setPage(1);
+              }}
+              className={`rounded-md px-3 py-1.5 text-xs font-medium capitalize transition ${
+                statusFilter === tab
+                  ? 'bg-white font-semibold text-[#101828] shadow-2xs'
+                  : 'text-[#667085] hover:text-[#101828]'
+              }`}
+            >
+              {tab}
+            </button>
+          ))}
+        </div>
+
+        <search className="relative w-full sm:w-72">
+          <label htmlFor={searchId} className="sr-only">
+            Search invoice number or client
+          </label>
+          <Search className="pointer-events-none absolute top-3 left-3 h-4 w-4 text-[#9CA3AF]" />
+          <input
+            id={searchId}
+            type="search"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+            placeholder="Search invoice # or client..."
+            className={`${INPUT_CLASS} pl-9`}
+          />
+        </search>
+      </div>
+
+      <div className={`${CARD_CLASS} overflow-hidden`}>
+        {/* Mobile Card View */}
+        <div className="divide-y divide-[#F1F2F4] md:hidden">
+          {loading ? (
+            <div className="px-4 py-10 text-center text-sm text-[#787D86]">Loading invoices...</div>
+          ) : invoices.length === 0 ? (
+            <div className="px-4 py-10 text-center text-sm text-[#787D86]">
+              No invoices match your filter.
+            </div>
+          ) : (
+            invoices.map((inv) => (
+              <div
+                key={inv.id}
+                onClick={() => navigate(orgPath(business?.uuid, `/invoices/${inv.uuid}`))}
+                className="cursor-pointer space-y-2.5 p-4 transition active:bg-[#F9FAFB]"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <Link
+                      to={orgPath(business?.uuid, `/invoices/${inv.uuid}`)}
+                      onClick={(e) => e.stopPropagation()}
+                      className="font-mono text-xs font-semibold text-[#1B212D] hover:text-[#29A073] hover:underline"
+                    >
+                      {inv.invoice_number}
+                    </Link>
+                    <p className="mt-0.5 truncate text-sm font-medium text-[#1B212D]">
+                      {getCustomerDisplayName(inv.customer)}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                    <InvoiceStatusBadge status={inv.status} />
+                    <Link
+                      to={`/i/${inv.public_token}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`Open public payment portal for ${inv.invoice_number}`}
+                      title="Open client view"
+                      className="inline-flex items-center justify-center rounded-lg border border-[#EBECEE] p-1.5 text-[#787D86] transition hover:bg-[#F8F9FA] hover:text-[#1B212D]"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </Link>
+                  </div>
+                </div>
+
+                {(inv.credit_approval_status === 'pending_approval' ||
+                  inv.credit_override_used ||
+                  inv.is_disputed) && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {inv.credit_approval_status === 'pending_approval' && (
+                      <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                        Pending Credit Approval
+                      </span>
+                    )}
+                    {inv.credit_override_used && inv.credit_approval_status !== 'pending_approval' && (
+                      <span className="inline-flex items-center rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-700">
+                        Credit Override
+                      </span>
+                    )}
+                    {inv.is_disputed && (
+                      <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800">
+                        Disputed
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                <div className="flex items-end justify-between gap-3 pt-1 text-xs">
+                  <div className="text-[#787D86] tabular-nums">
+                    <span>Due {formatDate(inv.due_date)}</span>
+                    {inv.days_overdue > 0 && (
+                      <span className="ml-1.5 font-semibold text-rose-600">
+                        ({inv.days_overdue}d late)
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-right tabular-nums">
+                    <div className="text-[11px] text-[#787D86]">
+                      Total {formatNaira(inv.net_payable_kobo)}
+                    </div>
+                    <div className="text-sm font-bold text-[#1B212D]">
+                      {formatNaira(inv.balance_kobo)}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        {/* Desktop Table View */}
+        <div tabIndex={0} role="region" aria-label="Invoices table" className="hidden overflow-x-auto md:block">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-[#EBECEE] bg-[#F8F9FA] text-xs font-semibold uppercase tracking-wide text-[#787D86]">
+              <tr>
+                <th className="px-5 py-3">Invoice #</th>
+                <th className="px-4 py-3">Customer</th>
+                <th className="px-4 py-3">Issued</th>
+                <th className="px-4 py-3">Due Date</th>
+                <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3 text-right">Net Payable</th>
+                <th className="px-4 py-3 text-right">Balance Due</th>
+                <th className="px-5 py-3 text-right">Client Link</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#F1F2F4]">
+              {loading ? (
+                <tr>
+                  <td colSpan={8} className="px-5 py-10 text-center text-[#787D86]">
+                    Loading invoices...
+                  </td>
+                </tr>
+              ) : invoices.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="px-5 py-10 text-center text-[#787D86]">
+                    No invoices match your filter.
+                  </td>
+                </tr>
+              ) : (
+                invoices.map((inv) => (
+                  <tr
+                    key={inv.id}
+                    onClick={() => navigate(orgPath(business?.uuid, `/invoices/${inv.uuid}`))}
+                    className="cursor-pointer transition hover:bg-[#FAFAFA]"
+                  >
+                    <td className="px-5 py-3.5 font-mono text-xs font-semibold text-[#1B212D]">
+                      <Link
+                        to={orgPath(business?.uuid, `/invoices/${inv.uuid}`)}
+                        onClick={(e) => e.stopPropagation()}
+                        className="hover:text-[#29A073] hover:underline"
+                      >
+                        {inv.invoice_number}
+                      </Link>
+                    </td>
+                    <td className="px-4 py-3.5 font-medium text-[#1B212D]">
+                      {getCustomerDisplayName(inv.customer)}
+                    </td>
+                    <td className="px-4 py-3.5 text-xs text-[#787D86] tabular-nums">
+                      {formatDate(inv.issue_date)}
+                    </td>
+                    <td className="px-4 py-3.5 text-xs text-[#4B5563] tabular-nums">
+                      {formatDate(inv.due_date)}
+                      {inv.days_overdue > 0 && (
+                        <span className="ml-1.5 font-semibold text-rose-600">
+                          ({inv.days_overdue}d late)
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <InvoiceStatusBadge status={inv.status} />
+                        {inv.credit_approval_status === 'pending_approval' && (
+                          <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                            Pending Credit Approval
+                          </span>
+                        )}
+                        {inv.credit_override_used && inv.credit_approval_status !== 'pending_approval' && (
+                          <span className="inline-flex items-center rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-700">
+                            Credit Override
+                          </span>
+                        )}
+                        {inv.is_disputed && (
+                          <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800">
+                            Disputed
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3.5 text-right font-medium text-[#4B5563] tabular-nums">
+                      {formatNaira(inv.net_payable_kobo)}
+                    </td>
+                    <td className="px-4 py-3.5 text-right font-bold text-[#1B212D] tabular-nums">
+                      {formatNaira(inv.balance_kobo)}
+                    </td>
+                    <td className="px-5 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
+                      <Link
+                        to={`/i/${inv.public_token}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`Open public payment portal for ${inv.invoice_number}`}
+                        title="Open client view"
+                        className="inline-flex items-center justify-center rounded-lg border border-[#EBECEE] p-1.5 text-[#787D86] transition hover:bg-[#F8F9FA] hover:text-[#1B212D]"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </Link>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+        <Pagination meta={meta} onPageChange={setPage} />
+      </div>
+        </>
+      )}
+
+      <InvoiceExportModal
+        open={exportOpen}
+        onClose={() => setExportOpen(false)}
+        defaultStatus={statusFilter}
+        defaultSearch={search}
+        onExported={(message) => pushToast({ title: message, severity: 'success' })}
+      />
+
+      <InvoiceImportModal
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        onImported={(message) => {
+          pushToast({ title: message, severity: 'success' });
+          setReloadTick((t) => t + 1);
+        }}
+      />
+    </div>
+  );
+}

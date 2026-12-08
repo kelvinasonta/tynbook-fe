@@ -1,32 +1,47 @@
-# React + TypeScript + Vite
+# Tynbook Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+React + TypeScript web application for **Tynbook** — multi-tenant business OS, invoicing, receivables, and workspace management.
 
-Currently, two official plugins are available:
+## Tech Stack
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- **Framework**: React + TypeScript
+- **Build Tool**: Vite
+- **Styling**: Tailwind CSS
+- **Linting**: Oxlint (`oxlint`)
+- **Real-Time**: Laravel Echo / Reverb WebSockets
 
-## React Compiler
+## Local Setup
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+npm install
+npm run dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+## Available Scripts
+
+```bash
+npm run dev      # Start Vite dev server (http://localhost:5173)
+npm run build    # Type-check (tsc -b) and build production bundle
+npm run lint     # Run oxlint across src/
+npm run preview  # Preview production build locally
+```
+
+## Environment Variables
+
+Configure these in `.env` (or via Docker environment):
+
+```env
+VITE_API_PROXY_TARGET=http://localhost:8000
+VITE_REVERB_APP_KEY=tynbook-local-key
+VITE_REVERB_HOST=localhost
+VITE_REVERB_PORT=8080
+VITE_REVERB_SCHEME=http
+```
+
+## License, Contributions & Security
+
+**Tynbook** is proprietary source-available software owned and operated by **Keviloq**. Public visibility of this repository does not grant permission to deploy, host, or use Tynbook in any production, commercial, or organizational setting.
+
+- **License:** You may view this code on GitHub and clone it strictly for private, local evaluation or Pull Request preparation under the terms of the [LICENSE](./LICENSE). All other uses and distributions are prohibited.
+- **Contributions:** By submitting an issue, suggestion, or Pull Request, you agree to the inbound commercial license grant in [CONTRIBUTING.md](./CONTRIBUTING.md).
+- **Security:** Do not open public issues for security vulnerabilities. Report them privately in accordance with [SECURITY.md](./SECURITY.md).

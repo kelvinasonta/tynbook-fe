@@ -1,0 +1,225 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  ApiError,
+  apiFetch,
+  getActiveOrganizationUuid,
+  getToken,
+  setActiveOrganizationUuid,
+  setToken,
+} from '../lib/api';
+import { disconnectReverb } from '../lib/reverb';
+import type { Business, OrganizationRole, OrganizationSummary, User } from '../types';
+import { AuthContext, type CreateOrganizationPayload } from './useAuth';
+
+interface AuthMeResponse {
+  user: User;
+  business: Business;
+  role?: OrganizationRole | null;
+  permissions?: string[];
+  organizations?: OrganizationSummary[];
+}
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [user, setUser] = useState<User | null>(null);
+  const [business, setBusinessState] = useState<Business | null>(null);
+  const [role, setRole] = useState<OrganizationRole | null>(null);
+  const [permissions, setPermissions] = useState<string[]>([]);
+  const [organizations, setOrganizations] = useState<OrganizationSummary[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const applyAuthPayload = useCallback((data: Partial<AuthMeResponse>) => {
+    if (data.user) setUser(data.user);
+    if (data.business) {
+      setBusinessState(data.business);
+      setActiveOrganizationUuid(data.business.uuid ?? null);
+    }
+    if (data.role !== undefined) setRole(data.role ?? null);
+    if (data.permissions) setPermissions(data.permissions);
+    if (data.organizations) setOrganizations(data.organizations);
+  }, []);
+
+  const clearAuthState = useCallback(() => {
+    disconnectReverb();
+    setToken(null);
+    setActiveOrganizationUuid(null);
+    setUser(null);
+    setBusinessState(null);
+    setRole(null);
+    setPermissions([]);
+    setOrganizations([]);
+  }, []);
+
+  const fetchMeWithRecovery = useCallback(async (): Promise<AuthMeResponse> => {
+    try {
+      return await apiFetch<AuthMeResponse>('/auth/me');
+    } catch (err) {
+      if (
+        getActiveOrganizationUuid() &&
+        err instanceof ApiError &&
+        (err.status === 403 || err.status === 404)
+      ) {
+        setActiveOrganizationUuid(null);
+        return await apiFetch<AuthMeResponse>('/auth/me');
+      }
+      throw err;
+    }
+  }, []);
+
+  const refreshMe = useCallback(async () => {
+    try {
+      const data = await fetchMeWithRecovery();
+      applyAuthPayload(data);
+    } catch {
+      clearAuthState();
+    } finally {
+      setLoading(false);
+    }
+  }, [applyAuthPayload, clearAuthState, fetchMeWithRecovery]);
+
+  useEffect(() => {
+    let active = true;
+
+    fetchMeWithRecovery()
+      .then((data) => {
+        if (!active) return;
+        applyAuthPayload(data);
+      })
+      .catch(() => {
+        if (!active) return;
+        clearAuthState();
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [applyAuthPayload, clearAuthState, fetchMeWithRecovery]);
+
+  const login = async (email: string, password: string) => {
+    const data = await apiFetch<AuthMeResponse & { token?: string }>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    });
+    setToken(data.token ?? null);
+    disconnectReverb();
+    applyAuthPayload(data);
+  };
+
+  const register = async (payload: {
+    name: string;
+    email: string;
+    password: string;
+    business_name: string;
+    phone?: string;
+    bank_name?: string;
+    account_number?: string;
+  }) => {
+    const data = await apiFetch<AuthMeResponse & { token?: string }>('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    setToken(data.token ?? null);
+    disconnectReverb();
+    applyAuthPayload(data);
+  };
+
+  const logout = async () => {
+    if (getToken()) {
+      try {
+        await apiFetch('/auth/logout', { method: 'POST' });
+      } catch {
+        // ignore
+      }
+    }
+    clearAuthState();
+  };
+
+  const setBusiness = useCallback((b: Business, nextOrgs?: OrganizationSummary[]) => {
+    setBusinessState(b);
+    setActiveOrganizationUuid(b.uuid ?? null);
+    if (nextOrgs) {
+      setOrganizations(nextOrgs);
+    } else {
+      setOrganizations((prev) =>
+        prev.map((org) => (org.id === b.id ? { ...org, ...b } : org))
+      );
+    }
+  }, []);
+
+  const switchOrganization = useCallback(async (organizationUuidOrId: string | number) => {
+    const data = await apiFetch<{
+      business: Business;
+      role: OrganizationRole;
+      permissions: string[];
+      organizations: OrganizationSummary[];
+    }>(`/organizations/${organizationUuidOrId}/switch`, {
+      method: 'POST',
+    });
+    setBusinessState(data.business);
+    setActiveOrganizationUuid(data.business.uuid ?? null);
+    setRole(data.role);
+    setPermissions(data.permissions ?? []);
+    setOrganizations(data.organizations);
+  }, []);
+
+  const createOrganization = useCallback(async (payload: CreateOrganizationPayload) => {
+    const data = await apiFetch<{
+      organization: OrganizationSummary;
+      business: Business;
+      role: OrganizationRole;
+      permissions: string[];
+      organizations: OrganizationSummary[];
+    }>('/organizations', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    setBusinessState(data.business);
+    setActiveOrganizationUuid(data.business.uuid ?? null);
+    setRole(data.role);
+    setPermissions(data.permissions ?? []);
+    setOrganizations(data.organizations);
+    return data.organization;
+  }, []);
+
+  const hasPermission = useCallback(
+    (key: string) => {
+      if (role === 'owner') return true;
+      return permissions.includes(key);
+    },
+    [role, permissions]
+  );
+
+  const hasAnyPermission = useCallback(
+    (keys: string[]) => {
+      if (role === 'owner') return true;
+      return keys.some((k) => permissions.includes(k));
+    },
+    [role, permissions]
+  );
+
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        business,
+        role,
+        permissions,
+        organizations,
+        loading,
+        hasPermission,
+        hasAnyPermission,
+        login,
+        register,
+        logout,
+        refreshMe,
+        setBusiness,
+        switchOrganization,
+        createOrganization,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+}
