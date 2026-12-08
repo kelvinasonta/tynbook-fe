@@ -1,0 +1,872 @@
+import {
+  ArrowRightCircle,
+  CheckCircle2,
+  Download,
+  ExternalLink,
+  FilePlus2,
+  Loader2,
+  Mail,
+  Search,
+  Send,
+  Upload,
+  X,
+  XCircle,
+} from 'lucide-react';
+import { useEffect, useId, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { DocumentHeader } from '../components/DocumentHeader';
+import { ModalDialog } from '../components/ModalDialog';
+import { PageHeader } from '../components/PageHeader';
+import { Pagination } from '../components/Pagination';
+import { QuoteEmptyState } from '../components/QuoteEmptyState';
+import { QuoteImportModal } from '../components/QuoteImportModal';
+import {
+  BTN_MINT,
+  BTN_PRIMARY,
+  BTN_SECONDARY,
+  CARD_CLASS,
+  INPUT_CLASS,
+  LABEL_CLASS,
+  SUBTLE_PANEL_CLASS,
+} from '../components/uiStyles';
+import { useAuth } from '../context/useAuth';
+import { useToast } from '../context/useToast';
+import { apiFetch, ApiError, downloadAuthorizedExport } from '../lib/api';
+import { formatDate, formatNaira, getCustomerDisplayName } from '../lib/format';
+import { orgPath } from '../lib/workspaceRoute';
+import type { ApprovalStatus, CreditCheckResult, Customer, Invoice, PaginationMeta } from '../types';
+
+const APPROVAL_STYLES: Record<ApprovalStatus, string> = {
+  pending: 'bg-[#F8F9FA] text-[#4B5563] border-[#EBECEE]',
+  sent: 'bg-sky-50 text-sky-700 border-sky-200',
+  approved: 'bg-[#F1FBEF] text-[#1E7E45] border-[#CDEFD2]',
+  rejected: 'bg-rose-50 text-rose-700 border-rose-200',
+  converted: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+};
+
+function ApprovalStageBadge({ status }: { status?: ApprovalStatus }) {
+  const s = status ?? 'pending';
+  return (
+    <span
+      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold capitalize ${APPROVAL_STYLES[s]}`}
+    >
+      {s}
+    </span>
+  );
+}
+
+export function QuotesPage() {
+  const { business } = useAuth();
+  const { pushToast } = useToast();
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const customerUuid = searchParams.get('customer') ?? '';
+  const [customerFilter, setCustomerFilter] = useState<{ uuid: string; label: string } | null>(
+    null
+  );
+  const [customerLookupDone, setCustomerLookupDone] = useState(!customerUuid);
+  const [prevCustomerUuid, setPrevCustomerUuid] = useState(customerUuid);
+  const [quotes, setQuotes] = useState<Invoice[]>([]);
+  const [meta, setMeta] = useState<PaginationMeta | null>(null);
+  const [page, setPage] = useState(1);
+  if (prevCustomerUuid !== customerUuid) {
+    setPrevCustomerUuid(customerUuid);
+    setCustomerFilter(null);
+    setCustomerLookupDone(!customerUuid);
+    setPage(1);
+  }
+  const [search, setSearch] = useState('');
+  const [docTypeFilter, setDocTypeFilter] = useState<'all' | 'quotation' | 'proforma'>('all');
+  const [stageFilter, setStageFilter] = useState<'all' | ApprovalStatus>('all');
+  const [loading, setLoading] = useState(true);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [selectedDetail, setSelectedDetail] = useState<Invoice | null>(null);
+  const [acting, setActing] = useState(false);
+  const [showRejectModal, setShowRejectModal] = useState(false);
+  const [rejectReason, setRejectReason] = useState('');
+  const [creditModal, setCreditModal] = useState<{
+    quoteId: number;
+    message: string;
+    credit_check: CreditCheckResult;
+    can_override: boolean;
+    requires_owner_approval: boolean;
+  } | null>(null);
+  const [creditReason, setCreditReason] = useState('');
+  const [importOpen, setImportOpen] = useState(false);
+  const [reloadTick, setReloadTick] = useState(0);
+  const searchId = useId();
+  const rejectReasonId = useId();
+  const creditReasonId = useId();
+
+  useEffect(() => {
+    if (!customerUuid) return;
+    let active = true;
+    apiFetch<{ customer: Customer }>(`/customers/${customerUuid}`)
+      .then((res) => {
+        if (!active) return;
+        setCustomerFilter({
+          uuid: res.customer.uuid,
+          label: getCustomerDisplayName(res.customer),
+        });
+      })
+      .catch(() => {
+        if (!active) return;
+        setCustomerFilter(null);
+      })
+      .finally(() => {
+        if (active) setCustomerLookupDone(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [customerUuid]);
+
+  useEffect(() => {
+    if (customerUuid && !customerLookupDone) return;
+    let active = true;
+    const timer = setTimeout(() => {
+      const params = new URLSearchParams();
+      params.set('page', String(page));
+      params.set('per_page', '15');
+      if (docTypeFilter !== 'all') params.set('document_type', docTypeFilter);
+      if (stageFilter !== 'all') params.set('approval_status', stageFilter);
+      const effectiveSearch = search.trim() || customerFilter?.label || '';
+      if (effectiveSearch) params.set('search', effectiveSearch);
+
+      apiFetch<{ quotes: Invoice[]; meta?: PaginationMeta }>(`/quotes?${params.toString()}`)
+        .then((res) => {
+          if (!active) return;
+          const filtered = customerUuid
+            ? res.quotes.filter((q) => q.customer?.uuid === customerUuid)
+            : res.quotes;
+          setQuotes(filtered);
+          setMeta(res.meta ?? null);
+          setSelectedId((prev) => {
+            if (prev && filtered.some((q) => q.id === prev)) return prev;
+            return filtered[0]?.id ?? null;
+          });
+        })
+        .catch((err: unknown) => {
+          if (!active) return;
+          pushToast({
+            title: err instanceof ApiError ? err.message : 'Unable to load quotes and proformas.',
+            severity: 'error',
+          });
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+    }, 180);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [page, search, docTypeFilter, stageFilter, reloadTick, customerUuid, customerLookupDone, customerFilter?.label, pushToast]);
+
+  useEffect(() => {
+    const selectedQuote = quotes.find((q) => q.id === selectedId);
+    if (!selectedQuote?.uuid) return;
+    let active = true;
+    apiFetch<{ quote: Invoice }>(`/quotes/${selectedQuote.uuid}`)
+      .then((res) => {
+        if (active) setSelectedDetail(res.quote);
+      })
+      .catch(() => {
+        if (active) setSelectedDetail(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [selectedId, quotes, reloadTick]);
+
+  const activeQuote =
+    selectedDetail && selectedDetail.id === selectedId
+      ? selectedDetail
+      : quotes.find((q) => q.id === selectedId) ?? null;
+
+  const handleSendQuote = async (quoteId: number, withEmail: boolean) => {
+    const target = quotes.find((q) => q.id === quoteId) ?? activeQuote;
+    const key = target?.uuid ?? String(quoteId);
+    setActing(true);
+    try {
+      const res = await apiFetch<{ quote: Invoice; email_sent: boolean }>(
+        `/quotes/${key}/send`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ send_email: withEmail }),
+        }
+      );
+      setSelectedDetail(res.quote);
+      pushToast({
+        title: withEmail
+          ? res.email_sent
+            ? 'Quote marked sent and emailed with PDF attachment.'
+            : 'Quote marked sent (email queued/logged).'
+          : 'Quote marked as sent.',
+        severity: withEmail && !res.email_sent ? 'info' : 'success',
+      });
+      setReloadTick((t) => t + 1);
+    } catch (err) {
+      pushToast({
+        title: err instanceof ApiError ? err.message : 'Unable to send quote.',
+        severity: 'error',
+      });
+    } finally {
+      setActing(false);
+    }
+  };
+
+  const handleApproveQuote = async (quoteId: number) => {
+    const target = quotes.find((q) => q.id === quoteId) ?? activeQuote;
+    const key = target?.uuid ?? String(quoteId);
+    setActing(true);
+    try {
+      const res = await apiFetch<{ quote: Invoice }>(`/quotes/${key}/approve`, {
+        method: 'POST',
+      });
+      setSelectedDetail(res.quote);
+      pushToast({
+        title: 'Quote approved and ready for invoice conversion.',
+        severity: 'success',
+      });
+      setReloadTick((t) => t + 1);
+    } catch (err) {
+      pushToast({
+        title: err instanceof ApiError ? err.message : 'Unable to approve quote.',
+        severity: 'error',
+      });
+    } finally {
+      setActing(false);
+    }
+  };
+
+  const handleRejectQuote = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeQuote) return;
+    setActing(true);
+    try {
+      const res = await apiFetch<{ quote: Invoice }>(`/quotes/${activeQuote.uuid}/reject`, {
+        method: 'POST',
+        body: JSON.stringify({ reason: rejectReason.trim() || 'Declined by client' }),
+      });
+      setSelectedDetail(res.quote);
+      setShowRejectModal(false);
+      setRejectReason('');
+      pushToast({ title: 'Quote marked as rejected.', severity: 'info' });
+      setReloadTick((t) => t + 1);
+    } catch (err) {
+      pushToast({
+        title: err instanceof ApiError ? err.message : 'Unable to reject quote.',
+        severity: 'error',
+      });
+    } finally {
+      setActing(false);
+    }
+  };
+
+  const handleConvertToInvoice = async (
+    quoteId: number,
+    options?: { credit_override?: boolean; request_owner_approval?: boolean; credit_override_reason?: string }
+  ) => {
+    const target = quotes.find((q) => q.id === quoteId) ?? activeQuote;
+    const key = target?.uuid ?? String(quoteId);
+    setActing(true);
+    try {
+      const res = await apiFetch<{ invoice: Invoice }>(`/quotes/${key}/convert`, {
+        method: 'POST',
+        body: options ? JSON.stringify(options) : undefined,
+      });
+      setCreditModal(null);
+      setCreditReason('');
+      setReloadTick((t) => t + 1);
+      navigate(orgPath(business?.uuid, `/invoices/${res.invoice.uuid}`));
+    } catch (err) {
+      if (err instanceof ApiError && err.data?.code === 'CREDIT_LIMIT_EXCEEDED' && err.data?.credit_check) {
+        setCreditModal({
+          quoteId,
+          message: err.message,
+          credit_check: err.data.credit_check as CreditCheckResult,
+          can_override: Boolean(err.data.can_override),
+          requires_owner_approval: Boolean(err.data.requires_owner_approval),
+        });
+      } else {
+        pushToast({
+          title: err instanceof ApiError ? err.message : 'Unable to convert quote to invoice.',
+          severity: 'error',
+        });
+      }
+    } finally {
+      setActing(false);
+    }
+  };
+
+  const handleDownloadPdf = async (quote: Invoice) => {
+    try {
+      await downloadAuthorizedExport(
+        `/invoices/${quote.uuid}/pdf`,
+        `${quote.invoice_number.toLowerCase()}.pdf`
+      );
+    } catch {
+      // Download failed silently as before
+    }
+  };
+
+  const isLocked =
+    activeQuote?.approval_status === 'converted' || activeQuote?.approval_status === 'rejected';
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Quotes & Proformas"
+        subtitle="Send formal quotations and proforma invoices, track client approvals, and convert to invoices with one click."
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => setImportOpen(true)} className={BTN_SECONDARY}>
+              <Upload className="h-4 w-4 text-[#787D86]" /> Import
+            </button>
+            <Link to={orgPath(business?.uuid, '/proformas/new')} className={BTN_SECONDARY}>
+              <FilePlus2 className="h-4 w-4 text-[#29A073]" /> New Proforma
+            </Link>
+            <Link to={orgPath(business?.uuid, '/quotes/new')} className={BTN_PRIMARY}>
+              <FilePlus2 className="h-4 w-4" /> New Quotation
+            </Link>
+          </div>
+        }
+      />
+
+      {loading &&
+      quotes.length === 0 &&
+      docTypeFilter === 'all' &&
+      stageFilter === 'all' &&
+      !customerUuid &&
+      search.trim() === '' ? (
+        <div className="flex min-h-[280px] flex-col items-center justify-center gap-2.5 px-6 py-16 text-center">
+          <Loader2 className="h-6 w-6 animate-spin text-[#0B5D38]" />
+          <p className="text-sm font-medium text-[#667085]">Loading quotes &amp; proformas...</p>
+        </div>
+      ) : quotes.length === 0 &&
+        docTypeFilter === 'all' &&
+        stageFilter === 'all' &&
+        !customerUuid &&
+        search.trim() === '' ? (
+        <QuoteEmptyState businessUuid={business?.uuid} onImportClick={() => setImportOpen(true)} />
+      ) : (
+        <>
+          {/* Search & Filters */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex max-w-full flex-wrap rounded-xl border border-[#EBECEE] bg-white p-1">
+            {(
+              [
+                { id: 'all', label: 'All Docs' },
+                { id: 'quotation', label: 'Quotations' },
+                { id: 'proforma', label: 'Proformas' },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  setDocTypeFilter(tab.id);
+                  setPage(1);
+                }}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                  docTypeFilter === tab.id
+                    ? 'bg-[#1B212D] text-white'
+                    : 'text-[#787D86] hover:text-[#1B212D]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          <select
+            aria-label="Filter by approval stage"
+            value={stageFilter}
+            onChange={(e) => {
+              setStageFilter(e.target.value as typeof stageFilter);
+              setPage(1);
+            }}
+            className="rounded-xl border border-[#EBECEE] bg-white px-3 py-2 text-xs font-semibold text-[#1B212D]"
+          >
+            <option value="all">All Stages</option>
+            <option value="pending">Pending</option>
+            <option value="sent">Sent</option>
+            <option value="approved">Approved</option>
+            <option value="rejected">Rejected</option>
+            <option value="converted">Converted</option>
+          </select>
+
+          {customerUuid && (
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-[#CDE7D8] bg-[#F4FBF7] px-3 py-1 text-xs font-medium text-[#0B5D38]">
+              <span>Customer: {customerFilter?.label ?? customerUuid}</span>
+              <button
+                type="button"
+                aria-label="Clear customer filter"
+                onClick={() => {
+                  const next = new URLSearchParams(searchParams);
+                  next.delete('customer');
+                  setSearchParams(next, { replace: true });
+                  setPage(1);
+                }}
+                className="rounded-full p-0.5 hover:bg-[#E7F5ED]"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </div>
+          )}
+        </div>
+
+        <search className="relative w-full max-w-xs">
+          <label htmlFor={searchId} className="sr-only">
+            Search quotes and proformas
+          </label>
+          <Search className="pointer-events-none absolute top-3 left-3 h-4 w-4 text-[#9CA3AF]" />
+          <input
+            id={searchId}
+            type="search"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+            placeholder="Search #, LPO, or client..."
+            className={`${INPUT_CLASS} pl-9`}
+          />
+        </search>
+      </div>
+
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_390px]">
+        {/* Quotes Table */}
+        <div className={`${CARD_CLASS} min-w-0 overflow-hidden`}>
+          <div className="divide-y divide-[#F1F2F4] md:hidden">
+            {loading ? (
+              <div className="px-4 py-10 text-center text-sm text-[#787D86]">
+                Loading quotes &amp; proformas...
+              </div>
+            ) : quotes.length === 0 ? (
+              <div className="px-4 py-10 text-center text-sm text-[#787D86]">
+                No quotations or proformas match this filter yet.
+              </div>
+            ) : (
+              quotes.map((q) => {
+                const isSelected = activeQuote?.id === q.id;
+                return (
+                  <div
+                    key={q.id}
+                    onClick={() => setSelectedId(q.id)}
+                    className={`cursor-pointer space-y-2 p-4 transition ${
+                      isSelected ? 'bg-[#F1FBEF]/60' : 'active:bg-[#FAFAFA]'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="font-mono text-xs font-semibold text-[#1B212D]">
+                          {q.invoice_number}
+                        </div>
+                        <div className="mt-0.5 truncate text-sm font-medium text-[#1B212D]">
+                          {getCustomerDisplayName(q.customer)}
+                        </div>
+                      </div>
+                      <ApprovalStageBadge status={q.approval_status} />
+                    </div>
+                    <div className="flex items-center justify-between text-xs tabular-nums">
+                      <span className="text-[#787D86]">
+                        {q.document_type === 'proforma' ? 'Proforma' : 'Quotation'} · Valid{' '}
+                        {formatDate(q.due_date)}
+                      </span>
+                      <span className="font-bold text-[#1B212D]">
+                        {formatNaira(q.net_payable_kobo)}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          <div tabIndex={0} role="region" aria-label="Quotations and proformas" className="hidden overflow-x-auto md:block">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-[#EBECEE] bg-[#F8F9FA] text-xs font-semibold uppercase tracking-wide text-[#787D86]">
+                <tr>
+                  <th className="px-5 py-3">Document #</th>
+                  <th className="px-4 py-3">Customer</th>
+                  <th className="px-4 py-3">Valid Until</th>
+                  <th className="px-4 py-3">Stage</th>
+                  <th className="px-5 py-3 text-right">Estimate Total</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#F1F2F4]">
+                {loading ? (
+                  <tr>
+                    <td colSpan={5} className="px-5 py-10 text-center text-[#787D86]">
+                      Loading quotes &amp; proformas...
+                    </td>
+                  </tr>
+                ) : quotes.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="px-5 py-10 text-center text-[#787D86]">
+                      No quotations or proformas match this filter yet.
+                    </td>
+                  </tr>
+                ) : (
+                  quotes.map((q) => {
+                    const isSelected = activeQuote?.id === q.id;
+                    return (
+                      <tr
+                        key={q.id}
+                        onClick={() => setSelectedId(q.id)}
+                        className={`cursor-pointer transition ${
+                          isSelected ? 'bg-[#F1FBEF]/60' : 'hover:bg-[#FAFAFA]'
+                        }`}
+                      >
+                        <td className="px-5 py-3.5">
+                          <div className="font-mono text-xs font-semibold text-[#1B212D]">
+                            {q.invoice_number}
+                          </div>
+                          <div className="mt-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#787D86]">
+                            {q.document_type === 'proforma' ? 'Proforma' : 'Quotation'}
+                            {q.lpo_number ? ` · LPO ${q.lpo_number}` : ''}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3.5 font-medium text-[#1B212D]">
+                          {getCustomerDisplayName(q.customer)}
+                        </td>
+                        <td className="px-4 py-3.5 text-xs text-[#787D86] tabular-nums">
+                          {formatDate(q.due_date)}
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <ApprovalStageBadge status={q.approval_status} />
+                        </td>
+                        <td className="px-5 py-3.5 text-right font-bold text-[#1B212D] tabular-nums">
+                          {formatNaira(q.net_payable_kobo)}
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+          <Pagination meta={meta} onPageChange={setPage} />
+        </div>
+
+        {/* Contextual Right-Side Quote Preview & Workflow */}
+        <aside className="min-w-0">
+          {activeQuote ? (
+            <div className={`${CARD_CLASS} min-w-0 space-y-5 p-4 sm:p-5`}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <h2 className="text-sm font-bold text-[#1B212D]">
+                    {activeQuote.document_type === 'proforma' ? 'Proforma' : 'Quotation'} Preview
+                  </h2>
+                  <ApprovalStageBadge status={activeQuote.approval_status} />
+                </div>
+                <Link
+                  to={orgPath(business?.uuid, `/invoices/${activeQuote.uuid}`)}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#29A073] hover:underline"
+                >
+                  Full sheet <ExternalLink className="h-3 w-3" />
+                </Link>
+              </div>
+
+              <DocumentHeader
+                business={business}
+                documentLabel={
+                  activeQuote.document_type === 'proforma' ? 'PROFORMA' : 'QUOTATION'
+                }
+                documentNumber={activeQuote.invoice_number}
+                compact
+              />
+
+              <div className={`${SUBTLE_PANEL_CLASS} space-y-1 p-3.5 text-xs`}>
+                <div className="font-semibold text-[#1B212D]">
+                  {getCustomerDisplayName(activeQuote.customer)}
+                </div>
+                <div className="text-[#787D86] tabular-nums">
+                  Issued {formatDate(activeQuote.issue_date)} · Valid until{' '}
+                  {formatDate(activeQuote.due_date)}
+                </div>
+                {activeQuote.lpo_number && (
+                  <div className="font-mono text-[#1B212D]">LPO: {activeQuote.lpo_number}</div>
+                )}
+                {activeQuote.internal_approval_ref && (
+                  <div className="font-mono text-[#787D86]">
+                    Approval Ref: {activeQuote.internal_approval_ref}
+                  </div>
+                )}
+              </div>
+
+              {activeQuote.approval_status === 'rejected' && activeQuote.rejected_reason && (
+                <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">
+                  <strong>Rejected:</strong> {activeQuote.rejected_reason}
+                </div>
+              )}
+
+              {activeQuote.converted_invoice && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-xs text-indigo-800">
+                  <span>
+                    Converted to{' '}
+                    <strong className="font-mono">
+                      {activeQuote.converted_invoice.invoice_number}
+                    </strong>
+                  </span>
+                  <Link
+                    to={orgPath(
+                      business?.uuid,
+                      `/invoices/${activeQuote.converted_invoice.uuid ?? activeQuote.converted_invoice.id}`
+                    )}
+                    className="font-semibold underline"
+                  >
+                    Open Invoice →
+                  </Link>
+                </div>
+              )}
+
+              {activeQuote.items && activeQuote.items.length > 0 && (
+                <div className="space-y-2 border-t border-[#F1F2F4] pt-3 text-xs">
+                  {activeQuote.items.map((it) => (
+                    <div key={it.id} className="flex justify-between gap-3">
+                      <span className="truncate text-[#4B5563]">
+                        {it.quantity}× {it.description}
+                      </span>
+                      <span className="shrink-0 font-semibold text-[#1B212D] tabular-nums">
+                        {formatNaira(it.line_total_kobo ?? 0)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="space-y-1 border-t border-[#EBECEE] pt-3 text-xs">
+                {(activeQuote.discount_kobo ?? 0) > 0 && (
+                  <div className="flex justify-between text-[#787D86]">
+                    <span>Discount</span>
+                    <span className="tabular-nums">
+                      -{formatNaira(activeQuote.discount_kobo ?? 0)}
+                    </span>
+                  </div>
+                )}
+                <div className="flex items-center justify-between text-sm font-bold text-[#1B212D]">
+                  <span>Quoted Net Payable</span>
+                  <span className="tabular-nums">{formatNaira(activeQuote.net_payable_kobo)}</span>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                {!isLocked && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={acting}
+                      onClick={() => void handleConvertToInvoice(activeQuote.id)}
+                      className={`${BTN_PRIMARY} w-full`}
+                    >
+                      <ArrowRightCircle className="h-4 w-4" />
+                      {acting ? 'Processing...' : 'Convert to Invoice'}
+                    </button>
+
+                    <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
+                      {activeQuote.approval_status !== 'approved' && (
+                        <button
+                          type="button"
+                          disabled={acting}
+                          onClick={() => void handleApproveQuote(activeQuote.id)}
+                          className={BTN_MINT}
+                        >
+                          <CheckCircle2 className="h-4 w-4" /> Approve
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        disabled={acting}
+                        onClick={() => void handleSendQuote(activeQuote.id, true)}
+                        className={BTN_SECONDARY}
+                      >
+                        <Mail className="h-4 w-4 text-[#29A073]" /> Send Email
+                      </button>
+                      {activeQuote.approval_status === 'pending' && (
+                        <button
+                          type="button"
+                          disabled={acting}
+                          onClick={() => void handleSendQuote(activeQuote.id, false)}
+                          className={BTN_SECONDARY}
+                        >
+                          <Send className="h-4 w-4 text-[#787D86]" /> Mark Sent
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        disabled={acting}
+                        onClick={() => setShowRejectModal(true)}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-rose-200 bg-white px-3 py-2 text-xs font-semibold text-rose-600 transition hover:bg-rose-50"
+                      >
+                        <XCircle className="h-3.5 w-3.5" /> Reject
+                      </button>
+                    </div>
+                  </>
+                )}
+
+                <div className="grid grid-cols-1 gap-2 pt-1 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    onClick={() => void handleDownloadPdf(activeQuote)}
+                    className={BTN_SECONDARY}
+                  >
+                    <Download className="h-4 w-4 text-[#787D86]" /> Download PDF
+                  </button>
+                  <Link to={orgPath(business?.uuid, `/invoices/${activeQuote.uuid}`)} className={BTN_SECONDARY}>
+                    Open Full Preview
+                  </Link>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className={`${CARD_CLASS} p-6 text-center text-xs text-[#787D86]`}>
+              Select a quotation or proforma invoice to preview details, approve/reject, or convert into a formal invoice.
+            </div>
+          )}
+        </aside>
+      </div>
+        </>
+      )}
+
+      {/* Reject Reason Dialog */}
+      <ModalDialog
+        open={showRejectModal}
+        onClose={() => setShowRejectModal(false)}
+        title="Reject Quotation / Proforma"
+        subtitle={`Record the reason ${activeQuote?.invoice_number ?? ''} was declined.`}
+        maxWidthClass="max-w-md"
+      >
+        <form onSubmit={handleRejectQuote} className="space-y-4">
+          <div>
+            <label htmlFor={rejectReasonId} className={LABEL_CLASS}>
+              Rejection Reason *
+            </label>
+            <textarea
+              id={rejectReasonId}
+              required
+              rows={3}
+              value={rejectReason}
+              onChange={(e) => setRejectReason(e.target.value)}
+              placeholder="e.g. Budget revised, pricing adjusted, or scope deferred to next quarter."
+              className={INPUT_CLASS}
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => setShowRejectModal(false)} className={BTN_SECONDARY}>
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={acting}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700"
+            >
+              Confirm Rejection
+            </button>
+          </div>
+        </form>
+      </ModalDialog>
+
+      {/* Credit Limit Exceeded on Conversion Modal */}
+      <ModalDialog
+        open={creditModal !== null}
+        onClose={() => setCreditModal(null)}
+        title="Credit Limit Exceeded on Conversion"
+        subtitle={creditModal?.message}
+        maxWidthClass="max-w-md"
+      >
+        {creditModal && (
+          <div className="space-y-4 text-xs">
+            <div className="space-y-1 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-amber-950 tabular-nums">
+              <div className="flex justify-between">
+                <span>Current Exposure</span>
+                <span className="font-semibold">
+                  {formatNaira(creditModal.credit_check.outstanding_exposure_kobo)}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span>Projected Total</span>
+                <span className="font-bold">
+                  {formatNaira(creditModal.credit_check.projected_exposure_kobo)}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span>Customer Limit</span>
+                <span>{formatNaira(creditModal.credit_check.credit_limit_kobo)}</span>
+              </div>
+              <div className="flex justify-between font-bold text-rose-700">
+                <span>Excess</span>
+                <span>+{formatNaira(creditModal.credit_check.excess_kobo)}</span>
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor={creditReasonId} className={LABEL_CLASS}>
+                Override / Owner Approval Reason *
+              </label>
+              <textarea
+                id={creditReasonId}
+                rows={3}
+                value={creditReason}
+                onChange={(e) => setCreditReason(e.target.value)}
+                placeholder="Provide justification for overriding credit limit or requesting owner sign-off..."
+                className={INPUT_CLASS}
+              />
+            </div>
+
+            <div className="flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setCreditModal(null)}
+                className={BTN_SECONDARY}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={acting || !creditReason.trim()}
+                onClick={() =>
+                  void handleConvertToInvoice(creditModal.quoteId, {
+                    request_owner_approval: true,
+                    credit_override_reason: creditReason.trim(),
+                  })
+                }
+                className={BTN_SECONDARY}
+              >
+                Submit for Owner Approval
+              </button>
+              {creditModal.can_override && (
+                <button
+                  type="button"
+                  disabled={acting || !creditReason.trim()}
+                  onClick={() =>
+                    void handleConvertToInvoice(creditModal.quoteId, {
+                      credit_override: true,
+                      credit_override_reason: creditReason.trim(),
+                    })
+                  }
+                  className={BTN_PRIMARY}
+                >
+                  Authorize Override &amp; Convert
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+      </ModalDialog>
+
+      <QuoteImportModal
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        onImported={(message) => {
+          pushToast({ title: message, severity: 'success' });
+          setReloadTick((t) => t + 1);
+        }}
+      />
+    </div>
+  );
+}

@@ -1,0 +1,767 @@
+import {
+  AlertTriangle,
+  ArrowUpRight,
+  Clock,
+  Download,
+  FilePlus2,
+  MessageCircle,
+  Scale,
+  Search,
+  Users,
+} from 'lucide-react';
+import { useEffect, useId, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { UserAvatar } from '../components/BrandMark';
+import { ExportFormatModal, type SpreadsheetExportFormat } from '../components/ExportFormatModal';
+import { PageHeader } from '../components/PageHeader';
+import { Pagination } from '../components/Pagination';
+import { InvoiceStatusBadge } from '../components/StatusBadge';
+import {
+  BTN_MINT,
+  BTN_PRIMARY,
+  BTN_SECONDARY,
+  CARD_CLASS,
+  INPUT_CLASS,
+  SUBTLE_PANEL_CLASS,
+} from '../components/uiStyles';
+import { useAuth } from '../context/useAuth';
+import { useToast } from '../context/useToast';
+import { apiFetch, ApiError, downloadAuthorizedExport } from '../lib/api';
+import { formatDate, formatNaira, getCustomerDisplayName } from '../lib/format';
+import { orgPath } from '../lib/workspaceRoute';
+import type {
+  DebtorLedgerSummary,
+  DebtorRow,
+  DebtorStatementResponse,
+  PaginationMeta,
+} from '../types';
+
+const BUCKET_FILTERS = [
+  { key: 'all', label: 'All Open' },
+  { key: 'overdue', label: 'Overdue Only' },
+  { key: 'current', label: 'Current' },
+  { key: 'days_1_30', label: '1–30d Late' },
+  { key: 'days_31_60', label: '31–60d Late' },
+  { key: 'days_60_plus', label: '60+d Late' },
+] as const;
+
+type BucketFilterKey = (typeof BUCKET_FILTERS)[number]['key'];
+type SortKey = 'overdue_desc' | 'balance_desc' | 'oldest_desc' | 'name_asc';
+
+export function DebtorsPage() {
+  const { business } = useAuth();
+  const { pushToast } = useToast();
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialCustomerUuid = searchParams.get('customer') || searchParams.get('customerId') || null;
+
+  const [summary, setSummary] = useState<DebtorLedgerSummary | null>(null);
+  const [debtors, setDebtors] = useState<DebtorRow[]>([]);
+  const [meta, setMeta] = useState<PaginationMeta | null>(null);
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState('');
+  const [bucket, setBucket] = useState<BucketFilterKey>('all');
+  const [sort, setSort] = useState<SortKey>('overdue_desc');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const [selectedUuid, setSelectedUuid] = useState<string | null>(initialCustomerUuid);
+  const [inspectorTab, setInspectorTab] = useState<'open' | 'statement'>('open');
+  const [loadedStatement, setLoadedStatement] = useState<{
+    customerUuid: string;
+    data: DebtorStatementResponse | null;
+  } | null>(null);
+  const [chasingInvoiceUuid, setChasingInvoiceUuid] = useState<string | null>(null);
+
+  const searchId = useId();
+  const sortId = useId();
+
+  useEffect(() => {
+    let active = true;
+    const timer = setTimeout(() => {
+      setError(null);
+      const params = new URLSearchParams();
+      params.set('page', String(page));
+      params.set('per_page', '15');
+      params.set('bucket', bucket);
+      params.set('sort', sort);
+      if (search) params.set('search', search);
+
+      apiFetch<{ summary: DebtorLedgerSummary; debtors: DebtorRow[]; meta?: PaginationMeta }>(
+        `/debtors?${params.toString()}`,
+      )
+        .then((res) => {
+          if (!active) return;
+          setSummary(res.summary);
+          setDebtors(res.debtors);
+          setMeta(res.meta ?? null);
+          setSelectedUuid((prev) => {
+            if (prev && res.debtors.some((d) => d.customer_uuid === prev)) return prev;
+            if (initialCustomerUuid && res.debtors.some((d) => d.customer_uuid === initialCustomerUuid)) {
+              return initialCustomerUuid;
+            }
+            return res.debtors[0]?.customer_uuid ?? prev ?? null;
+          });
+        })
+        .catch((err) => {
+          if (!active) return;
+          setError(err instanceof ApiError ? err.message : 'Unable to load debtor ledger.');
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+    }, 180);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [page, search, bucket, sort, initialCustomerUuid]);
+
+  useEffect(() => {
+    if (!selectedUuid) return;
+
+    let active = true;
+
+    apiFetch<DebtorStatementResponse>(`/debtors/${selectedUuid}/statement`)
+      .then((res) => {
+        if (!active) return;
+        setLoadedStatement({ customerUuid: selectedUuid, data: res });
+      })
+      .catch((err) => {
+        if (!active) return;
+        setLoadedStatement({ customerUuid: selectedUuid, data: null });
+        pushToast({
+          title: err instanceof ApiError ? err.message : 'Unable to load customer statement.',
+          severity: 'error',
+        });
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [selectedUuid, pushToast]);
+
+  const statementLoading = Boolean(selectedUuid && loadedStatement?.customerUuid !== selectedUuid);
+  const statement =
+    selectedUuid && loadedStatement?.customerUuid === selectedUuid ? loadedStatement.data : null;
+
+  const handleSelectDebtor = (customerUuid: string) => {
+    setSelectedUuid(customerUuid);
+    if (searchParams.has('customer') || searchParams.has('customerId')) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('customer');
+      next.delete('customerId');
+      setSearchParams(next, { replace: true });
+    }
+  };
+
+  const handleWhatsappChase = async (invoiceUuid: string, invoiceNumber: string) => {
+    setChasingInvoiceUuid(invoiceUuid);
+    try {
+      const res = await apiFetch<{ whatsapp_url: string; message: string }>(
+        `/invoices/${invoiceUuid}/whatsapp`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ frontend_url: window.location.origin }),
+        },
+      );
+      window.open(res.whatsapp_url, '_blank', 'noopener,noreferrer');
+      pushToast({
+        title: `WhatsApp reminder prepared for ${invoiceNumber}.`,
+        severity: 'success',
+      });
+    } catch (err) {
+      pushToast({
+        title: err instanceof ApiError ? err.message : `Unable to send reminder for ${invoiceNumber}.`,
+        severity: 'error',
+      });
+    } finally {
+      setChasingInvoiceUuid(null);
+    }
+  };
+
+  const aging = summary?.aging ?? {
+    current_kobo: 0,
+    days_1_30_kobo: 0,
+    days_31_60_kobo: 0,
+    days_60_plus_kobo: 0,
+  };
+  const totalReceivables = summary?.total_receivables_kobo ?? 0;
+  const agingDenominator = Math.max(1, totalReceivables);
+
+  const [exportModalOpen, setExportModalOpen] = useState(false);
+
+  const handleExportDebtors = async (format: SpreadsheetExportFormat) => {
+    try {
+      const result = await downloadAuthorizedExport(
+        `/debtors/export.csv?format=${format}`,
+        `collectng-debtor-ledger-${new Date().toISOString().slice(0, 10)}.${format}`,
+      );
+      pushToast({
+        title: result.queued
+          ? (result.message ?? 'Your export has been queued and will be ready shortly.')
+          : 'Export downloaded.',
+        severity: result.queued ? 'info' : 'success',
+      });
+    } catch (err: unknown) {
+      pushToast({
+        title: err instanceof Error ? err.message : 'Unable to export debtor aging.',
+        severity: 'error',
+      });
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Debtor Ledger"
+        subtitle="Accounts receivable aging ranked by overdue exposure, with chronological customer statements and collections follow-up."
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <Link to={orgPath(business?.uuid, '/customers')} className={BTN_SECONDARY}>
+              <Users className="h-4 w-4 text-[#787D86]" /> Customer Directory
+            </Link>
+            <button
+              type="button"
+              onClick={() => setExportModalOpen(true)}
+              className={BTN_PRIMARY}
+            >
+              <Download className="h-4 w-4" /> Export Aging
+            </button>
+          </div>
+        }
+      />
+
+      {error && (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          {error}
+        </div>
+      )}
+
+      {/* AR Aging KPI Strip */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className={`${CARD_CLASS} p-4`}>
+          <div className="flex items-center justify-between text-xs font-medium text-[#667085]">
+            <span>Total Receivables</span>
+            <Scale className="h-4 w-4 text-[#98A2B3]" />
+          </div>
+          <div className="mt-2 text-xl font-semibold text-[#101828] tabular-nums">
+            {formatNaira(totalReceivables)}
+          </div>
+          <div className="mt-1 text-xs text-[#667085] tabular-nums">
+            Across {summary?.debtors_count ?? 0} open debtor account(s)
+          </div>
+        </div>
+
+        <div className={`${CARD_CLASS} p-4`}>
+          <div className="flex items-center justify-between text-xs font-medium text-[#667085]">
+            <span>Overdue Exposure</span>
+            <AlertTriangle className="h-4 w-4 text-[#D92D20]" />
+          </div>
+          <div className="mt-2 text-xl font-semibold text-[#B42318] tabular-nums">
+            {formatNaira(summary?.overdue_receivables_kobo ?? 0)}
+          </div>
+          <div className="mt-1 text-xs text-[#667085] tabular-nums">
+            {summary?.overdue_debtors_count ?? 0} overdue account(s)
+          </div>
+        </div>
+
+        <div className={`${CARD_CLASS} p-4`}>
+          <div className="flex items-center justify-between text-xs font-medium text-[#667085]">
+            <span>Current (Not Due)</span>
+            <Clock className="h-4 w-4 text-[#0B5D38]" />
+          </div>
+          <div className="mt-2 text-xl font-semibold text-[#101828] tabular-nums">
+            {formatNaira(aging.current_kobo)}
+          </div>
+          <div className="mt-1 text-xs text-[#667085] tabular-nums">
+            {Math.round((aging.current_kobo / agingDenominator) * 100)}% within payment terms
+          </div>
+        </div>
+
+        <div className={`${CARD_CLASS} p-4`}>
+          <div className="flex items-center justify-between text-xs font-medium text-[#667085]">
+            <span>60+ Days Critical</span>
+            <AlertTriangle className="h-4 w-4 text-[#98A2B3]" />
+          </div>
+          <div className="mt-2 text-xl font-semibold text-[#101828] tabular-nums">
+            {formatNaira(aging.days_60_plus_kobo)}
+          </div>
+          <div className="mt-1 text-xs text-[#667085] tabular-nums">
+            1–60d late: {formatNaira(aging.days_1_30_kobo + aging.days_31_60_kobo)}
+          </div>
+        </div>
+      </div>
+
+      {/* Filters, Search & Sort Controls */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex flex-wrap gap-1 rounded-lg border border-[#EAECF0] bg-[#F9FAFB] p-1" role="tablist" aria-label="Aging bucket filter">
+          {BUCKET_FILTERS.map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              role="tab"
+              aria-selected={bucket === item.key}
+              onClick={() => {
+                setBucket(item.key);
+                setPage(1);
+              }}
+              className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition ${
+                bucket === item.key
+                  ? 'bg-white font-semibold text-[#101828] shadow-2xs'
+                  : 'text-[#667085] hover:text-[#101828]'
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex w-full flex-wrap items-center gap-2.5 sm:w-auto">
+          <div className="relative min-w-[210px] flex-1 sm:w-64 sm:flex-initial">
+            <label htmlFor={searchId} className="sr-only">
+              Search debtors
+            </label>
+            <Search className="pointer-events-none absolute top-3 left-3 h-4 w-4 text-[#9CA3AF]" />
+            <input
+              id={searchId}
+              type="search"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+              placeholder="Search debtor, TIN, or phone..."
+              className={`${INPUT_CLASS} pl-9`}
+            />
+          </div>
+
+          <div className="w-full sm:w-44">
+            <label htmlFor={sortId} className="sr-only">
+              Sort debtors
+            </label>
+            <select
+              id={sortId}
+              value={sort}
+              onChange={(e) => {
+                setSort(e.target.value as SortKey);
+                setPage(1);
+              }}
+              className={INPUT_CLASS}
+            >
+              <option value="overdue_desc">Highest Overdue</option>
+              <option value="balance_desc">Highest Balance</option>
+              <option value="oldest_desc">Oldest Past Due</option>
+              <option value="name_asc">Debtor Name (A–Z)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Aging Ledger + Statement Inspector */}
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
+        <div className={`${CARD_CLASS} min-w-0 overflow-hidden`}>
+          <div className="divide-y divide-[#EAECF0] md:hidden">
+            {loading ? (
+              <div className="px-4 py-10 text-center text-sm text-[#787D86]">
+                Loading debtor balances...
+              </div>
+            ) : debtors.length === 0 ? (
+              <div className="px-4 py-10 text-center text-sm text-[#787D86]">
+                No open receivables match this filter.
+              </div>
+            ) : (
+              debtors.map((d) => {
+                const isSelected = selectedUuid === d.customer_uuid;
+                return (
+                  <div
+                    key={d.customer_uuid}
+                    onClick={() => handleSelectDebtor(d.customer_uuid)}
+                    className={`cursor-pointer space-y-2 p-4 transition ${
+                      isSelected ? 'bg-[#F1FBEF]/60' : 'active:bg-[#FAFAFA]'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <UserAvatar name={getCustomerDisplayName(d)} size="sm" />
+                        <div className="min-w-0">
+                          <div className="truncate text-sm font-semibold text-[#1B212D]">
+                            {getCustomerDisplayName(d)}
+                          </div>
+                          <div className="truncate text-xs text-[#787D86]">
+                            {d.open_invoices_count} open · Net {d.payment_terms_days}d
+                          </div>
+                        </div>
+                      </div>
+                      {d.max_days_overdue > 0 ? (
+                        <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 tabular-nums">
+                          {d.max_days_overdue}d past due
+                        </span>
+                      ) : (
+                        <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-[#1E7E45]">
+                          Current
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center justify-between text-xs tabular-nums">
+                      <span className="text-rose-600 font-medium">
+                        Overdue: {formatNaira(d.overdue_kobo)}
+                      </span>
+                      <span className="text-sm font-bold text-[#1B212D]">
+                        Owed: {formatNaira(d.outstanding_kobo)}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          <div tabIndex={0} role="region" aria-label="Debtor aging table" className="hidden overflow-x-auto md:block">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-[#EAECF0] bg-[#F9FAFB] text-[11px] font-medium uppercase tracking-wider text-[#667085]">
+                <tr>
+                  <th className="px-5 py-2.5">Debtor Account</th>
+                  <th className="px-4 py-2.5">Aging Profile</th>
+                  <th className="px-4 py-2.5 text-right">Open Inv.</th>
+                  <th className="px-4 py-2.5 text-right">Overdue</th>
+                  <th className="px-5 py-2.5 text-right">Total Owed</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#EAECF0]">
+                {loading ? (
+                  <tr>
+                    <td colSpan={5} className="px-5 py-10 text-center text-[#787D86]">
+                      Loading debtor balances...
+                    </td>
+                  </tr>
+                ) : debtors.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="px-5 py-12 text-center text-[#787D86]">
+                      No open receivables match this filter. Settled accounts stay in the{' '}
+                      <Link to={orgPath(business?.uuid, '/customers')} className="font-semibold text-[#29A073] hover:underline">
+                        Customer Directory
+                      </Link>
+                      .
+                    </td>
+                  </tr>
+                ) : (
+                  debtors.map((d) => {
+                    const isSelected = selectedUuid === d.customer_uuid;
+                    return (
+                      <tr
+                        key={d.customer_uuid}
+                        onClick={() => handleSelectDebtor(d.customer_uuid)}
+                        className={`cursor-pointer transition ${
+                          isSelected ? 'bg-[#F1FBEF]/60' : 'hover:bg-[#FAFAFA]'
+                        }`}
+                      >
+                        <td className="px-5 py-3.5">
+                          <div className="flex items-center gap-3">
+                            <UserAvatar name={getCustomerDisplayName(d)} size="sm" />
+                            <div className="min-w-0">
+                              <div className="truncate font-semibold text-[#1B212D]">
+                                {getCustomerDisplayName(d)}
+                              </div>
+                              <div className="truncate text-xs text-[#787D86]">
+                                {d.company_name ? `${d.name} · ` : ''}
+                                Net {d.payment_terms_days}d
+                                {d.last_payment_at ? ` · Last paid ${formatDate(d.last_payment_at)}` : ''}
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3.5 text-xs">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {d.max_days_overdue > 0 ? (
+                              <span
+                                className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+                                  d.max_days_overdue > 60
+                                    ? 'bg-rose-100 text-rose-700'
+                                    : d.max_days_overdue > 30
+                                      ? 'bg-orange-100 text-orange-700'
+                                      : 'bg-amber-100 text-amber-800'
+                                }`}
+                              >
+                                {d.max_days_overdue}d past due
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-[#1E7E45]">
+                                Current
+                              </span>
+                            )}
+                            {d.credit_utilization_percent !== null && d.credit_utilization_percent >= 80 && (
+                              <span className="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-[#4B5563] tabular-nums">
+                                {d.credit_utilization_percent}% limit
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3.5 text-right text-xs font-medium text-[#4B5563] tabular-nums">
+                          {d.open_invoices_count}
+                        </td>
+                        <td className="px-4 py-3.5 text-right font-semibold tabular-nums">
+                          <span className={d.overdue_kobo > 0 ? 'text-rose-600' : 'text-[#787D86]'}>
+                            {formatNaira(d.overdue_kobo)}
+                          </span>
+                        </td>
+                        <td className="px-5 py-3.5 text-right font-bold text-[#1B212D] tabular-nums">
+                          {formatNaira(d.outstanding_kobo)}
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+          <Pagination meta={meta} onPageChange={setPage} />
+        </div>
+
+        {/* Right-Side Debtor Statement & Collections Panel */}
+        <aside className="min-w-0 space-y-4">
+          {statementLoading ? (
+            <div className={`${CARD_CLASS} p-6 text-center text-xs text-[#787D86]`}>
+              Loading customer statement...
+            </div>
+          ) : statement ? (
+            <div className={`${CARD_CLASS} min-w-0 p-4 sm:p-5 space-y-5`}>
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-3 min-w-0">
+                  <UserAvatar name={getCustomerDisplayName(statement.customer)} size="md" />
+                  <div className="min-w-0">
+                    <h2 className="truncate text-sm font-semibold text-[#1B212D]">
+                      {getCustomerDisplayName(statement.customer)}
+                    </h2>
+                    <div className="truncate text-xs text-[#787D86]">
+                      {statement.customer.phone}
+                      {statement.customer.tin ? ` · TIN ${statement.customer.tin}` : ''}
+                    </div>
+                  </div>
+                </div>
+                <Link
+                  to={orgPath(
+                    business?.uuid,
+                    `/customers?search=${encodeURIComponent(getCustomerDisplayName(statement.customer))}`
+                  )}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#E5E7EB] px-2.5 py-1 text-xs font-medium text-[#1B212D] hover:bg-[#F8F9FA]"
+                >
+                  Profile <ArrowUpRight className="h-3 w-3" />
+                </Link>
+              </div>
+
+              {/* Account Statement Summary Grid */}
+              <div className={`${SUBTLE_PANEL_CLASS} grid grid-cols-1 gap-2.5 p-3.5 text-xs sm:grid-cols-3 sm:gap-2`}>
+                <div>
+                  <div className="text-[#787D86]">Total Billed</div>
+                  <div className="mt-0.5 font-semibold text-[#1B212D] tabular-nums">
+                    {formatNaira(statement.summary.total_billed_kobo)}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[#787D86]">Collected</div>
+                  <div className="mt-0.5 font-semibold text-[#1E7E45] tabular-nums">
+                    {formatNaira(statement.summary.total_paid_kobo)}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[#787D86]">Balance Due</div>
+                  <div className="mt-0.5 font-bold text-rose-600 tabular-nums">
+                    {formatNaira(statement.summary.outstanding_kobo)}
+                  </div>
+                </div>
+              </div>
+
+              {/* Per-Customer Aging Breakdown */}
+              <div className="grid grid-cols-2 gap-2 text-center text-xs">
+                {[
+                  { label: 'Current', val: statement.summary.aging.current_kobo, tone: 'text-[#1B212D]' },
+                  { label: '1–30d', val: statement.summary.aging.days_1_30_kobo, tone: 'text-amber-700' },
+                  { label: '31–60d', val: statement.summary.aging.days_31_60_kobo, tone: 'text-orange-700' },
+                  { label: '60+d', val: statement.summary.aging.days_60_plus_kobo, tone: 'text-rose-700' },
+                ].map((b) => (
+                  <div key={b.label} className="rounded-lg border border-[#EBECEE] px-2 py-2">
+                    <div className="text-[#787D86]">{b.label}</div>
+                    <div className={`mt-0.5 font-bold tabular-nums ${b.tone}`}>
+                      {formatNaira(b.val)}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Sub-Tabs: Open Invoices vs Running Ledger */}
+              <div className="flex rounded-lg border border-[#EBECEE] bg-[#F8F9FA] p-1 text-xs font-semibold">
+                <button
+                  type="button"
+                  onClick={() => setInspectorTab('open')}
+                  className={`flex-1 rounded-md px-3 py-1.5 transition ${
+                    inspectorTab === 'open'
+                      ? 'bg-white text-[#1B212D] shadow-xs'
+                      : 'text-[#787D86] hover:text-[#1B212D]'
+                  }`}
+                >
+                  Open Invoices ({statement.open_invoices.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setInspectorTab('statement')}
+                  className={`flex-1 rounded-md px-3 py-1.5 transition ${
+                    inspectorTab === 'statement'
+                      ? 'bg-white text-[#1B212D] shadow-xs'
+                      : 'text-[#787D86] hover:text-[#1B212D]'
+                  }`}
+                >
+                  Running Statement ({statement.ledger_entries.length})
+                </button>
+              </div>
+
+              {inspectorTab === 'open' ? (
+                <div className="max-h-80 space-y-2.5 overflow-y-auto pr-1">
+                  {statement.open_invoices.length === 0 ? (
+                    <p className="py-6 text-center text-xs text-[#787D86]">
+                      No open balances for this account.
+                    </p>
+                  ) : (
+                    statement.open_invoices.map((inv) => (
+                      <div
+                        key={inv.id}
+                        className="rounded-xl border border-[#EBECEE] p-3 text-xs transition hover:border-[#D1D5DB]"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <Link
+                            to={orgPath(business?.uuid, `/invoices/${inv.uuid}`)}
+                            className="font-semibold text-[#1B212D] hover:text-[#29A073] hover:underline"
+                          >
+                            {inv.invoice_number}
+                          </Link>
+                          <InvoiceStatusBadge status={inv.status} />
+                        </div>
+                        <div className="mt-1.5 flex items-center justify-between text-[#787D86]">
+                          <span>
+                            Due {inv.due_date ? formatDate(inv.due_date) : '—'}
+                            {inv.days_overdue > 0 ? ` (${inv.days_overdue}d late)` : ''}
+                          </span>
+                          <span className="font-bold text-[#1B212D] tabular-nums">
+                            {formatNaira(inv.balance_kobo)}
+                          </span>
+                        </div>
+                        <div className="mt-2.5 flex items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={chasingInvoiceUuid === inv.uuid}
+                            onClick={() => void handleWhatsappChase(inv.uuid, inv.invoice_number)}
+                            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#A5DFBE] bg-[#F1FBEF] px-2.5 py-1.5 font-semibold text-[#1E7E45] hover:bg-[#E1F7E9] disabled:opacity-60"
+                          >
+                            <MessageCircle className="h-3.5 w-3.5" />
+                            {chasingInvoiceUuid === inv.uuid ? 'Preparing...' : 'WhatsApp Reminder'}
+                          </button>
+                          <Link
+                            to={orgPath(business?.uuid, `/invoices/${inv.uuid}`)}
+                            className="inline-flex items-center justify-center rounded-lg border border-[#E5E7EB] px-2.5 py-1.5 font-medium text-[#1B212D] hover:bg-[#F8F9FA]"
+                          >
+                            Record Pay
+                          </Link>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              ) : (
+                <div className="max-h-80 overflow-x-auto overflow-y-auto rounded-xl border border-[#EBECEE]">
+                  <table className="w-full text-left text-xs">
+                    <thead className="sticky top-0 border-b border-[#EBECEE] bg-[#F8F9FA] text-[11px] font-semibold uppercase tracking-wide text-[#787D86]">
+                      <tr>
+                        <th className="px-3 py-2">Date / Ref</th>
+                        <th className="px-2 py-2 text-right">Debit</th>
+                        <th className="px-2 py-2 text-right">Credit</th>
+                        <th className="px-3 py-2 text-right">Balance</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#F1F2F4]">
+                      {statement.ledger_entries.length === 0 ? (
+                        <tr>
+                          <td colSpan={4} className="px-3 py-6 text-center text-[#787D86]">
+                            No ledger transactions posted yet.
+                          </td>
+                        </tr>
+                      ) : (
+                        statement.ledger_entries.map((entry) => (
+                          <tr key={entry.entry_id}>
+                            <td className="px-3 py-2">
+                              <div className="font-semibold text-[#1B212D]">
+                                {(entry.invoice_uuid || entry.invoice_id) ? (
+                                  <Link
+                                    to={orgPath(
+                                      business?.uuid,
+                                      `/invoices/${entry.invoice_uuid ?? entry.invoice_id}`
+                                    )}
+                                    className="hover:text-[#29A073] hover:underline"
+                                  >
+                                    {entry.reference}
+                                  </Link>
+                                ) : (
+                                  entry.reference
+                                )}
+                              </div>
+                              <div className="text-[11px] text-[#787D86]">
+                                {formatDate(entry.date)} · {entry.description}
+                              </div>
+                            </td>
+                            <td className="px-2 py-2 text-right text-[#1B212D] tabular-nums">
+                              {entry.debit_kobo > 0 ? formatNaira(entry.debit_kobo) : '—'}
+                            </td>
+                            <td className="px-2 py-2 text-right font-medium text-[#1E7E45] tabular-nums">
+                              {entry.credit_kobo > 0 ? formatNaira(entry.credit_kobo) : '—'}
+                            </td>
+                            <td className="px-3 py-2 text-right font-bold text-[#1B212D] tabular-nums">
+                              {formatNaira(entry.running_balance_kobo)}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 gap-2 pt-1 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    navigate(
+                      orgPath(business?.uuid, `/invoices/new?customer=${statement.customer.uuid}`)
+                    )
+                  }
+                  className={BTN_PRIMARY}
+                >
+                  <FilePlus2 className="h-4 w-4" /> New Invoice
+                </button>
+                <Link
+                  to={orgPath(
+                    business?.uuid,
+                    `/invoices?search=${encodeURIComponent(getCustomerDisplayName(statement.customer))}`
+                  )}
+                  className={BTN_MINT}
+                >
+                  All Invoices
+                </Link>
+              </div>
+            </div>
+          ) : (
+            <div className={`${CARD_CLASS} p-6 text-center text-xs text-[#787D86]`}>
+              Select a debtor account to inspect aging breakdown, running statement entries, and send collections reminders.
+            </div>
+          )}
+        </aside>
+      </div>
+
+      <ExportFormatModal
+        open={exportModalOpen}
+        onClose={() => setExportModalOpen(false)}
+        title="Export Debtor Aging"
+        onExport={handleExportDebtors}
+      />
+    </div>
+  );
+}

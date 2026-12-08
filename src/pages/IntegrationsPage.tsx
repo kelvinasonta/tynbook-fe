@@ -1,0 +1,977 @@
+import {
+  BellRing,
+  Check,
+  Copy,
+  CreditCard,
+  ExternalLink,
+  FileCheck2,
+  Landmark,
+  MessageSquare,
+  Plug,
+  Search,
+  Smartphone,
+} from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ModalDialog } from '../components/ModalDialog';
+import { PageHeader } from '../components/PageHeader';
+import {
+  BTN_MINT,
+  BTN_PRIMARY,
+  BTN_SECONDARY,
+  CARD_CLASS,
+  INPUT_CLASS,
+  LABEL_CLASS,
+  SUBTLE_PANEL_CLASS,
+} from '../components/uiStyles';
+import { useAuth } from '../context/useAuth';
+import { apiFetch, ApiError } from '../lib/api';
+import { orgPath } from '../lib/workspaceRoute';
+import type { Business, OrganizationSummary } from '../types';
+
+type IntegrationCategory = 'all' | 'payments' | 'messaging' | 'compliance';
+type ActiveModal = 'paystack' | 'whatsapp' | 'termii' | 'channels' | 'einvoicing' | null;
+
+interface ChannelSettingsPayload {
+  has_whatsapp_credentials: boolean;
+  has_termii_credentials: boolean;
+  whatsapp_phone_number_id: string | null;
+  whatsapp_api_version: string;
+  whatsapp_template_namespace: string | null;
+  termii_sender_id: string | null;
+  termii_channel: 'generic' | 'dnd' | 'whatsapp';
+  notification_preferences?: {
+    channels?: Record<string, boolean>;
+    events?: Record<string, boolean>;
+  };
+}
+
+interface VirtualAccountsResponse {
+  virtual_accounts?: Array<{ id: number; account_number?: string; bank_name?: string }>;
+}
+
+const CATEGORIES: Array<{ id: IntegrationCategory; label: string }> = [
+  { id: 'all', label: 'All' },
+  { id: 'payments', label: 'Payments' },
+  { id: 'messaging', label: 'Messaging' },
+  { id: 'compliance', label: 'Compliance & Banking' },
+];
+
+export function IntegrationsPage() {
+  const { business, role, hasPermission, organizations, setBusiness } = useAuth();
+  const canManageOrg =
+    role === 'owner' || hasPermission('settings.edit') || hasPermission('settings.manage');
+  const canManageChannels =
+    role === 'owner' || hasPermission('settings.manage') || hasPermission('integrations.manage');
+  const isStarterPlan = !business?.plan || business.plan === 'starter';
+
+  const [category, setCategory] = useState<IntegrationCategory>('all');
+  const [search, setSearch] = useState('');
+  const [channelSettings, setChannelSettings] = useState<ChannelSettingsPayload | null>(null);
+  const [virtualAccountCount, setVirtualAccountCount] = useState<number | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [activeModal, setActiveModal] = useState<ActiveModal>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [banner, setBanner] = useState<string | null>(null);
+  const [copiedWebhook, setCopiedWebhook] = useState(false);
+
+  // Modal form states
+  const [paystackLink, setPaystackLink] = useState('');
+  const [waForm, setWaForm] = useState({
+    whatsapp_phone_number_id: '',
+    whatsapp_api_version: 'v20.0',
+    whatsapp_template_namespace: '',
+    whatsapp_token: '',
+    clear_whatsapp_token: false,
+  });
+  const [termiiForm, setTermiiForm] = useState({
+    termii_sender_id: '',
+    termii_channel: 'generic' as 'generic' | 'dnd' | 'whatsapp',
+    termii_api_key: '',
+    clear_termii_key: false,
+  });
+  const [channelsForm, setChannelsForm] = useState({
+    email: true,
+    whatsapp: true,
+    sms: false,
+  });
+  const [einvoiceForm, setEinvoiceForm] = useState({
+    einvoice_mode: 'readiness',
+    einvoice_provider: 'nrs_mbs_app',
+    einvoice_endpoint_url: '',
+    einvoice_client_id: '',
+    einvoice_api_secret: '',
+  });
+
+  useEffect(() => {
+    let active = true;
+
+    const loadChannels = apiFetch<{ settings: ChannelSettingsPayload }>('/chasers/settings')
+      .then((res) => {
+        if (!active) return;
+        const s = res.settings;
+        setChannelSettings(s);
+        setWaForm({
+          whatsapp_phone_number_id: s.whatsapp_phone_number_id ?? '',
+          whatsapp_api_version: s.whatsapp_api_version || 'v20.0',
+          whatsapp_template_namespace: s.whatsapp_template_namespace ?? '',
+          whatsapp_token: '',
+          clear_whatsapp_token: false,
+        });
+        setTermiiForm({
+          termii_sender_id: s.termii_sender_id ?? '',
+          termii_channel: s.termii_channel || 'generic',
+          termii_api_key: '',
+          clear_termii_key: false,
+        });
+        setChannelsForm({
+          email: s.notification_preferences?.channels?.email ?? true,
+          whatsapp: s.notification_preferences?.channels?.whatsapp ?? true,
+          sms: s.notification_preferences?.channels?.sms ?? false,
+        });
+      })
+      .catch(() => {
+        // Ignore if user lacks channel read permission
+      });
+
+    const loadVirtualAccounts = hasPermission('expenses.view') || role === 'owner'
+      ? apiFetch<VirtualAccountsResponse>('/finance/virtual-accounts')
+          .then((res) => {
+            if (!active) return;
+            setVirtualAccountCount(res.virtual_accounts?.length ?? 0);
+          })
+          .catch(() => {
+            if (active) setVirtualAccountCount(null);
+          })
+      : Promise.resolve();
+
+    Promise.all([loadChannels, loadVirtualAccounts]).finally(() => {
+      if (active) setLoading(false);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [business?.uuid, hasPermission, role]);
+
+  const webhookUrl =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}/api/webhooks/paystack`
+      : '/api/webhooks/paystack';
+
+  const copyWebhook = async () => {
+    try {
+      await navigator.clipboard.writeText(webhookUrl);
+      setCopiedWebhook(true);
+      setTimeout(() => setCopiedWebhook(false), 2000);
+    } catch {
+      // Clipboard unavailable
+    }
+  };
+
+  const openModal = useCallback((modal: ActiveModal) => {
+    setError(null);
+    if (modal === 'paystack') {
+      setPaystackLink(business?.paystack_payment_link ?? '');
+    } else if (modal === 'einvoicing') {
+      setEinvoiceForm({
+        einvoice_mode: business?.einvoice_mode ?? 'readiness',
+        einvoice_provider: business?.einvoice_provider ?? 'nrs_mbs_app',
+        einvoice_endpoint_url: business?.einvoice_endpoint_url ?? '',
+        einvoice_client_id: business?.einvoice_client_id ?? '',
+        einvoice_api_secret: '',
+      });
+    }
+    setActiveModal(modal);
+  }, [business]);
+
+  const saveOrganizationFields = async (patch: Record<string, unknown>, successMsg: string) => {
+    if (!business) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const res = await apiFetch<{ business: Business; organizations?: OrganizationSummary[] }>(
+        `/organizations/${business.uuid}`,
+        {
+          method: 'PUT',
+          body: JSON.stringify({
+            name: business.name,
+            default_vat_rate: business.default_vat_rate ?? 7.5,
+            default_wht_rate: business.default_wht_rate ?? 0,
+            invoice_prefix: business.invoice_prefix ?? 'INV',
+            ...patch,
+          }),
+        }
+      );
+      setBusiness(res.business, res.organizations ?? organizations);
+      setBanner(successMsg);
+      setActiveModal(null);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Unable to save integration settings.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const saveChannelSettings = async (payload: Record<string, unknown>, successMsg: string) => {
+    setSaving(true);
+    setError(null);
+    try {
+      const res = await apiFetch<{ settings: ChannelSettingsPayload }>('/chasers/settings', {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      });
+      setChannelSettings(res.settings);
+      setBanner(successMsg);
+      setActiveModal(null);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Unable to update channel settings.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const cards = useMemo(
+    () => [
+      {
+        id: 'paystack',
+        name: 'Paystack',
+        category: 'payments' as const,
+        description: 'Accept instant card, bank transfer & USSD payments on invoices and payment links.',
+        icon: CreditCard,
+        connected: Boolean(business?.paystack_payment_link),
+        statusLabel: business?.paystack_payment_link ? 'Connected' : 'Ready to link',
+        detail: business?.paystack_payment_link
+          ? business.paystack_payment_link
+          : 'Webhook endpoint active for live payment verification',
+        action: () => openModal('paystack'),
+        actionLabel: 'Configure',
+      },
+      {
+        id: 'whatsapp',
+        name: 'WhatsApp Business',
+        category: 'messaging' as const,
+        description: 'Send invoice reminders, payment links, and receipts directly via Meta Cloud API.',
+        icon: MessageSquare,
+        connected: Boolean(channelSettings?.has_whatsapp_credentials),
+        statusLabel: channelSettings?.has_whatsapp_credentials
+          ? 'Connected'
+          : isStarterPlan
+            ? 'Growth+'
+            : 'Not configured',
+        detail: channelSettings?.whatsapp_phone_number_id
+          ? `Phone ID: ${channelSettings.whatsapp_phone_number_id} (${channelSettings.whatsapp_api_version})`
+          : 'Add your Meta Phone Number ID and access token',
+        action: () => openModal('whatsapp'),
+        actionLabel: 'Configure',
+      },
+      {
+        id: 'termii',
+        name: 'Termii SMS',
+        category: 'messaging' as const,
+        description: 'Deliver DND-compliant SMS payment chasers and alerts across Nigerian networks.',
+        icon: Smartphone,
+        connected: Boolean(channelSettings?.has_termii_credentials),
+        statusLabel: channelSettings?.has_termii_credentials
+          ? 'Connected'
+          : isStarterPlan
+            ? 'Growth+'
+            : 'Not configured',
+        detail: channelSettings?.termii_sender_id
+          ? `Sender ID: ${channelSettings.termii_sender_id} · ${channelSettings.termii_channel.toUpperCase()}`
+          : 'Add your Termii API key and approved Sender ID',
+        action: () => openModal('termii'),
+        actionLabel: 'Configure',
+      },
+      {
+        id: 'channels',
+        name: 'Delivery Channels',
+        category: 'messaging' as const,
+        description: 'Control which outbound channels (Email, WhatsApp, SMS) are active for reminders.',
+        icon: BellRing,
+        connected: Boolean(channelsForm.email || channelsForm.whatsapp || channelsForm.sms),
+        statusLabel: 'Active',
+        detail: [
+          channelsForm.email ? 'Email' : null,
+          channelsForm.whatsapp ? 'WhatsApp' : null,
+          channelsForm.sms ? 'SMS' : null,
+        ]
+          .filter(Boolean)
+          .join(', ') || 'All channels paused',
+        action: () => openModal('channels'),
+        actionLabel: 'Manage',
+      },
+      {
+        id: 'einvoicing',
+        name: 'NRS / FIRS E-Invoicing',
+        category: 'compliance' as const,
+        description: 'Configure MBS/APP credentials and readiness mode for Nigerian tax e-invoicing.',
+        icon: FileCheck2,
+        connected:
+          Boolean(business?.einvoice_mode && business.einvoice_mode !== 'disabled') &&
+          Boolean(business?.einvoice_client_id || business?.einvoice_mode === 'readiness'),
+        statusLabel:
+          business?.einvoice_mode === 'production'
+            ? 'Production'
+            : business?.einvoice_mode === 'sandbox'
+              ? 'Sandbox'
+              : business?.einvoice_mode === 'disabled'
+                ? 'Disabled'
+                : 'Readiness',
+        detail: business?.einvoice_provider
+          ? `Provider: ${business.einvoice_provider.toUpperCase()}`
+          : 'Configure e-invoicing endpoint and client ID',
+        action: () => openModal('einvoicing'),
+        actionLabel: 'Configure',
+      },
+      {
+        id: 'banking',
+        name: 'Virtual Accounts & Bank Sync',
+        category: 'compliance' as const,
+        description: 'Dedicated NUBAN collection accounts and automated bank statement reconciliation.',
+        icon: Landmark,
+        connected: (virtualAccountCount ?? 0) > 0,
+        statusLabel:
+          virtualAccountCount !== null
+            ? virtualAccountCount > 0
+              ? `${virtualAccountCount} account${virtualAccountCount === 1 ? '' : 's'}`
+              : 'Ready'
+            : 'Finance OS',
+        detail: 'Manage NUBAN virtual accounts and bank matching in Finance OS',
+        to: orgPath(business?.uuid, '/finance'),
+        actionLabel: 'Open Finance OS',
+      },
+    ],
+    [business, channelSettings, channelsForm, isStarterPlan, openModal, virtualAccountCount]
+  );
+
+  const visibleCards = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return cards.filter((c) => {
+      if (category !== 'all' && c.category !== category) return false;
+      if (!q) return true;
+      return (
+        c.name.toLowerCase().includes(q) ||
+        c.description.toLowerCase().includes(q) ||
+        c.detail.toLowerCase().includes(q)
+      );
+    });
+  }, [cards, category, search]);
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Integrations"
+        subtitle="Connect payment gateways, messaging channels, and tax compliance connectors"
+      />
+
+      {banner && (
+        <div className="flex items-center justify-between rounded-lg border border-[#CDE7D8] bg-[#F4FBF7] px-4 py-2.5 text-sm text-[#0B5D38]">
+          <span className="flex items-center gap-2 font-medium">
+            <Check className="h-4 w-4" />
+            {banner}
+          </span>
+          <button
+            type="button"
+            onClick={() => setBanner(null)}
+            className="text-xs font-medium text-[#0B5D38]/80 hover:text-[#0B5D38]"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {/* Quiet filter & search bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {CATEGORIES.map((item) => {
+            const active = category === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setCategory(item.id)}
+                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                  active
+                    ? 'bg-[#101828] text-white'
+                    : 'border border-[#EAECF0] bg-white text-[#475467] hover:bg-[#F9FAFB]'
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="relative w-full sm:w-64">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#98A2B3]" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search integrations..."
+            className={`${INPUT_CLASS} pl-8`}
+          />
+        </div>
+      </div>
+
+      {loading ? (
+        <div className={`${CARD_CLASS} py-14 text-center text-sm text-[#667085]`}>
+          Loading workspace integrations...
+        </div>
+      ) : visibleCards.length === 0 ? (
+        <div className={`${CARD_CLASS} py-14 text-center`}>
+          <Plug className="mx-auto h-7 w-7 text-[#98A2B3]" />
+          <p className="mt-2 text-sm font-medium text-[#101828]">No matching integrations</p>
+          <p className="mt-1 text-xs text-[#667085]">Try clearing your search or switching category.</p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {visibleCards.map((item) => {
+            const Icon = item.icon;
+            return (
+              <div
+                key={item.id}
+                className={`${CARD_CLASS} flex flex-col justify-between p-5 transition hover:border-[#D0D5DD]`}
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#EAECF0] bg-[#F9FAFB] text-[#101828]">
+                        <Icon className="h-4.5 w-4.5" />
+                      </div>
+                      <div>
+                        <h3 className="text-sm font-semibold text-[#101828]">{item.name}</h3>
+                        <span className="text-[11px] font-medium capitalize text-[#667085]">
+                          {item.category === 'compliance' ? 'Compliance & Banking' : item.category}
+                        </span>
+                      </div>
+                    </div>
+
+                    <span
+                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                        item.connected
+                          ? 'border border-[#CDE7D8] bg-[#F4FBF7] text-[#0B5D38]'
+                          : 'border border-[#EAECF0] bg-[#F9FAFB] text-[#475467]'
+                      }`}
+                    >
+                      {item.statusLabel}
+                    </span>
+                  </div>
+
+                  <p className="mt-3 text-[13px] leading-relaxed text-[#475467]">
+                    {item.description}
+                  </p>
+                </div>
+
+                <div className="mt-4 border-t border-[#F2F4F7] pt-3.5">
+                  <p className="truncate text-xs text-[#667085]" title={item.detail}>
+                    {item.detail}
+                  </p>
+                  <div className="mt-3 flex items-center justify-end">
+                    {item.to ? (
+                      <Link to={item.to} className={BTN_SECONDARY}>
+                        {item.actionLabel}
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </Link>
+                    ) : (
+                      <button type="button" onClick={item.action} className={BTN_SECONDARY}>
+                        {item.actionLabel}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Paystack Modal */}
+      <ModalDialog
+        open={activeModal === 'paystack'}
+        onClose={() => setActiveModal(null)}
+        title="Paystack Integration"
+        subtitle="Connect your Paystack payment link and webhook endpoint"
+      >
+        <div className="space-y-4">
+          {error && (
+            <div className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-xs text-[#B91C1C]">
+              {error}
+            </div>
+          )}
+
+          <div>
+            <label className={LABEL_CLASS}>Paystack Payment Page / Link</label>
+            <input
+              type="url"
+              value={paystackLink}
+              onChange={(e) => setPaystackLink(e.target.value)}
+              placeholder="https://paystack.com/pay/your-business"
+              className={INPUT_CLASS}
+              disabled={!canManageOrg}
+            />
+            <p className="mt-1 text-[11px] text-[#667085]">
+              Fallback payment link shown on public invoices alongside online checkout.
+            </p>
+          </div>
+
+          <div className={`${SUBTLE_PANEL_CLASS} p-3`}>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-[#344054]">Webhook URL</span>
+              <button
+                type="button"
+                onClick={copyWebhook}
+                className="inline-flex items-center gap-1 text-xs font-medium text-[#0B5D38] hover:underline"
+              >
+                {copiedWebhook ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                {copiedWebhook ? 'Copied' : 'Copy'}
+              </button>
+            </div>
+            <p className="mt-1 break-all font-mono text-[11px] text-[#475467]">{webhookUrl}</p>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={() => setActiveModal(null)} className={BTN_SECONDARY}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={!canManageOrg || saving}
+              onClick={() =>
+                saveOrganizationFields(
+                  { paystack_payment_link: paystackLink.trim() || null },
+                  'Paystack settings updated.'
+                )
+              }
+              className={BTN_PRIMARY}
+            >
+              {saving ? 'Saving...' : 'Save Paystack'}
+            </button>
+          </div>
+        </div>
+      </ModalDialog>
+
+      {/* WhatsApp Modal */}
+      <ModalDialog
+        open={activeModal === 'whatsapp'}
+        onClose={() => setActiveModal(null)}
+        title="WhatsApp Business Cloud API"
+        subtitle="Configure Meta WhatsApp credentials for automated invoice chasers"
+      >
+        <div className="space-y-4">
+          {error && (
+            <div className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-xs text-[#B91C1C]">
+              {error}
+            </div>
+          )}
+
+          <div>
+            <label className={LABEL_CLASS}>Phone Number ID</label>
+            <input
+              type="text"
+              value={waForm.whatsapp_phone_number_id}
+              onChange={(e) => setWaForm((p) => ({ ...p, whatsapp_phone_number_id: e.target.value }))}
+              placeholder="e.g. 102938475610293"
+              className={INPUT_CLASS}
+              disabled={!canManageChannels}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label className={LABEL_CLASS}>Graph API Version</label>
+              <input
+                type="text"
+                value={waForm.whatsapp_api_version}
+                onChange={(e) => setWaForm((p) => ({ ...p, whatsapp_api_version: e.target.value }))}
+                placeholder="v20.0"
+                className={INPUT_CLASS}
+                disabled={!canManageChannels}
+              />
+            </div>
+            <div>
+              <label className={LABEL_CLASS}>Template Namespace</label>
+              <input
+                type="text"
+                value={waForm.whatsapp_template_namespace}
+                onChange={(e) =>
+                  setWaForm((p) => ({ ...p, whatsapp_template_namespace: e.target.value }))
+                }
+                placeholder="Optional"
+                className={INPUT_CLASS}
+                disabled={!canManageChannels}
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className={LABEL_CLASS}>
+              Permanent Access Token{' '}
+              {channelSettings?.has_whatsapp_credentials && (
+                <span className="font-normal text-[#0B5D38]">(Saved — leave blank to keep)</span>
+              )}
+            </label>
+            <input
+              type="password"
+              value={waForm.whatsapp_token}
+              onChange={(e) => setWaForm((p) => ({ ...p, whatsapp_token: e.target.value }))}
+              placeholder="EAA..."
+              className={INPUT_CLASS}
+              disabled={!canManageChannels}
+            />
+          </div>
+
+          {channelSettings?.has_whatsapp_credentials && canManageChannels && (
+            <label className="flex items-center gap-2 text-xs text-[#475467]">
+              <input
+                type="checkbox"
+                checked={waForm.clear_whatsapp_token}
+                onChange={(e) =>
+                  setWaForm((p) => ({ ...p, clear_whatsapp_token: e.target.checked }))
+                }
+              />
+              Remove stored WhatsApp access token
+            </label>
+          )}
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={() => setActiveModal(null)} className={BTN_SECONDARY}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={!canManageChannels || saving}
+              onClick={() =>
+                saveChannelSettings(
+                  {
+                    whatsapp_phone_number_id: waForm.whatsapp_phone_number_id.trim() || null,
+                    whatsapp_api_version: waForm.whatsapp_api_version.trim() || 'v20.0',
+                    whatsapp_template_namespace:
+                      waForm.whatsapp_template_namespace.trim() || null,
+                    ...(waForm.whatsapp_token.trim()
+                      ? { whatsapp_token: waForm.whatsapp_token.trim() }
+                      : {}),
+                    clear_whatsapp_token: waForm.clear_whatsapp_token,
+                  },
+                  'WhatsApp Business settings updated.'
+                )
+              }
+              className={BTN_PRIMARY}
+            >
+              {saving ? 'Saving...' : 'Save WhatsApp'}
+            </button>
+          </div>
+        </div>
+      </ModalDialog>
+
+      {/* Termii SMS Modal */}
+      <ModalDialog
+        open={activeModal === 'termii'}
+        onClose={() => setActiveModal(null)}
+        title="Termii SMS Integration"
+        subtitle="Configure Termii API credentials and Sender ID for Nigerian SMS delivery"
+      >
+        <div className="space-y-4">
+          {error && (
+            <div className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-xs text-[#B91C1C]">
+              {error}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label className={LABEL_CLASS}>Sender ID</label>
+              <input
+                type="text"
+                value={termiiForm.termii_sender_id}
+                onChange={(e) =>
+                  setTermiiForm((p) => ({ ...p, termii_sender_id: e.target.value }))
+                }
+                placeholder="TynBook"
+                className={INPUT_CLASS}
+                disabled={!canManageChannels}
+              />
+            </div>
+            <div>
+              <label className={LABEL_CLASS}>Route Channel</label>
+              <select
+                value={termiiForm.termii_channel}
+                onChange={(e) =>
+                  setTermiiForm((p) => ({
+                    ...p,
+                    termii_channel: e.target.value as 'generic' | 'dnd' | 'whatsapp',
+                  }))
+                }
+                className={INPUT_CLASS}
+                disabled={!canManageChannels}
+              >
+                <option value="generic">Generic</option>
+                <option value="dnd">DND (Transactional)</option>
+                <option value="whatsapp">WhatsApp</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className={LABEL_CLASS}>
+              Termii API Key{' '}
+              {channelSettings?.has_termii_credentials && (
+                <span className="font-normal text-[#0B5D38]">(Saved — leave blank to keep)</span>
+              )}
+            </label>
+            <input
+              type="password"
+              value={termiiForm.termii_api_key}
+              onChange={(e) => setTermiiForm((p) => ({ ...p, termii_api_key: e.target.value }))}
+              placeholder="TL..."
+              className={INPUT_CLASS}
+              disabled={!canManageChannels}
+            />
+          </div>
+
+          {channelSettings?.has_termii_credentials && canManageChannels && (
+            <label className="flex items-center gap-2 text-xs text-[#475467]">
+              <input
+                type="checkbox"
+                checked={termiiForm.clear_termii_key}
+                onChange={(e) =>
+                  setTermiiForm((p) => ({ ...p, clear_termii_key: e.target.checked }))
+                }
+              />
+              Remove stored Termii API key
+            </label>
+          )}
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={() => setActiveModal(null)} className={BTN_SECONDARY}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={!canManageChannels || saving}
+              onClick={() =>
+                saveChannelSettings(
+                  {
+                    termii_sender_id: termiiForm.termii_sender_id.trim() || null,
+                    termii_channel: termiiForm.termii_channel,
+                    ...(termiiForm.termii_api_key.trim()
+                      ? { termii_api_key: termiiForm.termii_api_key.trim() }
+                      : {}),
+                    clear_termii_key: termiiForm.clear_termii_key,
+                  },
+                  'Termii SMS settings updated.'
+                )
+              }
+              className={BTN_PRIMARY}
+            >
+              {saving ? 'Saving...' : 'Save Termii'}
+            </button>
+          </div>
+        </div>
+      </ModalDialog>
+
+      {/* Delivery Channels Modal */}
+      <ModalDialog
+        open={activeModal === 'channels'}
+        onClose={() => setActiveModal(null)}
+        title="Delivery Channels"
+        subtitle="Enable or pause outbound customer communication channels"
+      >
+        <div className="space-y-4">
+          {error && (
+            <div className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-xs text-[#B91C1C]">
+              {error}
+            </div>
+          )}
+
+          <div className="space-y-2.5">
+            {[
+              {
+                key: 'email' as const,
+                label: 'Email',
+                hint: 'Send invoices, receipts, and reminders via email.',
+              },
+              {
+                key: 'whatsapp' as const,
+                label: 'WhatsApp',
+                hint: 'Dispatch reminders through your connected WhatsApp Business account.',
+              },
+              {
+                key: 'sms' as const,
+                label: 'SMS (Termii)',
+                hint: 'Send SMS alerts for overdue invoices and payment confirmations.',
+              },
+            ].map((ch) => (
+              <label
+                key={ch.key}
+                className={`${SUBTLE_PANEL_CLASS} flex cursor-pointer items-center justify-between gap-3 p-3`}
+              >
+                <div>
+                  <p className="text-sm font-medium text-[#101828]">{ch.label}</p>
+                  <p className="text-xs text-[#667085]">{ch.hint}</p>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={channelsForm[ch.key]}
+                  disabled={!canManageChannels}
+                  onChange={(e) =>
+                    setChannelsForm((p) => ({ ...p, [ch.key]: e.target.checked }))
+                  }
+                  className="h-4 w-4 accent-[#0B5D38]"
+                />
+              </label>
+            ))}
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={() => setActiveModal(null)} className={BTN_SECONDARY}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={!canManageChannels || saving}
+              onClick={() =>
+                saveChannelSettings(
+                  {
+                    notification_preferences: {
+                      channels: channelsForm,
+                    },
+                  },
+                  'Delivery channels updated.'
+                )
+              }
+              className={BTN_PRIMARY}
+            >
+              {saving ? 'Saving...' : 'Save Channels'}
+            </button>
+          </div>
+        </div>
+      </ModalDialog>
+
+      {/* NRS E-Invoicing Modal */}
+      <ModalDialog
+        open={activeModal === 'einvoicing'}
+        onClose={() => setActiveModal(null)}
+        title="NRS / FIRS E-Invoicing"
+        subtitle="Configure Nigerian Merchant Buyer Solution (MBS) / APP integration"
+      >
+        <div className="space-y-4">
+          {error && (
+            <div className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-xs text-[#B91C1C]">
+              {error}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label className={LABEL_CLASS}>Mode</label>
+              <select
+                value={einvoiceForm.einvoice_mode}
+                onChange={(e) =>
+                  setEinvoiceForm((p) => ({ ...p, einvoice_mode: e.target.value }))
+                }
+                className={INPUT_CLASS}
+                disabled={!canManageOrg}
+              >
+                <option value="disabled">Disabled</option>
+                <option value="readiness">Readiness (IRN & QR)</option>
+                <option value="sandbox">Sandbox</option>
+                <option value="production">Production</option>
+              </select>
+            </div>
+            <div>
+              <label className={LABEL_CLASS}>Provider</label>
+              <input
+                type="text"
+                value={einvoiceForm.einvoice_provider}
+                onChange={(e) =>
+                  setEinvoiceForm((p) => ({ ...p, einvoice_provider: e.target.value }))
+                }
+                placeholder="nrs_mbs_app"
+                className={INPUT_CLASS}
+                disabled={!canManageOrg}
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className={LABEL_CLASS}>Endpoint URL</label>
+            <input
+              type="url"
+              value={einvoiceForm.einvoice_endpoint_url}
+              onChange={(e) =>
+                setEinvoiceForm((p) => ({ ...p, einvoice_endpoint_url: e.target.value }))
+              }
+              placeholder="https://sandbox.einvoice.gov.ng/api"
+              className={INPUT_CLASS}
+              disabled={!canManageOrg}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label className={LABEL_CLASS}>Client ID</label>
+              <input
+                type="text"
+                value={einvoiceForm.einvoice_client_id}
+                onChange={(e) =>
+                  setEinvoiceForm((p) => ({ ...p, einvoice_client_id: e.target.value }))
+                }
+                placeholder="Optional"
+                className={INPUT_CLASS}
+                disabled={!canManageOrg}
+              />
+            </div>
+            <div>
+              <label className={LABEL_CLASS}>API Secret</label>
+              <input
+                type="password"
+                value={einvoiceForm.einvoice_api_secret}
+                onChange={(e) =>
+                  setEinvoiceForm((p) => ({ ...p, einvoice_api_secret: e.target.value }))
+                }
+                placeholder="Leave blank to keep existing"
+                className={INPUT_CLASS}
+                disabled={!canManageOrg}
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+            <Link to={orgPath(business?.uuid, '/reports')} className={BTN_MINT}>
+              View Tax Reports
+            </Link>
+            <div className="flex gap-2">
+              <button type="button" onClick={() => setActiveModal(null)} className={BTN_SECONDARY}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={!canManageOrg || saving}
+                onClick={() =>
+                  saveOrganizationFields(
+                    {
+                      einvoice_mode: einvoiceForm.einvoice_mode,
+                      einvoice_provider: einvoiceForm.einvoice_provider.trim() || null,
+                      einvoice_endpoint_url: einvoiceForm.einvoice_endpoint_url.trim() || null,
+                      einvoice_client_id: einvoiceForm.einvoice_client_id.trim() || null,
+                      ...(einvoiceForm.einvoice_api_secret.trim()
+                        ? { einvoice_api_secret: einvoiceForm.einvoice_api_secret.trim() }
+                        : {}),
+                    },
+                    'NRS E-Invoicing settings updated.'
+                  )
+                }
+                className={BTN_PRIMARY}
+              >
+                {saving ? 'Saving...' : 'Save E-Invoicing'}
+              </button>
+            </div>
+          </div>
+        </div>
+      </ModalDialog>
+    </div>
+  );
+}
