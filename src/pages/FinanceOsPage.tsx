@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { EmptyState } from '../components/EmptyState';
 import { ExpenseCaptureModal } from '../components/ExpenseCaptureModal';
 import { ModalDialog } from '../components/ModalDialog';
 import { PageHeader } from '../components/PageHeader';
@@ -130,18 +131,18 @@ interface FinanceOverviewResponse {
 }
 
 const EXPENSE_STATUS_STYLES: Record<string, string> = {
-  draft: 'bg-[#F8F9FA] text-[#4B5563] border-[#EBECEE]',
+  draft: 'bg-[#F9FAFB] text-[#4B5563] border-[#EAECF0]',
   pending: 'bg-amber-50 text-amber-800 border-amber-200',
   pending_approval: 'bg-amber-50 text-amber-800 border-amber-200',
   approved: 'bg-sky-50 text-sky-700 border-sky-200',
-  paid: 'bg-[#F1FBEF] text-[#1E7E45] border-[#CDEFD2]',
+  paid: 'bg-[#F4FBF7] text-[#067647] border-[#CDEFD2]',
   rejected: 'bg-rose-50 text-rose-700 border-rose-200',
 };
 
 const BANK_TX_STATUS_STYLES: Record<string, string> = {
   unreconciled: 'bg-amber-50 text-amber-800 border-amber-200',
-  reconciled: 'bg-[#F1FBEF] text-[#1E7E45] border-[#CDEFD2]',
-  ignored: 'bg-[#F8F9FA] text-[#6B7280] border-[#EBECEE]',
+  reconciled: 'bg-[#F4FBF7] text-[#067647] border-[#CDEFD2]',
+  ignored: 'bg-[#F9FAFB] text-[#667085] border-[#EAECF0]',
 };
 
 const EXPENSE_CATEGORIES = [
@@ -169,7 +170,7 @@ function StatusPill({
   status: string;
   map: Record<string, string>;
 }) {
-  const cls = map[status] ?? 'bg-[#F8F9FA] text-[#4B5563] border-[#EBECEE]';
+  const cls = map[status] ?? 'bg-[#F9FAFB] text-[#4B5563] border-[#EAECF0]';
   return (
     <span
       className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold capitalize ${cls}`}
@@ -272,7 +273,7 @@ export function FinanceOsPage({
     account_name: '',
     account_number: '',
     bank_name: '',
-    provider: 'collectng_sandbox_va',
+    provider: 'tynbook_sandbox_va',
   });
 
   // Bank transaction create modal
@@ -751,7 +752,7 @@ export function FinanceOsPage({
         account_name: '',
         account_number: '',
         bank_name: '',
-        provider: 'collectng_sandbox_va',
+        provider: 'tynbook_sandbox_va',
       });
       pushToast({ title: `Virtual account ${res.virtual_account.account_number} provisioned.`, severity: 'success' });
       refreshAll();
@@ -930,14 +931,14 @@ export function FinanceOsPage({
         }`}
       >
         <div className={`${CARD_CLASS} p-5`}>
-          <div className="flex items-center justify-between text-xs font-medium text-[#787D86]">
+          <div className="flex items-center justify-between text-xs font-medium text-[#667085]">
             <span>Approved &amp; Paid Expenses</span>
-            <Receipt className="h-4 w-4 text-[#787D86]" />
+            <Receipt className="h-4 w-4 text-[#667085]" />
           </div>
-          <div className="mt-2.5 text-xl font-bold text-[#1B212D] tabular-nums">
+          <div className="mt-2.5 text-xl font-bold text-[#101828] tabular-nums">
             {loadingOverview && !summary ? '—' : formatNaira(summary?.total_expenses_kobo)}
           </div>
-          <div className="mt-1 text-xs text-[#787D86] tabular-nums">
+          <div className="mt-1 text-xs text-[#667085] tabular-nums">
             Paid: {formatNaira(summary?.paid_expenses_kobo)}
           </div>
         </div>
@@ -947,7 +948,7 @@ export function FinanceOsPage({
             <span>Pending Approvals</span>
             <Wallet className="h-4 w-4 text-amber-600" />
           </div>
-          <div className="mt-2.5 text-xl font-bold text-[#1B212D] tabular-nums">
+          <div className="mt-2.5 text-xl font-bold text-[#101828] tabular-nums">
             {loadingOverview && !summary ? '—' : formatNaira(summary?.pending_approvals_kobo)}
           </div>
           <div className="mt-1 text-xs text-amber-700 tabular-nums">
@@ -958,27 +959,27 @@ export function FinanceOsPage({
         {!standaloneExpenses && (
           <>
             <div className={`${CARD_CLASS} p-5`}>
-              <div className="flex items-center justify-between text-xs font-medium text-[#1E7E45]">
+              <div className="flex items-center justify-between text-xs font-medium text-[#0B5D38]">
                 <span>Extra Income</span>
-                <CreditCard className="h-4 w-4 text-[#29A073]" />
+                <CreditCard className="h-4 w-4 text-[#0B5D38]" />
               </div>
-              <div className="mt-2.5 text-xl font-bold text-[#1B212D] tabular-nums">
+              <div className="mt-2.5 text-xl font-bold text-[#101828] tabular-nums">
                 {loadingOverview && !summary ? '—' : formatNaira(summary?.extra_income_kobo)}
               </div>
-              <div className="mt-1 text-xs text-[#29A073] tabular-nums">
+              <div className="mt-1 text-xs text-[#0B5D38] tabular-nums">
                 {summary?.virtual_accounts_count ?? 0} active virtual account(s)
               </div>
             </div>
 
             <div className={`${CARD_CLASS} p-5`}>
-              <div className="flex items-center justify-between text-xs font-medium text-[#787D86]">
+              <div className="flex items-center justify-between text-xs font-medium text-[#667085]">
                 <span>Unreconciled Bank Lines</span>
-                <GitCompareArrows className="h-4 w-4 text-[#787D86]" />
+                <GitCompareArrows className="h-4 w-4 text-[#667085]" />
               </div>
-              <div className="mt-2.5 text-xl font-bold text-[#1B212D] tabular-nums">
+              <div className="mt-2.5 text-xl font-bold text-[#101828] tabular-nums">
                 {loadingOverview && !summary ? '—' : (summary?.unreconciled_count ?? 0)}
               </div>
-              <div className="mt-1 text-xs text-[#787D86] tabular-nums">
+              <div className="mt-1 text-xs text-[#667085] tabular-nums">
                 Credits {formatNaira(summary?.unreconciled_credits_kobo)}
               </div>
             </div>
@@ -998,8 +999,8 @@ export function FinanceOsPage({
               onClick={() => setActiveTab(tab.id)}
               className={`rounded-lg px-4 py-2 text-xs font-semibold transition ${
                 activeTab === tab.id
-                  ? 'bg-[#1B212D] text-white'
-                  : 'border border-[#EBECEE] bg-white text-[#6B7280] hover:bg-[#F8F9FA] hover:text-[#1B212D]'
+                  ? 'bg-[#0B5D38] text-white'
+                  : 'border border-[#EAECF0] bg-white text-[#667085] hover:bg-[#F9FAFB] hover:text-[#101828]'
               }`}
             >
               {tab.label}
@@ -1023,7 +1024,7 @@ export function FinanceOsPage({
                   setExpenseStatusFilter(e.target.value);
                   setExpensesPage(1);
                 }}
-                className="rounded-lg border border-[#E5E7EB] bg-white px-3 py-2 text-xs font-semibold text-[#1B212D]"
+                className="rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-xs font-semibold text-[#101828]"
               >
                 <option value="all">All statuses</option>
                 <option value="pending_approval">Pending approval</option>
@@ -1054,15 +1055,18 @@ export function FinanceOsPage({
           </div>
 
           <div className={`${CARD_CLASS} overflow-hidden`}>
-            <div className="divide-y divide-[#F1F2F4] md:hidden">
+            <div className="divide-y divide-[#EAECF0] md:hidden">
               {loadingExpenses ? (
-                <div className="px-4 py-10 text-center text-sm text-[#787D86]">
+                <div className="px-4 py-10 text-center text-sm text-[#667085]">
                   Loading expenses...
                 </div>
               ) : expenses.length === 0 ? (
-                <div className="px-4 py-10 text-center text-sm text-[#787D86]">
-                  No expenses recorded yet.
-                </div>
+                <EmptyState
+                  compact
+                  icon={Receipt}
+                  title="No expenses recorded yet"
+                  description="Capture operating expenses and receipts to track burn rate and tax deductions."
+                />
               ) : (
                 expenses.map((exp) => (
                   <div key={exp.id} className="space-y-2 p-4 text-xs">
@@ -1073,7 +1077,7 @@ export function FinanceOsPage({
                         className="min-w-0 text-left"
                       >
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="font-mono font-semibold text-[#1B212D]">
+                          <span className="font-mono font-semibold text-[#101828]">
                             {exp.expense_number}
                           </span>
                           {exp.reference && (
@@ -1083,10 +1087,10 @@ export function FinanceOsPage({
                           )}
                           {exp.attachment_name && <Paperclip className="h-3 w-3 text-[#667085]" />}
                         </div>
-                        <div className="mt-0.5 truncate text-sm font-semibold text-[#1B212D]">
+                        <div className="mt-0.5 truncate text-sm font-semibold text-[#101828]">
                           {exp.title}
                         </div>
-                        <div className="text-[#787D86]">
+                        <div className="text-[#667085]">
                           {exp.vendor_name ? `${exp.vendor_name} · ` : ''}
                           <span className="capitalize">{exp.category.replace(/_/g, ' ')}</span>
                         </div>
@@ -1095,7 +1099,7 @@ export function FinanceOsPage({
                     </div>
                     <div className="flex items-center justify-between pt-1 tabular-nums">
                       <div>
-                        <div className="text-[#787D86]">{formatDate(exp.expense_date)}</div>
+                        <div className="text-[#667085]">{formatDate(exp.expense_date)}</div>
                         {exp.created_at && (
                           <div className="text-[10px] text-[#98A2B3]">
                             Logged {formatDateTime(exp.created_at)}
@@ -1103,21 +1107,21 @@ export function FinanceOsPage({
                         )}
                       </div>
                       <div className="text-right">
-                        <div className="text-sm font-bold text-[#1B212D]">
+                        <div className="text-sm font-bold text-[#101828]">
                           {formatNaira(expenseNetKobo(exp))}
                         </div>
                         {(exp.tax_kobo || 0) > 0 && (
-                          <div className="text-[10px] text-[#787D86]">
+                          <div className="text-[10px] text-[#667085]">
                             incl. VAT {formatNaira(exp.tax_kobo)}
                           </div>
                         )}
                       </div>
                     </div>
-                    <div className="flex flex-wrap items-center justify-end gap-1.5 border-t border-[#F1F2F4] pt-2">
+                    <div className="flex flex-wrap items-center justify-end gap-1.5 border-t border-[#EAECF0] pt-2">
                       <button
                         type="button"
                         onClick={() => setSelectedExpense(exp)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#EBECEE] bg-white px-2.5 py-1 text-xs font-medium text-[#344054]"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#EAECF0] bg-white px-2.5 py-1 text-xs font-medium text-[#344054]"
                       >
                         <Eye className="h-3.5 w-3.5" /> Details
                       </button>
@@ -1132,7 +1136,7 @@ export function FinanceOsPage({
                               setDecisionNote('');
                               setDecideTarget({ expense: exp, decision: 'approved' });
                             }}
-                            className="inline-flex items-center gap-1 rounded-lg bg-[#F1FBEF] px-2.5 py-1 text-xs font-semibold text-[#1E7E45]"
+                            className="inline-flex items-center gap-1 rounded-lg bg-[#F4FBF7] px-2.5 py-1 text-xs font-semibold text-[#0B5D38]"
                           >
                             <CheckCircle2 className="h-3.5 w-3.5" /> Approve
                           </button>
@@ -1157,7 +1161,7 @@ export function FinanceOsPage({
                             setDecisionNote('');
                             setDecideTarget({ expense: exp, decision: 'paid' });
                           }}
-                          className="inline-flex items-center gap-1 rounded-lg bg-[#1B212D] px-2.5 py-1 text-xs font-semibold text-white"
+                          className="inline-flex items-center gap-1 rounded-lg bg-[#101828] px-2.5 py-1 text-xs font-semibold text-white"
                         >
                           Mark Paid
                         </button>
@@ -1167,7 +1171,7 @@ export function FinanceOsPage({
                           <button
                             type="button"
                             onClick={() => openEditExpenseModal(exp)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-[#EBECEE] bg-white px-2.5 py-1 text-xs font-medium text-[#344054]"
+                            className="inline-flex items-center gap-1 rounded-lg border border-[#EAECF0] bg-white px-2.5 py-1 text-xs font-medium text-[#344054]"
                           >
                             <Pencil className="h-3.5 w-3.5" /> Edit
                           </button>
@@ -1175,7 +1179,7 @@ export function FinanceOsPage({
                             type="button"
                             onClick={() => setDeleteExpenseTarget(exp)}
                             aria-label={`Delete ${exp.expense_number}`}
-                            className="inline-flex items-center rounded-lg border border-[#EBECEE] p-1.5 text-[#787D86] hover:bg-rose-50 hover:text-rose-700"
+                            className="inline-flex items-center rounded-lg border border-[#EAECF0] p-1.5 text-[#667085] hover:bg-rose-50 hover:text-rose-700"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -1203,7 +1207,7 @@ export function FinanceOsPage({
 
             <div tabIndex={0} role="region" aria-label="Expenses ledger" className="hidden overflow-x-auto md:block">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-[#EBECEE] bg-[#F8F9FA] text-xs font-semibold uppercase tracking-wide text-[#787D86]">
+                <thead className="border-b border-[#EAECF0] bg-[#F9FAFB] text-[11px] font-medium uppercase tracking-wider text-[#667085]">
                   <tr>
                     <th className="px-5 py-3">Expense #</th>
                     <th className="px-4 py-3">Title / Vendor</th>
@@ -1214,35 +1218,39 @@ export function FinanceOsPage({
                     <th className="px-5 py-3 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#F1F2F4]">
+                <tbody className="divide-y divide-[#EAECF0]">
                   {loadingExpenses ? (
                     <tr>
-                      <td colSpan={7} className="px-5 py-10 text-center text-[#787D86]">
+                      <td colSpan={7} className="px-5 py-10 text-center text-[#667085]">
                         Loading expenses...
                       </td>
                     </tr>
                   ) : expenses.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="px-5 py-10 text-center text-[#787D86]">
-                        No expenses recorded yet.
+                      <td colSpan={7}>
+                        <EmptyState
+                          icon={Receipt}
+                          title="No expenses recorded yet"
+                          description="Log company expenses, attach receipts, and track category spending in one ledger."
+                        />
                       </td>
                     </tr>
                   ) : (
                     expenses.map((exp) => (
-                      <tr key={exp.id} className="transition hover:bg-[#FAFAFA]">
+                      <tr key={exp.id} className="transition hover:bg-[#F9FAFB]">
                         <td className="px-5 py-3.5 align-top">
                           <div className="flex items-center gap-1.5">
                             <button
                               type="button"
                               onClick={() => setSelectedExpense(exp)}
-                              className="font-mono text-xs font-semibold text-[#1B212D] hover:text-[#0B5D38]"
+                              className="font-mono text-xs font-semibold text-[#101828] hover:text-[#0B5D38]"
                             >
                               {exp.expense_number}
                             </button>
                             {exp.attachment_name && <Paperclip className="h-3 w-3 text-[#667085]" />}
                           </div>
                           {exp.reference && (
-                            <div className="mt-0.5 font-mono text-[11px] text-[#787D86]">
+                            <div className="mt-0.5 font-mono text-[11px] text-[#667085]">
                               Ref: {exp.reference}
                             </div>
                           )}
@@ -1251,12 +1259,12 @@ export function FinanceOsPage({
                           <button
                             type="button"
                             onClick={() => setSelectedExpense(exp)}
-                            className="text-left font-semibold text-[#1B212D] hover:text-[#0B5D38]"
+                            className="text-left font-semibold text-[#101828] hover:text-[#0B5D38]"
                           >
                             {exp.title}
                           </button>
                           {exp.vendor_name && (
-                            <div className="text-xs text-[#787D86]">{exp.vendor_name}</div>
+                            <div className="text-xs text-[#667085]">{exp.vendor_name}</div>
                           )}
                           {exp.notes && (
                             <div className="mt-0.5 max-w-xs truncate text-[11px] text-[#98A2B3]">
@@ -1267,7 +1275,7 @@ export function FinanceOsPage({
                         <td className="px-4 py-3.5 align-top text-xs capitalize text-[#4B5563]">
                           {exp.category.replace(/_/g, ' ')}
                         </td>
-                        <td className="px-4 py-3.5 align-top text-xs text-[#787D86] tabular-nums">
+                        <td className="px-4 py-3.5 align-top text-xs text-[#667085] tabular-nums">
                           <div>{formatDate(exp.expense_date)}</div>
                           {exp.created_at && (
                             <div className="mt-0.5 text-[11px] text-[#98A2B3]">
@@ -1279,11 +1287,11 @@ export function FinanceOsPage({
                           <StatusPill status={exp.status} map={EXPENSE_STATUS_STYLES} />
                         </td>
                         <td className="px-4 py-3.5 align-top text-right tabular-nums">
-                          <div className="font-bold text-[#1B212D]">
+                          <div className="font-bold text-[#101828]">
                             {formatNaira(expenseNetKobo(exp))}
                           </div>
                           {(exp.tax_kobo || 0) > 0 && (
-                            <div className="mt-0.5 text-[11px] text-[#787D86]">
+                            <div className="mt-0.5 text-[11px] text-[#667085]">
                               incl. VAT {formatNaira(exp.tax_kobo)}
                             </div>
                           )}
@@ -1299,7 +1307,7 @@ export function FinanceOsPage({
                               type="button"
                               onClick={() => setSelectedExpense(exp)}
                               aria-label={`View ${exp.expense_number}`}
-                              className="rounded-lg p-1.5 text-[#787D86] hover:bg-[#F2F4F7] hover:text-[#1B212D]"
+                              className="rounded-lg p-1.5 text-[#667085] hover:bg-[#F2F4F7] hover:text-[#101828]"
                             >
                               <Eye className="h-3.5 w-3.5" />
                             </button>
@@ -1314,7 +1322,7 @@ export function FinanceOsPage({
                                     setDecisionNote('');
                                     setDecideTarget({ expense: exp, decision: 'approved' });
                                   }}
-                                  className="inline-flex items-center gap-1 rounded-lg bg-[#F1FBEF] px-2.5 py-1 text-xs font-semibold text-[#1E7E45] hover:bg-[#E2F6DE]"
+                                  className="inline-flex items-center gap-1 rounded-lg bg-[#F4FBF7] px-2.5 py-1 text-xs font-semibold text-[#0B5D38] hover:bg-[#E2F6DE]"
                                 >
                                   <CheckCircle2 className="h-3.5 w-3.5" /> Approve
                                 </button>
@@ -1339,7 +1347,7 @@ export function FinanceOsPage({
                                   setDecisionNote('');
                                   setDecideTarget({ expense: exp, decision: 'paid' });
                                 }}
-                                className="inline-flex items-center gap-1 rounded-lg bg-[#1B212D] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#2A3242]"
+                                className="inline-flex items-center gap-1 rounded-lg bg-[#101828] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#2A3242]"
                               >
                                 Mark Paid
                               </button>
@@ -1350,7 +1358,7 @@ export function FinanceOsPage({
                                   type="button"
                                   onClick={() => openEditExpenseModal(exp)}
                                   aria-label={`Edit ${exp.expense_number}`}
-                                  className="inline-flex items-center rounded-lg border border-[#EBECEE] p-1.5 text-[#787D86] hover:bg-[#F2F4F7] hover:text-[#1B212D]"
+                                  className="inline-flex items-center rounded-lg border border-[#EAECF0] p-1.5 text-[#667085] hover:bg-[#F2F4F7] hover:text-[#101828]"
                                 >
                                   <Pencil className="h-3.5 w-3.5" />
                                 </button>
@@ -1358,7 +1366,7 @@ export function FinanceOsPage({
                                   type="button"
                                   onClick={() => setDeleteExpenseTarget(exp)}
                                   aria-label={`Delete ${exp.expense_number}`}
-                                  className="inline-flex items-center rounded-lg border border-[#EBECEE] p-1.5 text-[#787D86] hover:bg-rose-50 hover:text-rose-700"
+                                  className="inline-flex items-center rounded-lg border border-[#EAECF0] p-1.5 text-[#667085] hover:bg-rose-50 hover:text-rose-700"
                                 >
                                   <Trash2 className="h-3.5 w-3.5" />
                                 </button>
@@ -1417,7 +1425,7 @@ export function FinanceOsPage({
           <div className={`${CARD_CLASS} overflow-hidden`}>
             <div tabIndex={0} role="region" aria-label="Extra income entries" className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-[#EBECEE] bg-[#F8F9FA] text-xs font-semibold uppercase tracking-wide text-[#787D86]">
+                <thead className="border-b border-[#EAECF0] bg-[#F9FAFB] text-[11px] font-medium uppercase tracking-wider text-[#667085]">
                   <tr>
                     <th className="px-5 py-3">Reference</th>
                     <th className="px-4 py-3">Title</th>
@@ -1427,28 +1435,32 @@ export function FinanceOsPage({
                     <th className="px-5 py-3 text-right">Amount</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#F1F2F4]">
+                <tbody className="divide-y divide-[#EAECF0]">
                   {loadingIncome ? (
                     <tr>
-                      <td colSpan={6} className="px-5 py-10 text-center text-[#787D86]">
+                      <td colSpan={6} className="px-5 py-10 text-center text-[#667085]">
                         Loading extra income entries...
                       </td>
                     </tr>
                   ) : incomeEntries.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="px-5 py-10 text-center text-[#787D86]">
-                        No extra income entries recorded yet.
+                      <td colSpan={6}>
+                        <EmptyState
+                          icon={Wallet}
+                          title="No extra income entries yet"
+                          description="Record non-invoice inflows such as interest, grants, or asset sales here."
+                        />
                       </td>
                     </tr>
                   ) : (
                     incomeEntries.map((entry) => (
-                      <tr key={entry.id} className="transition hover:bg-[#FAFAFA]">
-                        <td className="px-5 py-3.5 font-mono text-xs font-semibold text-[#1B212D]">
+                      <tr key={entry.id} className="transition hover:bg-[#F9FAFB]">
+                        <td className="px-5 py-3.5 font-mono text-xs font-semibold text-[#101828]">
                           {entry.reference}
                         </td>
                         <td className="px-4 py-3.5">
-                          <div className="font-semibold text-[#1B212D]">{entry.title}</div>
-                          {entry.notes && <div className="text-xs text-[#787D86]">{entry.notes}</div>}
+                          <div className="font-semibold text-[#101828]">{entry.title}</div>
+                          {entry.notes && <div className="text-xs text-[#667085]">{entry.notes}</div>}
                         </td>
                         <td className="px-4 py-3.5 text-xs capitalize text-[#4B5563]">
                           {entry.source.replace(/_/g, ' ')}
@@ -1456,10 +1468,10 @@ export function FinanceOsPage({
                         <td className="px-4 py-3.5 text-xs capitalize text-[#4B5563]">
                           {entry.payment_method.replace(/_/g, ' ')}
                         </td>
-                        <td className="px-4 py-3.5 text-xs text-[#787D86] tabular-nums">
+                        <td className="px-4 py-3.5 text-xs text-[#667085] tabular-nums">
                           {formatDate(entry.received_date)}
                         </td>
-                        <td className="px-5 py-3.5 text-right font-bold text-[#1E7E45] tabular-nums">
+                        <td className="px-5 py-3.5 text-right font-bold text-[#0B5D38] tabular-nums">
                           {formatNaira(entry.amount_kobo)}
                         </td>
                       </tr>
@@ -1499,7 +1511,7 @@ export function FinanceOsPage({
           <div className={`${CARD_CLASS} overflow-hidden`}>
             <div tabIndex={0} role="region" aria-label="Virtual accounts" className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-[#EBECEE] bg-[#F8F9FA] text-xs font-semibold uppercase tracking-wide text-[#787D86]">
+                <thead className="border-b border-[#EAECF0] bg-[#F9FAFB] text-[11px] font-medium uppercase tracking-wider text-[#667085]">
                   <tr>
                     <th className="px-5 py-3">Account Number</th>
                     <th className="px-4 py-3">Account Name</th>
@@ -1509,36 +1521,40 @@ export function FinanceOsPage({
                     <th className="px-5 py-3">Assigned</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#F1F2F4]">
+                <tbody className="divide-y divide-[#EAECF0]">
                   {loadingVa ? (
                     <tr>
-                      <td colSpan={6} className="px-5 py-10 text-center text-[#787D86]">
+                      <td colSpan={6} className="px-5 py-10 text-center text-[#667085]">
                         Loading virtual accounts...
                       </td>
                     </tr>
                   ) : virtualAccounts.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="px-5 py-10 text-center text-[#787D86]">
-                        No dedicated virtual accounts provisioned yet.
+                      <td colSpan={6}>
+                        <EmptyState
+                          icon={Landmark}
+                          title="No dedicated virtual accounts yet"
+                          description="Provision dedicated Naira bank account numbers for clients to auto-reconcile transfers."
+                        />
                       </td>
                     </tr>
                   ) : (
                     virtualAccounts.map((va) => (
-                      <tr key={va.id} className="transition hover:bg-[#FAFAFA]">
-                        <td className="px-5 py-3.5 font-mono text-sm font-bold text-[#1B212D] tabular-nums">
+                      <tr key={va.id} className="transition hover:bg-[#F9FAFB]">
+                        <td className="px-5 py-3.5 font-mono text-sm font-bold text-[#101828] tabular-nums">
                           {va.account_number}
                         </td>
-                        <td className="px-4 py-3.5 font-semibold text-[#1B212D]">{va.account_name}</td>
+                        <td className="px-4 py-3.5 font-semibold text-[#101828]">{va.account_name}</td>
                         <td className="px-4 py-3.5">
-                          <div className="text-xs font-semibold text-[#1B212D]">{va.bank_name}</div>
-                          <div className="text-[11px] text-[#787D86]">
+                          <div className="text-xs font-semibold text-[#101828]">{va.bank_name}</div>
+                          <div className="text-[11px] text-[#667085]">
                             {va.provider.replace(/_/g, ' ')}
                           </div>
                         </td>
                         <td className="px-4 py-3.5 text-xs text-[#4B5563]">
                           {va.customer ? (
-                            <span className="inline-flex items-center gap-1 font-medium text-[#1B212D]">
-                              <Building2 className="h-3.5 w-3.5 text-[#787D86]" />
+                            <span className="inline-flex items-center gap-1 font-medium text-[#101828]">
+                              <Building2 className="h-3.5 w-3.5 text-[#667085]" />
                               {getCustomerDisplayName(va.customer)}
                             </span>
                           ) : (
@@ -1549,12 +1565,12 @@ export function FinanceOsPage({
                           <StatusPill
                             status={va.status}
                             map={{
-                              active: 'bg-[#F1FBEF] text-[#1E7E45] border-[#CDEFD2]',
-                              inactive: 'bg-[#F8F9FA] text-[#6B7280] border-[#EBECEE]',
+                              active: 'bg-[#F4FBF7] text-[#067647] border-[#CDEFD2]',
+                              inactive: 'bg-[#F9FAFB] text-[#667085] border-[#EAECF0]',
                             }}
                           />
                         </td>
-                        <td className="px-5 py-3.5 text-xs text-[#787D86] tabular-nums">
+                        <td className="px-5 py-3.5 text-xs text-[#667085] tabular-nums">
                           {formatDate(va.assigned_at)}
                         </td>
                       </tr>
@@ -1583,7 +1599,7 @@ export function FinanceOsPage({
                   setBankStatusFilter(e.target.value);
                   setBankPage(1);
                 }}
-                className="rounded-lg border border-[#E5E7EB] bg-white px-3 py-2 text-xs font-semibold text-[#1B212D]"
+                className="rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-xs font-semibold text-[#101828]"
               >
                 <option value="all">All lines</option>
                 <option value="unreconciled">Unreconciled</option>
@@ -1619,7 +1635,7 @@ export function FinanceOsPage({
               className="overflow-x-auto"
             >
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-[#EBECEE] bg-[#F8F9FA] text-xs font-semibold uppercase tracking-wide text-[#787D86]">
+                <thead className="border-b border-[#EAECF0] bg-[#F9FAFB] text-[11px] font-medium uppercase tracking-wider text-[#667085]">
                   <tr>
                     <th className="px-5 py-3">Date</th>
                     <th className="px-4 py-3">Description / Counterparty</th>
@@ -1629,23 +1645,27 @@ export function FinanceOsPage({
                     <th className="px-5 py-3 text-right">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#F1F2F4]">
+                <tbody className="divide-y divide-[#EAECF0]">
                   {loadingBank ? (
                     <tr>
-                      <td colSpan={6} className="px-5 py-10 text-center text-[#787D86]">
+                      <td colSpan={6} className="px-5 py-10 text-center text-[#667085]">
                         Loading bank statement entries...
                       </td>
                     </tr>
                   ) : bankTransactions.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="px-5 py-10 text-center text-[#787D86]">
-                        No bank transactions logged yet.
+                      <td colSpan={6}>
+                        <EmptyState
+                          icon={GitCompareArrows}
+                          title="No bank transactions logged yet"
+                          description="Import bank statements or connect virtual accounts to match inflows and outflows."
+                        />
                       </td>
                     </tr>
                   ) : (
                     bankTransactions.map((tx) => (
-                      <tr key={tx.id} className="transition hover:bg-[#FAFAFA]">
-                        <td className="px-5 py-3.5 text-xs text-[#787D86] tabular-nums">
+                      <tr key={tx.id} className="transition hover:bg-[#F9FAFB]">
+                        <td className="px-5 py-3.5 text-xs text-[#667085] tabular-nums">
                           <div>{formatDate(tx.transaction_date)}</div>
                           {tx.external_ref && (
                             <div className="font-mono text-[11px] text-[#4B5563]">
@@ -1654,14 +1674,14 @@ export function FinanceOsPage({
                           )}
                         </td>
                         <td className="px-4 py-3.5">
-                          <div className="font-semibold text-[#1B212D]">{tx.description}</div>
+                          <div className="font-semibold text-[#101828]">{tx.description}</div>
                           {tx.counterparty_name && (
-                            <div className="text-xs text-[#787D86]">{tx.counterparty_name}</div>
+                            <div className="text-xs text-[#667085]">{tx.counterparty_name}</div>
                           )}
                         </td>
                         <td className="px-4 py-3.5">
                           {tx.direction === 'credit' ? (
-                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#1E7E45]">
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#0B5D38]">
                               <ArrowDownLeft className="h-3.5 w-3.5" /> Credit
                             </span>
                           ) : (
@@ -1674,7 +1694,7 @@ export function FinanceOsPage({
                           <div className="flex flex-col items-start gap-1">
                             <StatusPill status={tx.status} map={BANK_TX_STATUS_STYLES} />
                             {tx.reconciled_type && tx.reconciled_id && (
-                              <span className="text-[11px] text-[#787D86] capitalize">
+                              <span className="text-[11px] text-[#667085] capitalize">
                                 Matched {tx.reconciled_type} #{tx.reconciled_id}
                               </span>
                             )}
@@ -1682,7 +1702,7 @@ export function FinanceOsPage({
                         </td>
                         <td
                           className={`px-4 py-3.5 text-right font-bold tabular-nums ${
-                            tx.direction === 'credit' ? 'text-[#1E7E45]' : 'text-[#1B212D]'
+                            tx.direction === 'credit' ? 'text-[#0B5D38]' : 'text-[#101828]'
                           }`}
                         >
                           {formatNaira(tx.amount_kobo)}
@@ -1697,7 +1717,7 @@ export function FinanceOsPage({
                               Reconcile
                             </button>
                           ) : (
-                            <span className="text-xs text-[#787D86]">Done</span>
+                            <span className="text-xs text-[#667085]">Done</span>
                           )}
                         </td>
                       </tr>
@@ -1951,7 +1971,7 @@ export function FinanceOsPage({
                 onChange={(e) => setVaForm({ ...vaForm, provider: e.target.value })}
                 className={INPUT_CLASS}
               >
-                <option value="collectng_sandbox_va">TynBook Sandbox VA</option>
+                <option value="tynbook_sandbox_va">TynBook Sandbox VA</option>
                 <option value="paystack_titan">Paystack Titan</option>
               </select>
             </div>
@@ -2147,10 +2167,10 @@ export function FinanceOsPage({
 
           {reconcileTarget && (
             <div className={`${SUBTLE_PANEL_CLASS} p-3 text-xs text-[#4B5563]`}>
-              <div className="font-semibold text-[#1B212D]">{reconcileTarget.description}</div>
+              <div className="font-semibold text-[#101828]">{reconcileTarget.description}</div>
               <div className="mt-1 flex items-center justify-between tabular-nums">
                 <span>{formatDate(reconcileTarget.transaction_date)}</span>
-                <span className="font-bold text-[#1B212D]">
+                <span className="font-bold text-[#101828]">
                   {formatNaira(reconcileTarget.amount_kobo)} ({reconcileTarget.direction})
                 </span>
               </div>

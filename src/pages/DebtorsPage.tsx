@@ -12,6 +12,7 @@ import {
 import { useEffect, useId, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { UserAvatar } from '../components/BrandMark';
+import { EmptyState } from '../components/EmptyState';
 import { ExportFormatModal, type SpreadsheetExportFormat } from '../components/ExportFormatModal';
 import { PageHeader } from '../components/PageHeader';
 import { Pagination } from '../components/Pagination';
@@ -196,7 +197,7 @@ export function DebtorsPage() {
     try {
       const result = await downloadAuthorizedExport(
         `/debtors/export.csv?format=${format}`,
-        `collectng-debtor-ledger-${new Date().toISOString().slice(0, 10)}.${format}`,
+        `tynbook-debtor-ledger-${new Date().toISOString().slice(0, 10)}.${format}`,
       );
       pushToast({
         title: result.queued
@@ -220,7 +221,7 @@ export function DebtorsPage() {
         actions={
           <div className="flex flex-wrap gap-2">
             <Link to={orgPath(business?.uuid, '/customers')} className={BTN_SECONDARY}>
-              <Users className="h-4 w-4 text-[#787D86]" /> Customer Directory
+              <Users className="h-4 w-4 text-[#667085]" /> Customer Directory
             </Link>
             <button
               type="button"
@@ -364,13 +365,36 @@ export function DebtorsPage() {
         <div className={`${CARD_CLASS} min-w-0 overflow-hidden`}>
           <div className="divide-y divide-[#EAECF0] md:hidden">
             {loading ? (
-              <div className="px-4 py-10 text-center text-sm text-[#787D86]">
-                Loading debtor balances...
-              </div>
+              [0, 1, 2, 3].map((i) => (
+                <div key={i} className="space-y-2.5 p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <div className="h-8 w-8 animate-pulse rounded-full bg-[#F2F4F7]" />
+                      <div className="space-y-1.5">
+                        <div className="h-3.5 w-32 animate-pulse rounded bg-[#F2F4F7]" />
+                        <div className="h-3 w-24 animate-pulse rounded bg-[#F2F4F7]" />
+                      </div>
+                    </div>
+                    <div className="h-5 w-16 animate-pulse rounded-full bg-[#F2F4F7]" />
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <div className="h-3 w-24 animate-pulse rounded bg-[#F2F4F7]" />
+                    <div className="h-4 w-24 animate-pulse rounded bg-[#F2F4F7]" />
+                  </div>
+                </div>
+              ))
             ) : debtors.length === 0 ? (
-              <div className="px-4 py-10 text-center text-sm text-[#787D86]">
-                No open receivables match this filter.
-              </div>
+              <EmptyState
+                compact
+                icon={Scale}
+                title="No open receivables"
+                description="No debtor balances match this filter. Settled accounts remain in your Customer Directory."
+                action={
+                  <Link to={orgPath(business?.uuid, '/customers')} className={BTN_SECONDARY}>
+                    Customer Directory
+                  </Link>
+                }
+              />
             ) : (
               debtors.map((d) => {
                 const isSelected = selectedUuid === d.customer_uuid;
@@ -379,17 +403,17 @@ export function DebtorsPage() {
                     key={d.customer_uuid}
                     onClick={() => handleSelectDebtor(d.customer_uuid)}
                     className={`cursor-pointer space-y-2 p-4 transition ${
-                      isSelected ? 'bg-[#F1FBEF]/60' : 'active:bg-[#FAFAFA]'
+                      isSelected ? 'bg-[#F4FBF7]/60' : 'active:bg-[#F9FAFB]'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex min-w-0 items-center gap-2.5">
                         <UserAvatar name={getCustomerDisplayName(d)} size="sm" />
                         <div className="min-w-0">
-                          <div className="truncate text-sm font-semibold text-[#1B212D]">
+                          <div className="truncate text-sm font-semibold text-[#101828]">
                             {getCustomerDisplayName(d)}
                           </div>
-                          <div className="truncate text-xs text-[#787D86]">
+                          <div className="truncate text-xs text-[#667085]">
                             {d.open_invoices_count} open · Net {d.payment_terms_days}d
                           </div>
                         </div>
@@ -399,7 +423,7 @@ export function DebtorsPage() {
                           {d.max_days_overdue}d past due
                         </span>
                       ) : (
-                        <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-[#1E7E45]">
+                        <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-[#067647]">
                           Current
                         </span>
                       )}
@@ -408,7 +432,7 @@ export function DebtorsPage() {
                       <span className="text-rose-600 font-medium">
                         Overdue: {formatNaira(d.overdue_kobo)}
                       </span>
-                      <span className="text-sm font-bold text-[#1B212D]">
+                      <span className="text-sm font-bold text-[#101828]">
                         Owed: {formatNaira(d.outstanding_kobo)}
                       </span>
                     </div>
@@ -431,19 +455,51 @@ export function DebtorsPage() {
               </thead>
               <tbody className="divide-y divide-[#EAECF0]">
                 {loading ? (
-                  <tr>
-                    <td colSpan={5} className="px-5 py-10 text-center text-[#787D86]">
-                      Loading debtor balances...
-                    </td>
-                  </tr>
+                  [0, 1, 2, 3, 4].map((i) => (
+                    <tr key={i}>
+                      <td className="px-5 py-3.5">
+                        <div className="flex items-center gap-2.5">
+                          <div className="h-8 w-8 animate-pulse rounded-full bg-[#F2F4F7]" />
+                          <div className="space-y-1.5">
+                            <div className="h-3.5 w-32 animate-pulse rounded bg-[#F2F4F7]" />
+                            <div className="h-3 w-24 animate-pulse rounded bg-[#F2F4F7]" />
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3.5"><div className="h-5 w-20 animate-pulse rounded-full bg-[#F2F4F7]" /></td>
+                      <td className="px-4 py-3.5 text-right"><div className="ml-auto h-3 w-8 animate-pulse rounded bg-[#F2F4F7]" /></td>
+                      <td className="px-4 py-3.5 text-right"><div className="ml-auto h-3.5 w-20 animate-pulse rounded bg-[#F2F4F7]" /></td>
+                      <td className="px-5 py-3.5 text-right"><div className="ml-auto h-3.5 w-24 animate-pulse rounded bg-[#F2F4F7]" /></td>
+                    </tr>
+                  ))
                 ) : debtors.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="px-5 py-12 text-center text-[#787D86]">
-                      No open receivables match this filter. Settled accounts stay in the{' '}
-                      <Link to={orgPath(business?.uuid, '/customers')} className="font-semibold text-[#29A073] hover:underline">
-                        Customer Directory
-                      </Link>
-                      .
+                    <td colSpan={5}>
+                      <EmptyState
+                        icon={Scale}
+                        title="No open receivables match this filter"
+                        description="All accounts in this bucket are settled. View complete client profiles in the Customer Directory."
+                        action={
+                          bucket !== 'all' || search ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setBucket('all');
+                                setSearch('');
+                                setPage(1);
+                              }}
+                              className={BTN_SECONDARY}
+                            >
+                              Reset Filters
+                            </button>
+                          ) : undefined
+                        }
+                        secondaryAction={
+                          <Link to={orgPath(business?.uuid, '/customers')} className={BTN_MINT}>
+                            <Users className="h-4 w-4" /> Customer Directory
+                          </Link>
+                        }
+                      />
                     </td>
                   </tr>
                 ) : (
@@ -454,17 +510,17 @@ export function DebtorsPage() {
                         key={d.customer_uuid}
                         onClick={() => handleSelectDebtor(d.customer_uuid)}
                         className={`cursor-pointer transition ${
-                          isSelected ? 'bg-[#F1FBEF]/60' : 'hover:bg-[#FAFAFA]'
+                          isSelected ? 'bg-[#F4FBF7]/60' : 'hover:bg-[#F9FAFB]'
                         }`}
                       >
                         <td className="px-5 py-3.5">
                           <div className="flex items-center gap-3">
                             <UserAvatar name={getCustomerDisplayName(d)} size="sm" />
                             <div className="min-w-0">
-                              <div className="truncate font-semibold text-[#1B212D]">
+                              <div className="truncate font-semibold text-[#101828]">
                                 {getCustomerDisplayName(d)}
                               </div>
-                              <div className="truncate text-xs text-[#787D86]">
+                              <div className="truncate text-xs text-[#667085]">
                                 {d.company_name ? `${d.name} · ` : ''}
                                 Net {d.payment_terms_days}d
                                 {d.last_payment_at ? ` · Last paid ${formatDate(d.last_payment_at)}` : ''}
@@ -487,7 +543,7 @@ export function DebtorsPage() {
                                 {d.max_days_overdue}d past due
                               </span>
                             ) : (
-                              <span className="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-[#1E7E45]">
+                              <span className="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-[#067647]">
                                 Current
                               </span>
                             )}
@@ -502,11 +558,11 @@ export function DebtorsPage() {
                           {d.open_invoices_count}
                         </td>
                         <td className="px-4 py-3.5 text-right font-semibold tabular-nums">
-                          <span className={d.overdue_kobo > 0 ? 'text-rose-600' : 'text-[#787D86]'}>
+                          <span className={d.overdue_kobo > 0 ? 'text-rose-600' : 'text-[#667085]'}>
                             {formatNaira(d.overdue_kobo)}
                           </span>
                         </td>
-                        <td className="px-5 py-3.5 text-right font-bold text-[#1B212D] tabular-nums">
+                        <td className="px-5 py-3.5 text-right font-bold text-[#101828] tabular-nums">
                           {formatNaira(d.outstanding_kobo)}
                         </td>
                       </tr>
@@ -522,7 +578,7 @@ export function DebtorsPage() {
         {/* Right-Side Debtor Statement & Collections Panel */}
         <aside className="min-w-0 space-y-4">
           {statementLoading ? (
-            <div className={`${CARD_CLASS} p-6 text-center text-xs text-[#787D86]`}>
+            <div className={`${CARD_CLASS} p-6 text-center text-xs text-[#667085]`}>
               Loading customer statement...
             </div>
           ) : statement ? (
@@ -531,10 +587,10 @@ export function DebtorsPage() {
                 <div className="flex items-center gap-3 min-w-0">
                   <UserAvatar name={getCustomerDisplayName(statement.customer)} size="md" />
                   <div className="min-w-0">
-                    <h2 className="truncate text-sm font-semibold text-[#1B212D]">
+                    <h2 className="truncate text-sm font-semibold text-[#101828]">
                       {getCustomerDisplayName(statement.customer)}
                     </h2>
-                    <div className="truncate text-xs text-[#787D86]">
+                    <div className="truncate text-xs text-[#667085]">
                       {statement.customer.phone}
                       {statement.customer.tin ? ` · TIN ${statement.customer.tin}` : ''}
                     </div>
@@ -545,7 +601,7 @@ export function DebtorsPage() {
                     business?.uuid,
                     `/customers?search=${encodeURIComponent(getCustomerDisplayName(statement.customer))}`
                   )}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#E5E7EB] px-2.5 py-1 text-xs font-medium text-[#1B212D] hover:bg-[#F8F9FA]"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#D0D5DD] px-2.5 py-1 text-xs font-medium text-[#101828] hover:bg-[#F9FAFB]"
                 >
                   Profile <ArrowUpRight className="h-3 w-3" />
                 </Link>
@@ -554,19 +610,19 @@ export function DebtorsPage() {
               {/* Account Statement Summary Grid */}
               <div className={`${SUBTLE_PANEL_CLASS} grid grid-cols-1 gap-2.5 p-3.5 text-xs sm:grid-cols-3 sm:gap-2`}>
                 <div>
-                  <div className="text-[#787D86]">Total Billed</div>
-                  <div className="mt-0.5 font-semibold text-[#1B212D] tabular-nums">
+                  <div className="text-[#667085]">Total Billed</div>
+                  <div className="mt-0.5 font-semibold text-[#101828] tabular-nums">
                     {formatNaira(statement.summary.total_billed_kobo)}
                   </div>
                 </div>
                 <div>
-                  <div className="text-[#787D86]">Collected</div>
-                  <div className="mt-0.5 font-semibold text-[#1E7E45] tabular-nums">
+                  <div className="text-[#667085]">Collected</div>
+                  <div className="mt-0.5 font-semibold text-[#0B5D38] tabular-nums">
                     {formatNaira(statement.summary.total_paid_kobo)}
                   </div>
                 </div>
                 <div>
-                  <div className="text-[#787D86]">Balance Due</div>
+                  <div className="text-[#667085]">Balance Due</div>
                   <div className="mt-0.5 font-bold text-rose-600 tabular-nums">
                     {formatNaira(statement.summary.outstanding_kobo)}
                   </div>
@@ -576,13 +632,13 @@ export function DebtorsPage() {
               {/* Per-Customer Aging Breakdown */}
               <div className="grid grid-cols-2 gap-2 text-center text-xs">
                 {[
-                  { label: 'Current', val: statement.summary.aging.current_kobo, tone: 'text-[#1B212D]' },
+                  { label: 'Current', val: statement.summary.aging.current_kobo, tone: 'text-[#101828]' },
                   { label: '1–30d', val: statement.summary.aging.days_1_30_kobo, tone: 'text-amber-700' },
                   { label: '31–60d', val: statement.summary.aging.days_31_60_kobo, tone: 'text-orange-700' },
                   { label: '60+d', val: statement.summary.aging.days_60_plus_kobo, tone: 'text-rose-700' },
                 ].map((b) => (
-                  <div key={b.label} className="rounded-lg border border-[#EBECEE] px-2 py-2">
-                    <div className="text-[#787D86]">{b.label}</div>
+                  <div key={b.label} className="rounded-lg border border-[#EAECF0] px-2 py-2">
+                    <div className="text-[#667085]">{b.label}</div>
                     <div className={`mt-0.5 font-bold tabular-nums ${b.tone}`}>
                       {formatNaira(b.val)}
                     </div>
@@ -591,14 +647,14 @@ export function DebtorsPage() {
               </div>
 
               {/* Sub-Tabs: Open Invoices vs Running Ledger */}
-              <div className="flex rounded-lg border border-[#EBECEE] bg-[#F8F9FA] p-1 text-xs font-semibold">
+              <div className="flex rounded-lg border border-[#EAECF0] bg-[#F9FAFB] p-1 text-xs font-semibold">
                 <button
                   type="button"
                   onClick={() => setInspectorTab('open')}
                   className={`flex-1 rounded-md px-3 py-1.5 transition ${
                     inspectorTab === 'open'
-                      ? 'bg-white text-[#1B212D] shadow-xs'
-                      : 'text-[#787D86] hover:text-[#1B212D]'
+                      ? 'bg-white text-[#101828] shadow-xs'
+                      : 'text-[#667085] hover:text-[#101828]'
                   }`}
                 >
                   Open Invoices ({statement.open_invoices.length})
@@ -608,8 +664,8 @@ export function DebtorsPage() {
                   onClick={() => setInspectorTab('statement')}
                   className={`flex-1 rounded-md px-3 py-1.5 transition ${
                     inspectorTab === 'statement'
-                      ? 'bg-white text-[#1B212D] shadow-xs'
-                      : 'text-[#787D86] hover:text-[#1B212D]'
+                      ? 'bg-white text-[#101828] shadow-xs'
+                      : 'text-[#667085] hover:text-[#101828]'
                   }`}
                 >
                   Running Statement ({statement.ledger_entries.length})
@@ -619,30 +675,30 @@ export function DebtorsPage() {
               {inspectorTab === 'open' ? (
                 <div className="max-h-80 space-y-2.5 overflow-y-auto pr-1">
                   {statement.open_invoices.length === 0 ? (
-                    <p className="py-6 text-center text-xs text-[#787D86]">
+                    <p className="py-6 text-center text-xs text-[#667085]">
                       No open balances for this account.
                     </p>
                   ) : (
                     statement.open_invoices.map((inv) => (
                       <div
                         key={inv.id}
-                        className="rounded-xl border border-[#EBECEE] p-3 text-xs transition hover:border-[#D1D5DB]"
+                        className="rounded-xl border border-[#EAECF0] p-3 text-xs transition hover:border-[#D1D5DB]"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <Link
                             to={orgPath(business?.uuid, `/invoices/${inv.uuid}`)}
-                            className="font-semibold text-[#1B212D] hover:text-[#29A073] hover:underline"
+                            className="font-semibold text-[#101828] hover:text-[#0B5D38] hover:underline"
                           >
                             {inv.invoice_number}
                           </Link>
                           <InvoiceStatusBadge status={inv.status} />
                         </div>
-                        <div className="mt-1.5 flex items-center justify-between text-[#787D86]">
+                        <div className="mt-1.5 flex items-center justify-between text-[#667085]">
                           <span>
                             Due {inv.due_date ? formatDate(inv.due_date) : '—'}
                             {inv.days_overdue > 0 ? ` (${inv.days_overdue}d late)` : ''}
                           </span>
-                          <span className="font-bold text-[#1B212D] tabular-nums">
+                          <span className="font-bold text-[#101828] tabular-nums">
                             {formatNaira(inv.balance_kobo)}
                           </span>
                         </div>
@@ -651,14 +707,14 @@ export function DebtorsPage() {
                             type="button"
                             disabled={chasingInvoiceUuid === inv.uuid}
                             onClick={() => void handleWhatsappChase(inv.uuid, inv.invoice_number)}
-                            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#A5DFBE] bg-[#F1FBEF] px-2.5 py-1.5 font-semibold text-[#1E7E45] hover:bg-[#E1F7E9] disabled:opacity-60"
+                            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#A5DFBE] bg-[#F4FBF7] px-2.5 py-1.5 font-semibold text-[#0B5D38] hover:bg-[#E1F7E9] disabled:opacity-60"
                           >
                             <MessageCircle className="h-3.5 w-3.5" />
                             {chasingInvoiceUuid === inv.uuid ? 'Preparing...' : 'WhatsApp Reminder'}
                           </button>
                           <Link
                             to={orgPath(business?.uuid, `/invoices/${inv.uuid}`)}
-                            className="inline-flex items-center justify-center rounded-lg border border-[#E5E7EB] px-2.5 py-1.5 font-medium text-[#1B212D] hover:bg-[#F8F9FA]"
+                            className="inline-flex items-center justify-center rounded-lg border border-[#D0D5DD] px-2.5 py-1.5 font-medium text-[#101828] hover:bg-[#F9FAFB]"
                           >
                             Record Pay
                           </Link>
@@ -668,9 +724,9 @@ export function DebtorsPage() {
                   )}
                 </div>
               ) : (
-                <div className="max-h-80 overflow-x-auto overflow-y-auto rounded-xl border border-[#EBECEE]">
+                <div className="max-h-80 overflow-x-auto overflow-y-auto rounded-xl border border-[#EAECF0]">
                   <table className="w-full text-left text-xs">
-                    <thead className="sticky top-0 border-b border-[#EBECEE] bg-[#F8F9FA] text-[11px] font-semibold uppercase tracking-wide text-[#787D86]">
+                    <thead className="sticky top-0 border-b border-[#EAECF0] bg-[#F9FAFB] text-[11px] font-medium uppercase tracking-wider text-[#667085]">
                       <tr>
                         <th className="px-3 py-2">Date / Ref</th>
                         <th className="px-2 py-2 text-right">Debit</th>
@@ -678,10 +734,10 @@ export function DebtorsPage() {
                         <th className="px-3 py-2 text-right">Balance</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#F1F2F4]">
+                    <tbody className="divide-y divide-[#EAECF0]">
                       {statement.ledger_entries.length === 0 ? (
                         <tr>
-                          <td colSpan={4} className="px-3 py-6 text-center text-[#787D86]">
+                          <td colSpan={4} className="px-3 py-6 text-center text-[#667085]">
                             No ledger transactions posted yet.
                           </td>
                         </tr>
@@ -689,14 +745,14 @@ export function DebtorsPage() {
                         statement.ledger_entries.map((entry) => (
                           <tr key={entry.entry_id}>
                             <td className="px-3 py-2">
-                              <div className="font-semibold text-[#1B212D]">
+                              <div className="font-semibold text-[#101828]">
                                 {(entry.invoice_uuid || entry.invoice_id) ? (
                                   <Link
                                     to={orgPath(
                                       business?.uuid,
                                       `/invoices/${entry.invoice_uuid ?? entry.invoice_id}`
                                     )}
-                                    className="hover:text-[#29A073] hover:underline"
+                                    className="hover:text-[#0B5D38] hover:underline"
                                   >
                                     {entry.reference}
                                   </Link>
@@ -704,17 +760,17 @@ export function DebtorsPage() {
                                   entry.reference
                                 )}
                               </div>
-                              <div className="text-[11px] text-[#787D86]">
+                              <div className="text-[11px] text-[#667085]">
                                 {formatDate(entry.date)} · {entry.description}
                               </div>
                             </td>
-                            <td className="px-2 py-2 text-right text-[#1B212D] tabular-nums">
+                            <td className="px-2 py-2 text-right text-[#101828] tabular-nums">
                               {entry.debit_kobo > 0 ? formatNaira(entry.debit_kobo) : '—'}
                             </td>
-                            <td className="px-2 py-2 text-right font-medium text-[#1E7E45] tabular-nums">
+                            <td className="px-2 py-2 text-right font-medium text-[#0B5D38] tabular-nums">
                               {entry.credit_kobo > 0 ? formatNaira(entry.credit_kobo) : '—'}
                             </td>
-                            <td className="px-3 py-2 text-right font-bold text-[#1B212D] tabular-nums">
+                            <td className="px-3 py-2 text-right font-bold text-[#101828] tabular-nums">
                               {formatNaira(entry.running_balance_kobo)}
                             </td>
                           </tr>
@@ -749,7 +805,7 @@ export function DebtorsPage() {
               </div>
             </div>
           ) : (
-            <div className={`${CARD_CLASS} p-6 text-center text-xs text-[#787D86]`}>
+            <div className={`${CARD_CLASS} p-6 text-center text-xs text-[#667085]`}>
               Select a debtor account to inspect aging breakdown, running statement entries, and send collections reminders.
             </div>
           )}

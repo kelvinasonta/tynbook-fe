@@ -1,6 +1,7 @@
 import { Download, FileCheck2, Printer, ShieldAlert, TrendingUp } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { EmptyState } from '../components/EmptyState';
 import { ExportFormatModal, type SpreadsheetExportFormat } from '../components/ExportFormatModal';
 import { PageHeader } from '../components/PageHeader';
 import {
@@ -12,12 +13,15 @@ import {
   LABEL_CLASS,
   SUBTLE_PANEL_CLASS,
 } from '../components/uiStyles';
+import { useAuth } from '../context/useAuth';
 import { useToast } from '../context/useToast';
 import { apiFetch, downloadAuthorizedExport } from '../lib/api';
 import { formatDate, formatNaira } from '../lib/format';
+import { orgPath } from '../lib/workspaceRoute';
 import type { DashboardSummary, Payment, TaxReportSummary } from '../types';
 
 export function ReportsPage() {
+  const { business } = useAuth();
   const { pushToast } = useToast();
   const [fromDate, setFromDate] = useState(() => {
     const d = new Date();
@@ -80,7 +84,7 @@ export function ReportsPage() {
     try {
       const result = await downloadAuthorizedExport(
         `/reports/tax-summary/csv?${qs}`,
-        `collectng-tax-${reportType}-${fromDate}-to-${toDate}.${format}`
+        `tynbook-tax-${reportType}-${fromDate}-to-${toDate}.${format}`
       );
       pushToast({
         title: result.queued
@@ -98,8 +102,85 @@ export function ReportsPage() {
 
   if (loading || !summary || !taxReport) {
     return (
-      <div className="py-16 text-center text-sm text-[#787D86]">
-        Compiling Nigerian tax &amp; financial reports...
+      <div className="space-y-6" aria-busy="true" aria-label="Loading tax and financial reports">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-2">
+            <div className="h-7 w-72 animate-pulse rounded-lg bg-[#F2F4F7]" />
+            <div className="h-4 w-96 max-w-full animate-pulse rounded bg-[#F2F4F7]" />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <div className="h-9 w-28 animate-pulse rounded-lg bg-[#F2F4F7]" />
+            <div className="h-9 w-32 animate-pulse rounded-lg bg-[#F2F4F7]" />
+            <div className="h-9 w-44 animate-pulse rounded-lg bg-[#F2F4F7]" />
+          </div>
+        </div>
+
+        <div className={`${CARD_CLASS} flex flex-wrap items-center justify-between gap-4 p-4`}>
+          <div className="flex flex-wrap gap-3">
+            <div className="h-10 w-40 animate-pulse rounded-lg bg-[#F2F4F7]" />
+            <div className="h-10 w-40 animate-pulse rounded-lg bg-[#F2F4F7]" />
+          </div>
+          <div className="h-4 w-56 animate-pulse rounded bg-[#F2F4F7]" />
+        </div>
+
+        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="space-y-6">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {Array.from({ length: 4 }).map((_, idx) => (
+                <div key={idx} className={`${CARD_CLASS} space-y-3 p-5`}>
+                  <div className="h-3.5 w-28 animate-pulse rounded bg-[#F2F4F7]" />
+                  <div className="h-6 w-32 animate-pulse rounded bg-[#F2F4F7]" />
+                  <div className="h-3 w-36 animate-pulse rounded bg-[#F2F4F7]" />
+                </div>
+              ))}
+            </div>
+
+            <div className={`${CARD_CLASS} overflow-hidden`}>
+              <div className="flex gap-2 border-b border-[#EAECF0] px-5 py-3.5">
+                <div className="h-7 w-36 animate-pulse rounded-lg bg-[#F2F4F7]" />
+                <div className="h-7 w-28 animate-pulse rounded-lg bg-[#F2F4F7]" />
+                <div className="h-7 w-40 animate-pulse rounded-lg bg-[#F2F4F7]" />
+              </div>
+              <div className="divide-y divide-[#EAECF0] px-5">
+                {Array.from({ length: 5 }).map((_, idx) => (
+                  <div key={idx} className="flex items-center justify-between gap-4 py-3.5">
+                    <div className="h-3.5 w-24 animate-pulse rounded bg-[#F2F4F7]" />
+                    <div className="h-3.5 w-16 animate-pulse rounded bg-[#F2F4F7]" />
+                    <div className="h-3.5 w-24 animate-pulse rounded bg-[#F2F4F7]" />
+                    <div className="h-3.5 w-24 animate-pulse rounded bg-[#F2F4F7]" />
+                    <div className="h-3.5 w-24 animate-pulse rounded bg-[#F2F4F7]" />
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className={`${CARD_CLASS} space-y-4 p-6`}>
+              <div className="flex items-center justify-between">
+                <div className="h-4 w-48 animate-pulse rounded bg-[#F2F4F7]" />
+                <div className="h-3.5 w-28 animate-pulse rounded bg-[#F2F4F7]" />
+              </div>
+              <div className="h-3 w-full animate-pulse rounded-full bg-[#F2F4F7]" />
+              <div className="space-y-3 pt-1">
+                {Array.from({ length: 4 }).map((_, idx) => (
+                  <div key={idx} className="flex items-center justify-between">
+                    <div className="h-3.5 w-36 animate-pulse rounded bg-[#F2F4F7]" />
+                    <div className="h-3.5 w-28 animate-pulse rounded bg-[#F2F4F7]" />
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <aside className="space-y-5">
+            {Array.from({ length: 3 }).map((_, idx) => (
+              <div key={idx} className={`${CARD_CLASS} space-y-3 p-5`}>
+                <div className="h-4 w-40 animate-pulse rounded bg-[#F2F4F7]" />
+                <div className="h-8 w-24 animate-pulse rounded bg-[#F2F4F7]" />
+                <div className="h-14 w-full animate-pulse rounded-xl bg-[#F2F4F7]" />
+              </div>
+            ))}
+          </aside>
+        </div>
       </div>
     );
   }
@@ -116,7 +197,7 @@ export function ReportsPage() {
 
   const aging = summary.aging;
   const agingRows = [
-    { label: 'Current (Not Due)', value: aging.current_kobo, color: 'bg-[#1B212D]' },
+    { label: 'Current (Not Due)', value: aging.current_kobo, color: 'bg-[#101828]' },
     { label: '1–30 Days Overdue', value: aging.days_1_30_kobo, color: 'bg-amber-500' },
     { label: '31–60 Days Overdue', value: aging.days_31_60_kobo, color: 'bg-orange-500' },
     { label: '60+ Days Overdue', value: aging.days_60_plus_kobo, color: 'bg-rose-600' },
@@ -133,7 +214,7 @@ export function ReportsPage() {
           actions={
             <>
               <button type="button" onClick={() => window.print()} className={BTN_SECONDARY}>
-                <Printer className="h-4 w-4 text-[#787D86]" /> Print Report
+                <Printer className="h-4 w-4 text-[#667085]" /> Print Report
               </button>
               <button
                 type="button"
@@ -182,17 +263,17 @@ export function ReportsPage() {
             />
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2 text-xs text-[#787D86]">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-[#667085]">
           <span>
             Supplier TIN:{' '}
-            <strong className="font-mono text-[#1B212D]">
+            <strong className="font-mono text-[#101828]">
               {taxReport.tax_profile.tin || 'Not Set'}
             </strong>
           </span>
           <span>·</span>
           <span>
             VAT Status:{' '}
-            <strong className="text-[#1B212D]">
+            <strong className="text-[#101828]">
               {taxReport.tax_profile.vat_registered ? 'VAT Registered' : 'Small Business Exempt'}
             </strong>
           </span>
@@ -204,26 +285,26 @@ export function ReportsPage() {
           {/* Tax & Sales KPIs */}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div className={`${CARD_CLASS} p-5`}>
-              <div className="text-xs font-medium text-[#787D86]">Taxable Sales Base</div>
-              <div className="mt-2 text-xl font-bold text-[#1B212D] tabular-nums">
+              <div className="text-xs font-medium text-[#667085]">Taxable Sales Base</div>
+              <div className="mt-2 text-xl font-bold text-[#101828] tabular-nums">
                 {formatNaira(t.taxable_sales_kobo)}
               </div>
-              <div className="mt-1 text-[11px] text-[#787D86] tabular-nums">
+              <div className="mt-1 text-[11px] text-[#667085] tabular-nums">
                 Non-taxable: {formatNaira(t.non_taxable_sales_kobo)}
               </div>
             </div>
             <div className={`${CARD_CLASS} p-5`}>
-              <div className="text-xs font-medium text-[#787D86]">Output VAT Billed</div>
-              <div className="mt-2 text-xl font-bold text-[#1B212D] tabular-nums">
+              <div className="text-xs font-medium text-[#667085]">Output VAT Billed</div>
+              <div className="mt-2 text-xl font-bold text-[#101828] tabular-nums">
                 {formatNaira(t.vat_billed_kobo)}
               </div>
-              <div className="mt-1 text-[11px] text-[#29A073] tabular-nums">
+              <div className="mt-1 text-[11px] text-[#0B5D38] tabular-nums">
                 Pro-rata collected: {formatNaira(t.vat_collected_pro_rata_kobo)}
               </div>
             </div>
             <div className={`${CARD_CLASS} p-5`}>
-              <div className="text-xs font-medium text-[#787D86]">WHT Deducted</div>
-              <div className="mt-2 text-xl font-bold text-[#1B212D] tabular-nums">
+              <div className="text-xs font-medium text-[#667085]">WHT Deducted</div>
+              <div className="mt-2 text-xl font-bold text-[#101828] tabular-nums">
                 {formatNaira(t.wht_deducted_kobo)}
               </div>
               <div className="mt-1 text-[11px] text-amber-700 tabular-nums">
@@ -231,11 +312,11 @@ export function ReportsPage() {
               </div>
             </div>
             <div className={`${CARD_CLASS} p-5`}>
-              <div className="text-xs font-medium text-[#787D86]">Cash Collected (Period)</div>
-              <div className="mt-2 text-xl font-bold text-[#1E7E45] tabular-nums">
+              <div className="text-xs font-medium text-[#667085]">Cash Collected (Period)</div>
+              <div className="mt-2 text-xl font-bold text-[#0B5D38] tabular-nums">
                 {formatNaira(t.total_collected_kobo)}
               </div>
-              <div className="mt-1 text-[11px] text-[#787D86] tabular-nums">
+              <div className="mt-1 text-[11px] text-[#667085] tabular-nums">
                 Across {t.invoices_count} issued invoice(s)
               </div>
             </div>
@@ -243,7 +324,7 @@ export function ReportsPage() {
 
           {/* Nigerian VAT / WHT Tabbed Schedules */}
           <div className={`${CARD_CLASS} overflow-hidden`}>
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EBECEE] px-5 py-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EAECF0] px-5 py-3.5">
               <div role="tablist" aria-label="Tax schedules" className="inline-flex gap-1.5">
                 {(
                   [
@@ -260,8 +341,8 @@ export function ReportsPage() {
                     onClick={() => setActiveTab(tab.id)}
                     className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                       activeTab === tab.id
-                        ? 'bg-[#1B212D] text-white'
-                        : 'text-[#787D86] hover:bg-[#F8F9FA] hover:text-[#1B212D]'
+                        ? 'bg-[#0B5D38] text-white'
+                        : 'text-[#667085] hover:bg-[#F9FAFB] hover:text-[#101828]'
                     }`}
                   >
                     {tab.label}
@@ -273,7 +354,7 @@ export function ReportsPage() {
                 <button
                   type="button"
                   onClick={() => setExportReportType('wht_schedule')}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#29A073] hover:underline"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#0B5D38] hover:underline"
                 >
                   <Download className="h-3.5 w-3.5" /> Export WHT
                 </button>
@@ -283,7 +364,7 @@ export function ReportsPage() {
             {activeTab === 'vat' && (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
-                  <thead className="border-b border-[#EBECEE] bg-[#F8F9FA] text-xs font-semibold uppercase tracking-wide text-[#787D86]">
+                  <thead className="border-b border-[#EAECF0] bg-[#F9FAFB] text-[11px] font-medium uppercase tracking-wider text-[#667085]">
                     <tr>
                       <th className="px-5 py-3">Tax Month</th>
                       <th className="px-4 py-3 text-right">Invoices</th>
@@ -293,17 +374,17 @@ export function ReportsPage() {
                       <th className="px-5 py-3 text-right">Collected Cash</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#F1F2F4]">
+                  <tbody className="divide-y divide-[#EAECF0]">
                     {taxReport.monthly_vat.length === 0 ? (
                       <tr>
-                        <td colSpan={6} className="px-5 py-10 text-center text-[#787D86]">
+                        <td colSpan={6} className="px-5 py-10 text-center text-[#667085]">
                           No issued invoices in this date range.
                         </td>
                       </tr>
                     ) : (
                       taxReport.monthly_vat.map((m) => (
                         <tr key={m.month}>
-                          <td className="px-5 py-3 font-mono text-xs font-semibold text-[#1B212D]">
+                          <td className="px-5 py-3 font-mono text-xs font-semibold text-[#101828]">
                             {m.month}
                           </td>
                           <td className="px-4 py-3 text-right text-xs text-[#4B5563] tabular-nums">
@@ -312,13 +393,13 @@ export function ReportsPage() {
                           <td className="px-4 py-3 text-right tabular-nums">
                             {formatNaira(m.taxable_sales_kobo)}
                           </td>
-                          <td className="px-4 py-3 text-right text-[#787D86] tabular-nums">
+                          <td className="px-4 py-3 text-right text-[#667085] tabular-nums">
                             {formatNaira(m.non_taxable_sales_kobo)}
                           </td>
-                          <td className="px-4 py-3 text-right font-bold text-[#1B212D] tabular-nums">
+                          <td className="px-4 py-3 text-right font-bold text-[#101828] tabular-nums">
                             {formatNaira(m.vat_kobo)}
                           </td>
-                          <td className="px-5 py-3 text-right font-medium text-[#1E7E45] tabular-nums">
+                          <td className="px-5 py-3 text-right font-medium text-[#0B5D38] tabular-nums">
                             {formatNaira(m.collected_kobo)}
                           </td>
                         </tr>
@@ -332,7 +413,7 @@ export function ReportsPage() {
             {activeTab === 'wht' && (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
-                  <thead className="border-b border-[#EBECEE] bg-[#F8F9FA] text-xs font-semibold uppercase tracking-wide text-[#787D86]">
+                  <thead className="border-b border-[#EAECF0] bg-[#F9FAFB] text-[11px] font-medium uppercase tracking-wider text-[#667085]">
                     <tr>
                       <th className="px-5 py-3">Customer / Withholding Agent</th>
                       <th className="px-4 py-3">Customer TIN</th>
@@ -341,26 +422,32 @@ export function ReportsPage() {
                       <th className="px-5 py-3 text-right">Pending Credit Note</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#F1F2F4]">
+                  <tbody className="divide-y divide-[#EAECF0]">
                     {taxReport.wht_by_customer.length === 0 ? (
                       <tr>
-                        <td colSpan={5} className="px-5 py-10 text-center text-[#787D86]">
-                          No Withholding Tax deductions recorded in this period.
+                        <td colSpan={5}>
+                          <EmptyState
+                            compact
+                            icon={FileCheck2}
+                            tone="neutral"
+                            title="No Withholding Tax deductions in this period"
+                            description="WHT deductions from issued invoices will automatically roll up by customer here."
+                          />
                         </td>
                       </tr>
                     ) : (
                       taxReport.wht_by_customer.map((row) => (
                         <tr key={row.customer_id}>
-                          <td className="px-5 py-3 font-medium text-[#1B212D]">
+                          <td className="px-5 py-3 font-medium text-[#101828]">
                             {row.customer_name}
                           </td>
-                          <td className="px-4 py-3 font-mono text-xs text-[#787D86]">
+                          <td className="px-4 py-3 font-mono text-xs text-[#667085]">
                             {row.customer_tin || 'Missing TIN'}
                           </td>
-                          <td className="px-4 py-3 text-right font-semibold text-[#1B212D] tabular-nums">
+                          <td className="px-4 py-3 text-right font-semibold text-[#101828] tabular-nums">
                             {formatNaira(row.wht_kobo)}
                           </td>
-                          <td className="px-4 py-3 text-right text-xs text-[#1E7E45] tabular-nums">
+                          <td className="px-4 py-3 text-right text-xs text-[#0B5D38] tabular-nums">
                             {row.credit_notes_received} / {row.invoices_count}
                           </td>
                           <td className="px-5 py-3 text-right font-semibold text-amber-700 tabular-nums">
@@ -377,7 +464,7 @@ export function ReportsPage() {
             {activeTab === 'ledger' && (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
-                  <thead className="border-b border-[#EBECEE] bg-[#F8F9FA] text-xs font-semibold uppercase tracking-wide text-[#787D86]">
+                  <thead className="border-b border-[#EAECF0] bg-[#F9FAFB] text-[11px] font-medium uppercase tracking-wider text-[#667085]">
                     <tr>
                       <th className="px-5 py-3">Invoice #</th>
                       <th className="px-4 py-3">Customer (TIN)</th>
@@ -388,34 +475,43 @@ export function ReportsPage() {
                       <th className="px-5 py-3">E-Invoice</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#F1F2F4]">
+                  <tbody className="divide-y divide-[#EAECF0]">
                     {taxReport.invoice_tax_rows.length === 0 ? (
                       <tr>
-                        <td colSpan={7} className="px-5 py-10 text-center text-[#787D86]">
-                          No issued invoices in this period.
+                        <td colSpan={7}>
+                          <EmptyState
+                            compact
+                            icon={FileCheck2}
+                            tone="neutral"
+                            title="No issued invoices in this period"
+                            description="Expand your date range above or issue an invoice to populate the VAT & WHT tax ledger."
+                          />
                         </td>
                       </tr>
                     ) : (
                       taxReport.invoice_tax_rows.map((inv) => (
                         <tr key={inv.id}>
-                          <td className="px-5 py-3 font-mono text-xs font-semibold text-[#29A073]">
-                            <Link to={`/invoices/${inv.uuid}`} className="hover:underline">
+                          <td className="px-5 py-3 font-mono text-xs font-semibold text-[#0B5D38]">
+                            <Link
+                              to={orgPath(business?.uuid, `/invoices/${inv.uuid}`)}
+                              className="hover:underline"
+                            >
                               {inv.invoice_number}
                             </Link>
-                            <div className="text-[10px] font-normal text-[#787D86]">
+                            <div className="text-[10px] font-normal text-[#667085] tabular-nums">
                               {formatDate(inv.issue_date)}
                             </div>
                           </td>
                           <td className="px-4 py-3 text-xs">
-                            <div className="font-medium text-[#1B212D]">{inv.customer_name}</div>
-                            <div className="font-mono text-[10px] text-[#787D86]">
+                            <div className="font-medium text-[#101828]">{inv.customer_name}</div>
+                            <div className="font-mono text-[10px] text-[#667085]">
                               {inv.customer_tin || 'No TIN'}
                             </div>
                           </td>
                           <td className="px-4 py-3 text-right text-xs tabular-nums">
                             {formatNaira(inv.taxable_subtotal_kobo)}
                           </td>
-                          <td className="px-4 py-3 text-right text-xs text-[#787D86] tabular-nums">
+                          <td className="px-4 py-3 text-right text-xs text-[#667085] tabular-nums">
                             {formatNaira(inv.non_taxable_subtotal_kobo)}
                           </td>
                           <td className="px-4 py-3 text-right text-xs font-semibold tabular-nums">
@@ -425,7 +521,7 @@ export function ReportsPage() {
                             {formatNaira(inv.wht_kobo)}
                           </td>
                           <td className="px-5 py-3 text-xs">
-                            <span className="rounded-full border border-[#EBECEE] bg-[#F8F9FA] px-2 py-0.5 text-[10px] font-semibold uppercase text-[#4B5563]">
+                            <span className="rounded-full border border-[#EAECF0] bg-[#F9FAFB] px-2 py-0.5 text-[10px] font-semibold uppercase text-[#4B5563]">
                               {inv.einvoice_irn || inv.einvoice_status.replace('_', ' ')}
                             </span>
                           </td>
@@ -441,13 +537,13 @@ export function ReportsPage() {
           {/* Aging Breakdown */}
           <div className={`${CARD_CLASS} p-6`}>
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold text-[#1B212D]">Receivables Aging Distribution</h2>
-              <span className="text-xs text-[#787D86] tabular-nums">
+              <h2 className="text-sm font-bold text-[#101828]">Receivables Aging Distribution</h2>
+              <span className="text-xs text-[#667085] tabular-nums">
                 Total: {formatNaira(summary.metrics.total_receivables_kobo)}
               </span>
             </div>
 
-            <div className="mt-4 flex h-3 w-full overflow-hidden rounded-full bg-[#F1F2F4]">
+            <div className="mt-4 flex h-3 w-full overflow-hidden rounded-full bg-[#EAECF0]">
               {agingRows.map((row) => {
                 const width = (row.value / agingTotal) * 100;
                 if (width <= 0) return null;
@@ -455,18 +551,18 @@ export function ReportsPage() {
               })}
             </div>
 
-            <div className="mt-5 divide-y divide-[#F1F2F4]">
+            <div className="mt-5 divide-y divide-[#EAECF0]">
               {agingRows.map((row) => {
                 const pct = Math.round((row.value / agingTotal) * 100);
                 return (
                   <div key={row.label} className="flex items-center justify-between py-3 text-sm">
                     <div className="flex items-center gap-2.5">
                       <span className={`h-2.5 w-2.5 rounded-full ${row.color}`} />
-                      <span className="font-medium text-[#1B212D]">{row.label}</span>
+                      <span className="font-medium text-[#101828]">{row.label}</span>
                     </div>
                     <div className="flex items-center gap-6 tabular-nums">
-                      <span className="text-xs text-[#787D86]">{pct}%</span>
-                      <span className="w-32 text-right font-bold text-[#1B212D]">
+                      <span className="text-xs text-[#667085]">{pct}%</span>
+                      <span className="w-32 text-right font-bold text-[#101828]">
                         {formatNaira(row.value)}
                       </span>
                     </div>
@@ -478,9 +574,15 @@ export function ReportsPage() {
 
           {/* Payment Channel Mix */}
           <div className={`${CARD_CLASS} p-6`}>
-            <h2 className="text-sm font-bold text-[#1B212D]">Confirmed Collections by Channel</h2>
+            <h2 className="text-sm font-bold text-[#101828]">Confirmed Collections by Channel</h2>
             {confirmedPayments.length === 0 ? (
-              <p className="mt-3 text-xs text-[#787D86]">No confirmed payments recorded yet.</p>
+              <EmptyState
+                compact
+                icon={TrendingUp}
+                tone="neutral"
+                title="No confirmed payments recorded yet"
+                description="Channel mix (Bank Transfer, Paystack, POS, Cash) will populate as payments are verified."
+              />
             ) : (
               <div className="mt-4 space-y-3.5">
                 {(['bank_transfer', 'paystack', 'pos', 'cash'] as const).map((method) => {
@@ -489,10 +591,10 @@ export function ReportsPage() {
                   return (
                     <div key={method}>
                       <div className="flex justify-between text-xs">
-                        <span className="font-semibold uppercase text-[#1B212D]">
+                        <span className="font-semibold uppercase text-[#101828]">
                           {method.replace('_', ' ')}
                         </span>
-                        <span className="font-bold text-[#1B212D] tabular-nums">
+                        <span className="font-bold text-[#101828] tabular-nums">
                           {formatNaira(amt)} ({pct}%)
                         </span>
                       </div>
@@ -511,37 +613,37 @@ export function ReportsPage() {
         <aside className="no-print space-y-5">
           <div className={`${CARD_CLASS} space-y-4 p-5`}>
             <div className="flex items-center gap-2">
-              <TrendingUp className="h-4 w-4 text-[#29A073]" />
-              <h2 className="text-sm font-bold text-[#1B212D]">Collection Performance</h2>
+              <TrendingUp className="h-4 w-4 text-[#0B5D38]" />
+              <h2 className="text-sm font-bold text-[#101828]">Collection Performance</h2>
             </div>
-            <div className="text-3xl font-extrabold text-[#1B212D] tabular-nums">
+            <div className="text-3xl font-extrabold text-[#101828] tabular-nums">
               {summary.metrics.collection_rate_percent}%
             </div>
-            <p className="text-xs text-[#787D86]">
+            <p className="text-xs text-[#667085]">
               Percentage of issued non-void invoice totals successfully collected and confirmed.
             </p>
           </div>
 
           <div className={`${CARD_CLASS} space-y-4 p-5`}>
             <div className="flex items-center gap-2">
-              <FileCheck2 className="h-4 w-4 text-[#29A073]" />
-              <h2 className="text-sm font-bold text-[#1B212D]">WHT Credit Note Tracking</h2>
+              <FileCheck2 className="h-4 w-4 text-[#0B5D38]" />
+              <h2 className="text-sm font-bold text-[#101828]">WHT Credit Note Tracking</h2>
             </div>
             <div className={`${SUBTLE_PANEL_CLASS} space-y-2 p-4 text-xs`}>
               <div className="flex justify-between">
-                <span className="text-[#787D86]">Credit Notes Logged</span>
-                <span className="font-bold text-[#1E7E45] tabular-nums">
+                <span className="text-[#667085]">Credit Notes Logged</span>
+                <span className="font-bold text-[#0B5D38] tabular-nums">
                   {t.wht_credit_notes_received_count}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-[#787D86]">Pending WHT Amount</span>
+                <span className="text-[#667085]">Pending WHT Amount</span>
                 <span className="font-bold text-amber-700 tabular-nums">
                   {formatNaira(t.wht_pending_credit_note_kobo)}
                 </span>
               </div>
             </div>
-            <Link to="/invoices" className={`${BTN_SECONDARY} w-full`}>
+            <Link to={orgPath(business?.uuid, '/invoices')} className={`${BTN_SECONDARY} w-full`}>
               Review WHT Invoices
             </Link>
           </div>
@@ -549,32 +651,32 @@ export function ReportsPage() {
           <div className={`${CARD_CLASS} space-y-3 p-5 text-xs`}>
             <div className="flex items-center gap-2">
               <ShieldAlert className="h-4 w-4 text-amber-600" />
-              <h2 className="text-sm font-bold text-[#1B212D]">NRS / FIRS E-Invoicing</h2>
+              <h2 className="text-sm font-bold text-[#101828]">NRS / FIRS E-Invoicing</h2>
             </div>
             <div className={`${SUBTLE_PANEL_CLASS} space-y-1.5 p-3.5`}>
               <div className="flex justify-between">
-                <span className="text-[#787D86]">Mode</span>
-                <span className="font-semibold uppercase text-[#1B212D]">
+                <span className="text-[#667085]">Mode</span>
+                <span className="font-semibold uppercase text-[#101828]">
                   {taxReport.tax_profile.einvoice_mode}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-[#787D86]">Payloads Ready</span>
-                <span className="font-semibold text-[#1B212D] tabular-nums">
+                <span className="text-[#667085]">Payloads Ready</span>
+                <span className="font-semibold text-[#101828] tabular-nums">
                   {t.einvoice_ready_count}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-[#787D86]">Officially Cleared</span>
-                <span className="font-semibold text-[#1E7E45] tabular-nums">
+                <span className="text-[#667085]">Officially Cleared</span>
+                <span className="font-semibold text-[#0B5D38] tabular-nums">
                   {t.einvoice_cleared_count}
                 </span>
               </div>
             </div>
-            <p className="text-[11px] leading-relaxed text-[#787D86]">
+            <p className="text-[11px] leading-relaxed text-[#667085]">
               {taxReport.tax_profile.disclaimer}
             </p>
-            <Link to="/settings" className={`${BTN_SECONDARY} w-full`}>
+            <Link to={orgPath(business?.uuid, '/settings')} className={`${BTN_SECONDARY} w-full`}>
               Configure Tax &amp; APP Settings
             </Link>
           </div>

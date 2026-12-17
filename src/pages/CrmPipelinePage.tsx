@@ -14,6 +14,7 @@ import {
 import { useEffect, useId, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { EmptyState } from '../components/EmptyState';
 import { ModalDialog } from '../components/ModalDialog';
 import { PageHeader } from '../components/PageHeader';
 import { Pagination } from '../components/Pagination';
@@ -113,22 +114,22 @@ const DEAL_STAGES = [
 ] as const;
 
 const STAGE_BADGE_STYLES: Record<string, string> = {
-  new: 'bg-[#F8F9FA] text-[#4B5563] border-[#EBECEE]',
+  new: 'bg-[#F9FAFB] text-[#667085] border-[#EAECF0]',
   contacted: 'bg-sky-50 text-sky-700 border-sky-200',
   qualified: 'bg-indigo-50 text-indigo-700 border-indigo-200',
-  qualification: 'bg-[#F8F9FA] text-[#4B5563] border-[#EBECEE]',
+  qualification: 'bg-[#F9FAFB] text-[#667085] border-[#EAECF0]',
   discovery: 'bg-sky-50 text-sky-700 border-sky-200',
   proposal: 'bg-indigo-50 text-indigo-700 border-indigo-200',
   negotiation: 'bg-amber-50 text-amber-800 border-amber-200',
-  converted: 'bg-[#F1FBEF] text-[#1E7E45] border-[#CDEFD2]',
-  closed_won: 'bg-[#F1FBEF] text-[#1E7E45] border-[#CDEFD2]',
+  converted: 'bg-[#F4FBF7] text-[#0B5D38] border-[#CDE7D8]',
+  closed_won: 'bg-[#F4FBF7] text-[#0B5D38] border-[#CDE7D8]',
   lost: 'bg-rose-50 text-rose-700 border-rose-200',
   closed_lost: 'bg-rose-50 text-rose-700 border-rose-200',
   disqualified: 'bg-rose-50 text-rose-700 border-rose-200',
 };
 
 function StageBadge({ stage }: { stage: string }) {
-  const cls = STAGE_BADGE_STYLES[stage] ?? 'bg-[#F8F9FA] text-[#4B5563] border-[#EBECEE]';
+  const cls = STAGE_BADGE_STYLES[stage] ?? 'bg-[#F9FAFB] text-[#667085] border-[#EAECF0]';
   return (
     <span
       className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold capitalize ${cls}`}
@@ -139,10 +140,14 @@ function StageBadge({ stage }: { stage: string }) {
 }
 
 export function CrmPipelinePage() {
-  const { business } = useAuth();
+  const { business, hasPermission } = useAuth();
+  const canCreate = hasPermission('crm.create');
+  const canEdit = hasPermission('crm.edit');
+  const canDelete = hasPermission('crm.delete');
   const { pushToast } = useToast();
   const [activeTab, setActiveTab] = useState<CrmTab>('leads');
   const [overview, setOverview] = useState<CrmOverviewResponse | null>(null);
+  const [loadingOverview, setLoadingOverview] = useState(true);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [reloadTick, setReloadTick] = useState(0);
   const [busyId, setBusyId] = useState<number | null>(null);
@@ -264,6 +269,9 @@ export function CrmPipelinePage() {
           title: err instanceof ApiError ? err.message : 'Unable to load CRM overview.',
           severity: 'error',
         });
+      })
+      .finally(() => {
+        if (active) setLoadingOverview(false);
       });
     return () => {
       active = false;
@@ -510,7 +518,7 @@ export function CrmPipelinePage() {
         method: 'POST',
         body: JSON.stringify({
           title: dealForm.title.trim(),
-          customer_id: dealForm.customer_id || null,
+          customer_id: dealForm.customer_id ? Number(dealForm.customer_id) : null,
           lead_id: dealForm.lead_id ? Number(dealForm.lead_id) : null,
           stage: dealForm.stage,
           value_kobo: dealForm.value_naira ? nairaToKobo(dealForm.value_naira) : 0,
@@ -628,84 +636,113 @@ export function CrmPipelinePage() {
         title="CRM & Sales Pipeline"
         subtitle="Qualify inbound leads, convert prospects to customers, manage deal stages, and track follow-up activities."
         actions={
-          <>
-            {activeTab === 'leads' && (
-              <button
-                type="button"
-                onClick={() => {
-                  setModalError(null);
-                  setShowLeadModal(true);
-                }}
-                className={BTN_PRIMARY}
-              >
-                <Plus className="h-4 w-4" /> Add Lead
-              </button>
-            )}
-            {activeTab === 'deals' && (
-              <button
-                type="button"
-                onClick={() => {
-                  setModalError(null);
-                  setShowDealModal(true);
-                }}
-                className={BTN_PRIMARY}
-              >
-                <Plus className="h-4 w-4" /> New Deal
-              </button>
-            )}
-            {activeTab === 'activities' && (
-              <button
-                type="button"
-                onClick={() => {
-                  setModalError(null);
-                  setShowActivityModal(true);
-                }}
-                className={BTN_PRIMARY}
-              >
-                <MessageSquarePlus className="h-4 w-4" /> Log Activity
-              </button>
-            )}
-          </>
+          canCreate ? (
+            <>
+              {activeTab === 'leads' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setModalError(null);
+                    setShowLeadModal(true);
+                  }}
+                  className={BTN_PRIMARY}
+                >
+                  <Plus className="h-4 w-4" /> Add Lead
+                </button>
+              )}
+              {activeTab === 'deals' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setModalError(null);
+                    setShowDealModal(true);
+                  }}
+                  className={BTN_PRIMARY}
+                >
+                  <Plus className="h-4 w-4" /> New Deal
+                </button>
+              )}
+              {activeTab === 'activities' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setModalError(null);
+                    setShowActivityModal(true);
+                  }}
+                  className={BTN_PRIMARY}
+                >
+                  <MessageSquarePlus className="h-4 w-4" /> Log Activity
+                </button>
+              )}
+            </>
+          ) : undefined
         }
       />
 
       {/* KPI Row */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className={`${CARD_CLASS} p-5`}>
-          <div className="flex items-center justify-between text-xs font-medium text-[#787D86]">
+          <div className="flex items-center justify-between text-xs font-medium text-[#667085]">
             <span>Total Leads</span>
-            <Users className="h-4 w-4 text-[#787D86]" />
+            <Users className="h-4 w-4 text-[#667085]" />
           </div>
-          <div className="mt-2.5 text-xl font-bold text-[#1B212D] tabular-nums">
-            {overview?.summary.total_leads ?? 0}
-          </div>
-          <div className="mt-1 text-xs text-[#787D86] tabular-nums">
-            Est. value: {formatNaira(overview?.summary.leads_pipeline_kobo)}
-          </div>
+          {loadingOverview && !overview ? (
+            <div className="mt-2.5 space-y-2 animate-pulse">
+              <div className="h-7 w-16 rounded-md bg-[#EAECF0]" />
+              <div className="h-3.5 w-32 rounded bg-[#EAECF0]" />
+            </div>
+          ) : (
+            <>
+              <div className="mt-2.5 text-xl font-bold text-[#101828] tabular-nums">
+                {overview?.summary.total_leads ?? 0}
+              </div>
+              <div className="mt-1 text-xs text-[#667085] tabular-nums">
+                Est. value: {formatNaira(overview?.summary.leads_pipeline_kobo)}
+              </div>
+            </>
+          )}
         </div>
 
         <div className={`${CARD_CLASS} p-5`}>
-          <div className="flex items-center justify-between text-xs font-medium text-[#787D86]">
+          <div className="flex items-center justify-between text-xs font-medium text-[#667085]">
             <span>Deals Pipeline</span>
-            <Briefcase className="h-4 w-4 text-[#787D86]" />
+            <Briefcase className="h-4 w-4 text-[#667085]" />
           </div>
-          <div className="mt-2.5 text-xl font-bold text-[#1B212D] tabular-nums">
-            {formatNaira(overview?.summary.deals_pipeline_kobo)}
-          </div>
-          <div className="mt-1 text-xs text-[#787D86] tabular-nums">
-            {overview?.summary.total_deals ?? 0} deal(s) tracked
-          </div>
+          {loadingOverview && !overview ? (
+            <div className="mt-2.5 space-y-2 animate-pulse">
+              <div className="h-7 w-28 rounded-md bg-[#EAECF0]" />
+              <div className="h-3.5 w-24 rounded bg-[#EAECF0]" />
+            </div>
+          ) : (
+            <>
+              <div className="mt-2.5 text-xl font-bold text-[#101828] tabular-nums">
+                {formatNaira(overview?.summary.deals_pipeline_kobo)}
+              </div>
+              <div className="mt-1 text-xs text-[#667085] tabular-nums">
+                {overview?.summary.total_deals ?? 0} deal(s) tracked
+              </div>
+            </>
+          )}
         </div>
 
         <div className={`${CARD_CLASS} p-5`}>
-          <div className="flex items-center justify-between text-xs font-medium text-[#1E7E45]">
+          <div className="flex items-center justify-between text-xs font-medium text-[#0B5D38]">
             <span>Closed Won Deals</span>
-            <Sparkles className="h-4 w-4 text-[#29A073]" />
+            <Sparkles className="h-4 w-4 text-[#0B5D38]" />
           </div>
-          <div className="mt-2.5 text-xl font-bold text-[#1B212D] tabular-nums">
-            {formatNaira(overview?.summary.deals_won_kobo)}
-          </div>
-          <div className="mt-1 text-xs text-[#29A073]">Won pipeline value</div>
+          {loadingOverview && !overview ? (
+            <div className="mt-2.5 space-y-2 animate-pulse">
+              <div className="h-7 w-28 rounded-md bg-[#EAECF0]" />
+              <div className="h-3.5 w-24 rounded bg-[#EAECF0]" />
+            </div>
+          ) : (
+            <>
+              <div className="mt-2.5 text-xl font-bold text-[#101828] tabular-nums">
+                {formatNaira(overview?.summary.deals_won_kobo)}
+              </div>
+              <div className="mt-1 text-xs text-[#0B5D38]">Won pipeline value</div>
+            </>
+          )}
         </div>
 
         <div className={`${CARD_CLASS} p-5`}>
@@ -713,13 +750,22 @@ export function CrmPipelinePage() {
             <span>Overdue Follow-Ups</span>
             <CalendarClock className="h-4 w-4 text-amber-600" />
           </div>
-          <div className="mt-2.5 text-xl font-bold text-[#1B212D] tabular-nums">
-            {overview?.summary.overdue_follow_ups ?? 0}
-          </div>
-          <div className="mt-1 text-xs text-[#787D86] tabular-nums">
-            {overview?.overdue_leads_count ?? 0} leads · {overview?.overdue_activities_count ?? 0}{' '}
-            activities
-          </div>
+          {loadingOverview && !overview ? (
+            <div className="mt-2.5 space-y-2 animate-pulse">
+              <div className="h-7 w-14 rounded-md bg-[#EAECF0]" />
+              <div className="h-3.5 w-32 rounded bg-[#EAECF0]" />
+            </div>
+          ) : (
+            <>
+              <div className="mt-2.5 text-xl font-bold text-[#101828] tabular-nums">
+                {overview?.summary.overdue_follow_ups ?? 0}
+              </div>
+              <div className="mt-1 text-xs text-[#667085] tabular-nums">
+                {overview?.overdue_leads_count ?? 0} leads · {overview?.overdue_activities_count ?? 0}{' '}
+                activities
+              </div>
+            </>
+          )}
         </div>
       </div>
 
@@ -734,8 +780,8 @@ export function CrmPipelinePage() {
             onClick={() => setActiveTab(tab.id)}
             className={`rounded-lg px-4 py-2 text-xs font-semibold transition ${
               activeTab === tab.id
-                ? 'bg-[#1B212D] text-white'
-                : 'border border-[#EBECEE] bg-white text-[#6B7280] hover:bg-[#F8F9FA] hover:text-[#1B212D]'
+                ? 'bg-[#0B5D38] text-white'
+                : 'border border-[#EAECF0] bg-white text-[#667085] hover:bg-[#F9FAFB] hover:text-[#101828]'
             }`}
           >
             {tab.label}
@@ -758,7 +804,7 @@ export function CrmPipelinePage() {
                   setLeadStageFilter(e.target.value);
                   setLeadsPage(1);
                 }}
-                className="rounded-lg border border-[#E5E7EB] bg-white px-3 py-2 text-xs font-semibold text-[#1B212D]"
+                className="rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-xs font-semibold text-[#101828]"
               >
                 <option value="all">All stages</option>
                 {LEAD_STAGES.map((st) => (
@@ -773,7 +819,7 @@ export function CrmPipelinePage() {
               <label htmlFor={leadSearchId} className="sr-only">
                 Search leads
               </label>
-              <Search className="pointer-events-none absolute top-3 left-3 h-4 w-4 text-[#9CA3AF]" />
+              <Search className="pointer-events-none absolute top-3 left-3 h-4 w-4 text-[#98A2B3]" />
               <input
                 id={leadSearchId}
                 type="search"
@@ -791,7 +837,7 @@ export function CrmPipelinePage() {
           <div className={`${CARD_CLASS} overflow-hidden`}>
             <div tabIndex={0} role="region" aria-label="CRM leads table" className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-[#EBECEE] bg-[#F8F9FA] text-xs font-semibold uppercase tracking-wide text-[#787D86]">
+                <thead className="border-b border-[#EAECF0] bg-[#F9FAFB] text-[11px] font-medium uppercase tracking-wider text-[#667085]">
                   <tr>
                     <th className="px-5 py-3">Lead / Company</th>
                     <th className="px-4 py-3">Contact</th>
@@ -801,42 +847,101 @@ export function CrmPipelinePage() {
                     <th className="px-5 py-3 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#F1F2F4]">
+                <tbody className="divide-y divide-[#EAECF0]">
                   {loadingLeads ? (
-                    <tr>
-                      <td colSpan={6} className="px-5 py-10 text-center text-[#787D86]">
-                        Loading leads...
-                      </td>
-                    </tr>
+                    Array.from({ length: 5 }).map((_, idx) => (
+                      <tr key={idx} className="animate-pulse">
+                        <td className="px-5 py-3.5">
+                          <div className="h-4 w-36 rounded bg-[#EAECF0]" />
+                          <div className="mt-1.5 h-3 w-24 rounded bg-[#EAECF0]" />
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <div className="h-3.5 w-36 rounded bg-[#EAECF0]" />
+                          <div className="mt-1.5 h-3 w-24 rounded bg-[#EAECF0]" />
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <div className="h-7 w-28 rounded-lg bg-[#EAECF0]" />
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <div className="h-3.5 w-20 rounded bg-[#EAECF0]" />
+                        </td>
+                        <td className="px-4 py-3.5 text-right">
+                          <div className="ml-auto h-4 w-24 rounded bg-[#EAECF0]" />
+                        </td>
+                        <td className="px-5 py-3.5 text-right">
+                          <div className="ml-auto h-7 w-32 rounded-lg bg-[#EAECF0]" />
+                        </td>
+                      </tr>
+                    ))
                   ) : leads.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="px-5 py-10 text-center text-[#787D86]">
-                        No leads match your filter.
+                      <td colSpan={6} className="p-0">
+                        {leadStageFilter !== 'all' || leadSearch.trim() !== '' ? (
+                          <EmptyState
+                            icon={Users}
+                            tone="neutral"
+                            title="No leads match your filter"
+                            description="Try adjusting your stage filter or search query to see matching leads."
+                            action={
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setLeadStageFilter('all');
+                                  setLeadSearch('');
+                                  setLeadsPage(1);
+                                }}
+                                className={BTN_SECONDARY}
+                              >
+                                Reset Filters
+                              </button>
+                            }
+                          />
+                        ) : (
+                          <EmptyState
+                            icon={Users}
+                            title="No leads in your pipeline yet"
+                            description="Capture inbound prospects, schedule follow-ups, and convert qualified leads into customers."
+                            action={
+                              canCreate ? (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setModalError(null);
+                                    setShowLeadModal(true);
+                                  }}
+                                  className={BTN_PRIMARY}
+                                >
+                                  <Plus className="h-4 w-4" /> Add Lead
+                                </button>
+                              ) : undefined
+                            }
+                          />
+                        )}
                       </td>
                     </tr>
                   ) : (
                     leads.map((lead) => (
-                      <tr key={lead.id} className="hover:bg-[#FAFAFA]">
+                      <tr key={lead.id} className="hover:bg-[#F9FAFB]">
                         <td className="px-5 py-3.5">
-                          <div className="font-semibold text-[#1B212D]">{lead.name}</div>
-                          <div className="text-xs text-[#787D86]">
-                            {lead.company_name || lead.source}
+                          <div className="font-semibold text-[#101828]">{lead.name}</div>
+                          <div className="text-xs text-[#667085]">
+                            {getValidCompanyName(lead.company_name) || lead.source}
                           </div>
                         </td>
-                        <td className="px-4 py-3.5 text-xs text-[#4B5563]">
+                        <td className="px-4 py-3.5 text-xs text-[#344054]">
                           <div>{lead.email || '—'}</div>
-                          <div className="text-[#787D86]">{lead.phone || ''}</div>
+                          <div className="text-[#667085] tabular-nums">{lead.phone || ''}</div>
                         </td>
                         <td className="px-4 py-3.5">
                           {lead.converted_customer_id ? (
                             <StageBadge stage="converted" />
-                          ) : (
+                          ) : canEdit ? (
                             <select
                               aria-label={`Stage for ${lead.name}`}
                               disabled={busyId === lead.id}
                               value={lead.stage}
                               onChange={(e) => void handleLeadStageChange(lead, e.target.value)}
-                              className="rounded-lg border border-[#E5E7EB] bg-white px-2.5 py-1 text-xs font-semibold capitalize text-[#1B212D]"
+                              className="rounded-lg border border-[#D0D5DD] bg-white px-2.5 py-1 text-xs font-semibold capitalize text-[#101828]"
                             >
                               {LEAD_STAGES.filter((s) => s !== 'converted').map((st) => (
                                 <option key={st} value={st}>
@@ -844,12 +949,14 @@ export function CrmPipelinePage() {
                                 </option>
                               ))}
                             </select>
+                          ) : (
+                            <StageBadge stage={lead.stage} />
                           )}
                         </td>
-                        <td className="px-4 py-3.5 text-xs text-[#787D86] tabular-nums">
+                        <td className="px-4 py-3.5 text-xs text-[#667085] tabular-nums">
                           {formatDate(lead.follow_up_at)}
                         </td>
-                        <td className="px-4 py-3.5 text-right font-bold text-[#1B212D] tabular-nums">
+                        <td className="px-4 py-3.5 text-right font-bold text-[#101828] tabular-nums">
                           {formatNaira(lead.estimated_value_kobo)}
                         </td>
                         <td className="px-5 py-3.5 text-right">
@@ -857,31 +964,37 @@ export function CrmPipelinePage() {
                             {lead.converted_customer_id ? (
                               <Link
                                 to={orgPath(business?.uuid, '/customers')}
-                                className="inline-flex items-center gap-1 rounded-lg bg-[#F1FBEF] px-2.5 py-1 text-xs font-semibold text-[#1E7E45] hover:bg-[#E2F6DE]"
+                                className="inline-flex items-center gap-1 rounded-lg border border-[#CDE7D8] bg-[#F4FBF7] px-2.5 py-1 text-xs font-semibold text-[#0B5D38] tabular-nums hover:bg-[#E7F5ED]"
                               >
                                 <UserCheck className="h-3.5 w-3.5" /> Customer #
                                 {lead.converted_customer_id}
                               </Link>
-                            ) : (
+                            ) : canEdit || canDelete ? (
                               <>
-                                <button
-                                  type="button"
-                                  disabled={busyId === lead.id}
-                                  onClick={() => void handleConvertLead(lead)}
-                                  className={BTN_MINT}
-                                >
-                                  <UserCheck className="h-3.5 w-3.5" /> Convert to Customer
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={busyId === lead.id}
-                                  onClick={() => setDeleteCrmTarget({ kind: 'lead', lead })}
-                                  aria-label={`Delete lead ${lead.name}`}
-                                  className="inline-flex items-center rounded-lg border border-[#EBECEE] p-1.5 text-[#787D86] hover:bg-rose-50 hover:text-rose-700"
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </button>
+                                {canEdit && (
+                                  <button
+                                    type="button"
+                                    disabled={busyId === lead.id}
+                                    onClick={() => void handleConvertLead(lead)}
+                                    className={BTN_MINT}
+                                  >
+                                    <UserCheck className="h-3.5 w-3.5" /> Convert to Customer
+                                  </button>
+                                )}
+                                {canDelete && (
+                                  <button
+                                    type="button"
+                                    disabled={busyId === lead.id}
+                                    onClick={() => setDeleteCrmTarget({ kind: 'lead', lead })}
+                                    aria-label={`Delete lead ${lead.name}`}
+                                    className="inline-flex items-center rounded-lg border border-[#EAECF0] p-1.5 text-[#667085] hover:bg-rose-50 hover:text-rose-700"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </button>
+                                )}
                               </>
+                            ) : (
+                              <span className="text-xs text-[#667085]">—</span>
                             )}
                           </div>
                         </td>
@@ -911,7 +1024,7 @@ export function CrmPipelinePage() {
                   setDealStageFilter(e.target.value);
                   setDealsPage(1);
                 }}
-                className="rounded-lg border border-[#E5E7EB] bg-white px-3 py-2 text-xs font-semibold text-[#1B212D]"
+                className="rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-xs font-semibold text-[#101828]"
               >
                 <option value="all">All stages</option>
                 {DEAL_STAGES.map((st) => (
@@ -926,7 +1039,7 @@ export function CrmPipelinePage() {
               <label htmlFor={dealSearchId} className="sr-only">
                 Search deals
               </label>
-              <Search className="pointer-events-none absolute top-3 left-3 h-4 w-4 text-[#9CA3AF]" />
+              <Search className="pointer-events-none absolute top-3 left-3 h-4 w-4 text-[#98A2B3]" />
               <input
                 id={dealSearchId}
                 type="search"
@@ -944,7 +1057,7 @@ export function CrmPipelinePage() {
           <div className={`${CARD_CLASS} overflow-hidden`}>
             <div tabIndex={0} role="region" aria-label="CRM deals table" className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-[#EBECEE] bg-[#F8F9FA] text-xs font-semibold uppercase tracking-wide text-[#787D86]">
+                <thead className="border-b border-[#EAECF0] bg-[#F9FAFB] text-[11px] font-medium uppercase tracking-wider text-[#667085]">
                   <tr>
                     <th className="px-5 py-3">Deal Title</th>
                     <th className="px-4 py-3">Customer</th>
@@ -955,29 +1068,90 @@ export function CrmPipelinePage() {
                     <th className="px-5 py-3 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#F1F2F4]">
+                <tbody className="divide-y divide-[#EAECF0]">
                   {loadingDeals ? (
-                    <tr>
-                      <td colSpan={7} className="px-5 py-10 text-center text-[#787D86]">
-                        Loading deals pipeline...
-                      </td>
-                    </tr>
+                    Array.from({ length: 5 }).map((_, idx) => (
+                      <tr key={idx} className="animate-pulse">
+                        <td className="px-5 py-3.5">
+                          <div className="h-4 w-40 rounded bg-[#EAECF0]" />
+                          <div className="mt-1.5 h-3 w-28 rounded bg-[#EAECF0]" />
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <div className="h-3.5 w-28 rounded bg-[#EAECF0]" />
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <div className="h-7 w-28 rounded-lg bg-[#EAECF0]" />
+                        </td>
+                        <td className="px-4 py-3.5 text-right">
+                          <div className="ml-auto h-3.5 w-10 rounded bg-[#EAECF0]" />
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <div className="h-3.5 w-20 rounded bg-[#EAECF0]" />
+                        </td>
+                        <td className="px-4 py-3.5 text-right">
+                          <div className="ml-auto h-4 w-24 rounded bg-[#EAECF0]" />
+                        </td>
+                        <td className="px-5 py-3.5 text-right">
+                          <div className="ml-auto h-7 w-7 rounded-lg bg-[#EAECF0]" />
+                        </td>
+                      </tr>
+                    ))
                   ) : deals.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="px-5 py-10 text-center text-[#787D86]">
-                        No deals found.
+                      <td colSpan={7} className="p-0">
+                        {dealStageFilter !== 'all' || dealSearch.trim() !== '' ? (
+                          <EmptyState
+                            icon={Briefcase}
+                            tone="neutral"
+                            title="No deals match your filter"
+                            description="Try adjusting your stage filter or search term to view matching pipeline deals."
+                            action={
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setDealStageFilter('all');
+                                  setDealSearch('');
+                                  setDealsPage(1);
+                                }}
+                                className={BTN_SECONDARY}
+                              >
+                                Reset Filters
+                              </button>
+                            }
+                          />
+                        ) : (
+                          <EmptyState
+                            icon={Briefcase}
+                            title="No deals in your pipeline yet"
+                            description="Create a sales deal to track win probability, expected close dates, and projected revenue."
+                            action={
+                              canCreate ? (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setModalError(null);
+                                    setShowDealModal(true);
+                                  }}
+                                  className={BTN_PRIMARY}
+                                >
+                                  <Plus className="h-4 w-4" /> New Deal
+                                </button>
+                              ) : undefined
+                            }
+                          />
+                        )}
                       </td>
                     </tr>
                   ) : (
                     deals.map((deal) => (
-                      <tr key={deal.id} className="hover:bg-[#FAFAFA]">
+                      <tr key={deal.id} className="hover:bg-[#F9FAFB]">
                         <td className="px-5 py-3.5">
-                          <div className="font-semibold text-[#1B212D]">{deal.title}</div>
+                          <div className="font-semibold text-[#101828]">{deal.title}</div>
                           {deal.notes && (
-                            <div className="line-clamp-1 text-xs text-[#787D86]">{deal.notes}</div>
+                            <div className="line-clamp-1 text-xs text-[#667085]">{deal.notes}</div>
                           )}
                         </td>
-                        <td className="px-4 py-3.5 text-xs text-[#4B5563]">
+                        <td className="px-4 py-3.5 text-xs text-[#344054] tabular-nums">
                           {deal.customer
                             ? getCustomerDisplayName(deal.customer)
                             : deal.lead_id
@@ -985,42 +1159,50 @@ export function CrmPipelinePage() {
                               : 'Unassigned'}
                         </td>
                         <td className="px-4 py-3.5">
-                          <select
-                            aria-label={`Stage for ${deal.title}`}
-                            disabled={busyId === deal.id}
-                            value={deal.stage}
-                            onChange={(e) => void handleDealStageChange(deal, e.target.value)}
-                            className="rounded-lg border border-[#E5E7EB] bg-white px-2.5 py-1 text-xs font-semibold capitalize text-[#1B212D]"
-                          >
-                            {!DEAL_STAGES.includes(
-                              deal.stage as (typeof DEAL_STAGES)[number]
-                            ) && <option value={deal.stage}>{deal.stage}</option>}
-                            {DEAL_STAGES.map((st) => (
-                              <option key={st} value={st}>
-                                {st.replace(/_/g, ' ')}
-                              </option>
-                            ))}
-                          </select>
+                          {canEdit ? (
+                            <select
+                              aria-label={`Stage for ${deal.title}`}
+                              disabled={busyId === deal.id}
+                              value={deal.stage}
+                              onChange={(e) => void handleDealStageChange(deal, e.target.value)}
+                              className="rounded-lg border border-[#D0D5DD] bg-white px-2.5 py-1 text-xs font-semibold capitalize text-[#101828]"
+                            >
+                              {!DEAL_STAGES.includes(
+                                deal.stage as (typeof DEAL_STAGES)[number]
+                              ) && <option value={deal.stage}>{deal.stage}</option>}
+                              {DEAL_STAGES.map((st) => (
+                                <option key={st} value={st}>
+                                  {st.replace(/_/g, ' ')}
+                                </option>
+                              ))}
+                            </select>
+                          ) : (
+                            <StageBadge stage={deal.stage} />
+                          )}
                         </td>
-                        <td className="px-4 py-3.5 text-right text-xs font-semibold text-[#4B5563] tabular-nums">
+                        <td className="px-4 py-3.5 text-right text-xs font-semibold text-[#344054] tabular-nums">
                           {deal.probability}%
                         </td>
-                        <td className="px-4 py-3.5 text-xs text-[#787D86] tabular-nums">
+                        <td className="px-4 py-3.5 text-xs text-[#667085] tabular-nums">
                           {formatDate(deal.expected_close_date)}
                         </td>
-                        <td className="px-4 py-3.5 text-right font-bold text-[#1B212D] tabular-nums">
+                        <td className="px-4 py-3.5 text-right font-bold text-[#101828] tabular-nums">
                           {formatNaira(deal.value_kobo)}
                         </td>
                         <td className="px-5 py-3.5 text-right">
-                          <button
-                            type="button"
-                            disabled={busyId === deal.id}
-                            onClick={() => setDeleteCrmTarget({ kind: 'deal', deal })}
-                            aria-label={`Delete deal ${deal.title}`}
-                            className="inline-flex items-center rounded-lg border border-[#EBECEE] p-1.5 text-[#787D86] hover:bg-rose-50 hover:text-rose-700"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
+                          {canDelete ? (
+                            <button
+                              type="button"
+                              disabled={busyId === deal.id}
+                              onClick={() => setDeleteCrmTarget({ kind: 'deal', deal })}
+                              aria-label={`Delete deal ${deal.title}`}
+                              className="inline-flex items-center rounded-lg border border-[#EAECF0] p-1.5 text-[#667085] hover:bg-rose-50 hover:text-rose-700"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          ) : (
+                            <span className="text-xs text-[#667085]">—</span>
+                          )}
                         </td>
                       </tr>
                     ))
@@ -1049,7 +1231,7 @@ export function CrmPipelinePage() {
                     setActivityTypeFilter(e.target.value);
                     setActivitiesPage(1);
                   }}
-                  className="rounded-lg border border-[#E5E7EB] bg-white px-3 py-2 text-xs font-semibold text-[#1B212D]"
+                  className="rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-xs font-semibold text-[#101828]"
                 >
                   <option value="all">All types</option>
                   <option value="note">Note</option>
@@ -1060,7 +1242,10 @@ export function CrmPipelinePage() {
                 </select>
               </div>
 
-              <label htmlFor={actPendingId} className="inline-flex items-center gap-2 text-xs font-medium text-[#4B5563]">
+              <label
+                htmlFor={actPendingId}
+                className="inline-flex items-center gap-2 text-xs font-medium text-[#344054]"
+              >
                 <input
                   id={actPendingId}
                   type="checkbox"
@@ -1069,7 +1254,7 @@ export function CrmPipelinePage() {
                     setPendingOnly(e.target.checked);
                     setActivitiesPage(1);
                   }}
-                  className="h-4 w-4 rounded border-[#D1D5DB]"
+                  className="h-4 w-4 rounded border-[#D0D5DD] accent-[#0B5D38]"
                 />
                 Pending follow-ups only
               </label>
@@ -1077,46 +1262,98 @@ export function CrmPipelinePage() {
           </div>
 
           <div className={`${CARD_CLASS} overflow-hidden`}>
-            <div className="divide-y divide-[#F1F2F4]">
+            <div className="divide-y divide-[#EAECF0]">
               {loadingActivities ? (
-                <div className="px-5 py-10 text-center text-sm text-[#787D86]">
-                  Loading activities timeline...
-                </div>
+                Array.from({ length: 4 }).map((_, idx) => (
+                  <div
+                    key={idx}
+                    className="flex flex-wrap items-start justify-between gap-4 px-5 py-4 animate-pulse"
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-2">
+                        <div className="h-5 w-16 rounded-full bg-[#EAECF0]" />
+                        <div className="h-3.5 w-20 rounded bg-[#EAECF0]" />
+                        <div className="h-3.5 w-24 rounded bg-[#EAECF0]" />
+                      </div>
+                      <div className="h-4 w-64 rounded bg-[#EAECF0]" />
+                      <div className="h-3 w-48 rounded bg-[#EAECF0]" />
+                    </div>
+                    <div className="h-8 w-28 rounded-lg bg-[#EAECF0]" />
+                  </div>
+                ))
               ) : activities.length === 0 ? (
-                <div className="px-5 py-10 text-center text-sm text-[#787D86]">
-                  No CRM activities recorded yet.
-                </div>
+                activityTypeFilter !== 'all' || pendingOnly ? (
+                  <EmptyState
+                    icon={CalendarClock}
+                    tone="neutral"
+                    title="No matching CRM activities"
+                    description="No activities match the current type or pending follow-up filter."
+                    action={
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActivityTypeFilter('all');
+                          setPendingOnly(false);
+                          setActivitiesPage(1);
+                        }}
+                        className={BTN_SECONDARY}
+                      >
+                        Reset Filters
+                      </button>
+                    }
+                  />
+                ) : (
+                  <EmptyState
+                    icon={CalendarClock}
+                    title="No CRM activities recorded yet"
+                    description="Log calls, meetings, emails, and scheduled follow-ups to keep your sales timeline up to date."
+                    action={
+                      canCreate ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setModalError(null);
+                            setShowActivityModal(true);
+                          }}
+                          className={BTN_PRIMARY}
+                        >
+                          <MessageSquarePlus className="h-4 w-4" /> Log Activity
+                        </button>
+                      ) : undefined
+                    }
+                  />
+                )
               ) : (
                 activities.map((act) => (
                   <div
                     key={act.id}
-                    className="flex flex-wrap items-start justify-between gap-4 px-5 py-4 hover:bg-[#FAFAFA]"
+                    className="flex flex-wrap items-start justify-between gap-4 px-5 py-4 hover:bg-[#F9FAFB]"
                   >
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="inline-flex items-center rounded-full border border-[#EBECEE] bg-[#F8F9FA] px-2.5 py-0.5 text-[11px] font-semibold capitalize text-[#1B212D]">
+                        <span className="inline-flex items-center rounded-full border border-[#EAECF0] bg-[#F9FAFB] px-2.5 py-0.5 text-[11px] font-semibold capitalize text-[#101828]">
                           {act.activity_type.replace(/_/g, ' ')}
                         </span>
-                        <span className="text-xs font-medium capitalize text-[#787D86]">
+                        <span className="text-xs font-medium capitalize text-[#667085] tabular-nums">
                           {act.entity_type} #{act.entity_id}
                         </span>
                         {act.completed_at ? (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1E7E45]">
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0B5D38] tabular-nums">
                             <CheckCircle2 className="h-3.5 w-3.5" /> Completed{' '}
                             {formatDate(act.completed_at)}
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700">
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 tabular-nums">
                             <Clock className="h-3.5 w-3.5" />
                             {act.due_at ? `Due ${formatDate(act.due_at)}` : 'Open'}
                           </span>
                         )}
                       </div>
-                      <div className="font-semibold text-[#1B212D]">{act.subject}</div>
-                      {act.body && <p className="text-xs text-[#4B5563]">{act.body}</p>}
+                      <div className="font-semibold text-[#101828]">{act.subject}</div>
+                      {act.body && <p className="text-xs text-[#667085]">{act.body}</p>}
                     </div>
 
-                    {!act.completed_at && (
+                    {!act.completed_at && canEdit && (
                       <button
                         type="button"
                         disabled={busyId === act.id}
@@ -1357,7 +1594,7 @@ export function CrmPipelinePage() {
                 <option value="">None</option>
                 {leads.map((l) => (
                   <option key={l.id} value={l.id}>
-                    {l.name} {l.company_name ? `(${l.company_name})` : ''}
+                    {`${l.name}${getValidCompanyName(l.company_name) ? ` (${getValidCompanyName(l.company_name)})` : ''}`}
                   </option>
                 ))}
               </select>

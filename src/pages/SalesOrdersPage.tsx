@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { EmptyState } from '../components/EmptyState';
 import { ModalDialog } from '../components/ModalDialog';
 import { PageHeader } from '../components/PageHeader';
 import { Pagination } from '../components/Pagination';
@@ -91,10 +92,10 @@ interface OrderDraftLine {
 const ORDER_STATUS_TABS = ['all', 'draft', 'confirmed', 'fulfilled', 'cancelled'] as const;
 
 const ORDER_STATUS_STYLES: Record<string, string> = {
-  draft: 'bg-[#F8F9FA] text-[#4B5563] border-[#EBECEE]',
+  draft: 'bg-[#F9FAFB] text-[#4B5563] border-[#EAECF0]',
   confirmed: 'bg-sky-50 text-sky-700 border-sky-200',
   processing: 'bg-indigo-50 text-indigo-700 border-indigo-200',
-  fulfilled: 'bg-[#F1FBEF] text-[#1E7E45] border-[#CDEFD2]',
+  fulfilled: 'bg-[#F4FBF7] text-[#067647] border-[#CDEFD2]',
   cancelled: 'bg-rose-50 text-rose-700 border-rose-200',
 };
 
@@ -457,8 +458,8 @@ export function SalesOrdersPage() {
               }}
               className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold capitalize transition ${
                 statusFilter === tab
-                  ? 'bg-[#1B212D] text-white'
-                  : 'border border-[#EBECEE] bg-white text-[#6B7280] hover:bg-[#F8F9FA] hover:text-[#1B212D]'
+                  ? 'bg-[#0B5D38] text-white'
+                  : 'border border-[#EAECF0] bg-white text-[#667085] hover:bg-[#F9FAFB] hover:text-[#101828]'
               }`}
             >
               {tab}
@@ -489,7 +490,7 @@ export function SalesOrdersPage() {
       <div className={`${CARD_CLASS} overflow-hidden`}>
         <div tabIndex={0} role="region" aria-label="Sales orders table" className="overflow-x-auto">
           <table className="w-full min-w-[760px] text-left text-sm">
-            <thead className="border-b border-[#EBECEE] bg-[#F8F9FA] text-xs font-semibold uppercase tracking-wide text-[#787D86]">
+            <thead className="border-b border-[#EAECF0] bg-[#F9FAFB] text-[11px] font-medium uppercase tracking-wider text-[#667085]">
               <tr>
                 <th className="px-5 py-3">Order #</th>
                 <th className="px-4 py-3">Customer</th>
@@ -500,42 +501,46 @@ export function SalesOrdersPage() {
                 <th className="px-5 py-3 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#F1F2F4]">
+            <tbody className="divide-y divide-[#EAECF0]">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="px-5 py-10 text-center text-[#787D86]">
+                  <td colSpan={7} className="px-5 py-10 text-center text-[#667085]">
                     Loading sales orders...
                   </td>
                 </tr>
               ) : orders.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-5 py-10 text-center text-[#787D86]">
-                    No sales orders match your filter.
+                  <td colSpan={7}>
+                    <EmptyState
+                      icon={ShoppingBag}
+                      title="No sales orders found"
+                      description="Create a sales order to confirm client purchases, fulfill items, and convert to invoices."
+                    />
                   </td>
                 </tr>
               ) : (
                 orders.map((order) => {
                   const statusCls =
                     ORDER_STATUS_STYLES[order.status] ??
-                    'bg-[#F8F9FA] text-[#4B5563] border-[#EBECEE]';
+                    'bg-[#F9FAFB] text-[#4B5563] border-[#EAECF0]';
 
                   return (
-                    <tr key={order.id} className="hover:bg-[#FAFAFA]">
-                      <td className="px-5 py-3.5 font-mono text-xs font-semibold text-[#1B212D]">
+                    <tr key={order.id} className="hover:bg-[#F9FAFB]">
+                      <td className="px-5 py-3.5 font-mono text-xs font-semibold text-[#101828]">
                         <div className="flex items-center gap-1.5">
-                          <ShoppingBag className="h-3.5 w-3.5 text-[#787D86]" />
+                          <ShoppingBag className="h-3.5 w-3.5 text-[#667085]" />
                           <span>{order.order_number}</span>
                         </div>
                         {order.stock_deducted && (
-                          <span className="mt-0.5 inline-block text-[10px] font-sans font-semibold text-[#1E7E45]">
+                          <span className="mt-0.5 inline-block text-[10px] font-sans font-semibold text-[#0B5D38]">
                             Stock deducted
                           </span>
                         )}
                       </td>
-                      <td className="px-4 py-3.5 font-medium text-[#1B212D]">
+                      <td className="px-4 py-3.5 font-medium text-[#101828]">
                         {getCustomerDisplayName(order.customer, `Customer #${order.customer_id}`)}
                       </td>
-                      <td className="px-4 py-3.5 text-xs text-[#787D86] tabular-nums">
+                      <td className="px-4 py-3.5 text-xs text-[#667085] tabular-nums">
                         <div>{formatDate(order.order_date)}</div>
                         {order.expected_delivery_date && (
                           <div className="text-[11px]">
@@ -553,7 +558,7 @@ export function SalesOrdersPage() {
                       <td className="px-4 py-3.5 text-right text-xs text-[#4B5563] tabular-nums">
                         {order.items?.length ?? 0}
                       </td>
-                      <td className="px-4 py-3.5 text-right font-bold text-[#1B212D] tabular-nums">
+                      <td className="px-4 py-3.5 text-right font-bold text-[#101828] tabular-nums">
                         {formatNaira(order.total_kobo)}
                       </td>
                       <td className="px-5 py-3.5 text-right">
@@ -562,7 +567,7 @@ export function SalesOrdersPage() {
                             type="button"
                             onClick={() => setDetailOrder(order)}
                             aria-label={`Inspect ${order.order_number}`}
-                            className="inline-flex items-center rounded-lg border border-[#EBECEE] p-1.5 text-[#787D86] hover:bg-[#F8F9FA] hover:text-[#1B212D]"
+                            className="inline-flex items-center rounded-lg border border-[#EAECF0] p-1.5 text-[#667085] hover:bg-[#F9FAFB] hover:text-[#101828]"
                           >
                             <Eye className="h-3.5 w-3.5" />
                           </button>
@@ -574,7 +579,7 @@ export function SalesOrdersPage() {
                               onClick={() => void handleConfirm(order)}
                               className={BTN_SECONDARY}
                             >
-                              <CheckCircle2 className="h-3.5 w-3.5 text-[#29A073]" /> Confirm
+                              <CheckCircle2 className="h-3.5 w-3.5 text-[#0B5D38]" /> Confirm
                             </button>
                           )}
 
@@ -595,7 +600,7 @@ export function SalesOrdersPage() {
                                 business?.uuid,
                                 `/invoices/${order.invoice_uuid ?? order.invoice?.uuid ?? order.invoice_id}`
                               )}
-                              className="inline-flex items-center gap-1 rounded-lg bg-[#1B212D] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#2A3242]"
+                              className="inline-flex items-center gap-1 rounded-lg bg-[#0B5D38] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#08472A]"
                             >
                               View Invoice <ArrowRightCircle className="h-3.5 w-3.5" />
                             </Link>
@@ -637,10 +642,10 @@ export function SalesOrdersPage() {
       >
         {detailOrder && (
           <div className="space-y-4">
-            <div className="overflow-hidden rounded-xl border border-[#EBECEE]">
+            <div className="overflow-hidden rounded-xl border border-[#EAECF0]">
               <div tabIndex={0} role="region" aria-label="Sales order line items" className="overflow-x-auto">
                 <table className="w-full min-w-[540px] text-left text-xs">
-                  <thead className="border-b border-[#EBECEE] bg-[#F8F9FA] font-semibold uppercase text-[#787D86]">
+                  <thead className="border-b border-[#EAECF0] bg-[#F9FAFB] text-[11px] font-medium uppercase tracking-wider text-[#667085]">
                     <tr>
                       <th className="px-4 py-2.5">Description</th>
                       <th className="px-3 py-2.5 text-right">Qty</th>
@@ -648,13 +653,13 @@ export function SalesOrdersPage() {
                       <th className="px-4 py-2.5 text-right">Line Total</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#F1F2F4]">
+                  <tbody className="divide-y divide-[#EAECF0]">
                     {(detailOrder.items ?? []).map((item) => (
                       <tr key={item.id}>
-                        <td className="px-4 py-2.5 font-medium text-[#1B212D]">
+                        <td className="px-4 py-2.5 font-medium text-[#101828]">
                           {item.description}
                           {item.inventory_item_id && (
-                            <span className="ml-2 text-[10px] text-[#29A073]">
+                            <span className="ml-2 text-[10px] text-[#0B5D38]">
                               SKU #{item.inventory_item_id}
                             </span>
                           )}
@@ -688,7 +693,7 @@ export function SalesOrdersPage() {
                 <span>VAT ({detailOrder.vat_rate}%)</span>
                 <span className="tabular-nums">{formatNaira(detailOrder.vat_kobo)}</span>
               </div>
-              <div className="flex justify-between border-t border-[#E5E7EB] pt-2 text-sm font-bold text-[#1B212D]">
+              <div className="flex justify-between border-t border-[#EAECF0] pt-2 text-sm font-bold text-[#101828]">
                 <span>Order Total</span>
                 <span className="tabular-nums">{formatNaira(detailOrder.total_kobo)}</span>
               </div>
@@ -696,7 +701,7 @@ export function SalesOrdersPage() {
 
             {detailOrder.notes && (
               <div className="text-xs text-[#4B5563]">
-                <span className="font-semibold text-[#1B212D]">Notes: </span>
+                <span className="font-semibold text-[#101828]">Notes: </span>
                 {detailOrder.notes}
               </div>
             )}
@@ -860,7 +865,7 @@ export function SalesOrdersPage() {
                       disabled={lines.length === 1}
                       onClick={() => removeDraftLine(line.key)}
                       aria-label="Remove line item"
-                      className="inline-flex h-10 items-center justify-center rounded-lg border border-[#EBECEE] bg-white px-2.5 text-[#787D86] hover:bg-rose-50 hover:text-rose-700 disabled:opacity-40"
+                      className="inline-flex h-10 items-center justify-center rounded-lg border border-[#EAECF0] bg-white px-2.5 text-[#667085] hover:bg-rose-50 hover:text-rose-700 disabled:opacity-40"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -900,10 +905,10 @@ export function SalesOrdersPage() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#EBECEE] pt-3">
-            <div className="text-xs text-[#787D86]">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#EAECF0] pt-3">
+            <div className="text-xs text-[#667085]">
               Estimated Subtotal:{' '}
-              <span className="font-bold text-[#1B212D] tabular-nums">
+              <span className="font-bold text-[#101828] tabular-nums">
                 {formatNaira(draftSubtotalKobo)}
               </span>
             </div>

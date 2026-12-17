@@ -18,6 +18,7 @@ import {
 import { useEffect, useId, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { UserAvatar } from '../components/BrandMark';
+import { EmptyState } from '../components/EmptyState';
 import { ModalDialog } from '../components/ModalDialog';
 import { InvoiceStatusBadge, PaymentStatusBadge } from '../components/StatusBadge';
 import {
@@ -31,7 +32,14 @@ import {
 import { useAuth } from '../context/useAuth';
 import { useToast } from '../context/useToast';
 import { apiFetch, ApiError } from '../lib/api';
-import { formatDate, formatNaira, getCustomerDisplayName, koboToNairaInput, nairaToKobo } from '../lib/format';
+import {
+  formatDate,
+  formatNaira,
+  getCustomerDisplayName,
+  getValidCompanyName,
+  koboToNairaInput,
+  nairaToKobo,
+} from '../lib/format';
 import { orgPath } from '../lib/workspaceRoute';
 import type { Customer, Invoice, Payment } from '../types';
 
@@ -303,8 +311,26 @@ export function CustomerDetailPage() {
 
   if (loading) {
     return (
-      <div className="py-16 text-center text-sm text-[#787D86]">
-        Loading customer profile...
+      <div className="space-y-6">
+        <div className="h-4 w-32 animate-pulse rounded bg-[#F2F4F7]" />
+        <div className={`${CARD_CLASS} p-6`}>
+          <div className="flex items-center gap-4">
+            <div className="h-12 w-12 animate-pulse rounded-full bg-[#F2F4F7]" />
+            <div className="space-y-2">
+              <div className="h-5 w-48 animate-pulse rounded bg-[#F2F4F7]" />
+              <div className="h-3.5 w-64 animate-pulse rounded bg-[#F2F4F7]" />
+            </div>
+          </div>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className={`${CARD_CLASS} space-y-2 p-4`}>
+              <div className="h-3 w-24 animate-pulse rounded bg-[#F2F4F7]" />
+              <div className="h-7 w-32 animate-pulse rounded bg-[#F2F4F7]" />
+              <div className="h-3 w-28 animate-pulse rounded bg-[#F2F4F7]" />
+            </div>
+          ))}
+        </div>
       </div>
     );
   }
@@ -312,7 +338,7 @@ export function CustomerDetailPage() {
   if (loadError || !customer) {
     return (
       <div className="space-y-4">
-        <Link to={orgPath(business?.uuid, '/customers')} className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#4B5563] hover:text-[#1B212D]">
+        <Link to={orgPath(business?.uuid, '/customers')} className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#4B5563] hover:text-[#101828]">
           <ArrowLeft className="h-3.5 w-3.5" /> Back to Customers
         </Link>
         <div className={`${CARD_CLASS} p-8 text-center text-sm text-rose-700`}>
@@ -348,12 +374,12 @@ export function CustomerDetailPage() {
       <div className="flex items-center justify-between gap-4">
         <Link
           to={orgPath(business?.uuid, '/customers')}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#6B7280] hover:text-[#1B212D]"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#667085] hover:text-[#101828]"
         >
           <ArrowLeft className="h-3.5 w-3.5" /> Back to Customers
         </Link>
         {customer.created_at && (
-          <span className="inline-flex items-center gap-1.5 text-xs text-[#787D86]">
+          <span className="inline-flex items-center gap-1.5 text-xs text-[#667085]">
             <Calendar className="h-3.5 w-3.5" /> Client since {formatDate(customer.created_at)}
           </span>
         )}
@@ -366,7 +392,7 @@ export function CustomerDetailPage() {
             <UserAvatar name={getCustomerDisplayName(customer)} size="lg" />
             <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-xl font-bold tracking-tight text-[#1B212D]">
+                <h1 className="text-xl font-bold tracking-tight text-[#101828]">
                   {getCustomerDisplayName(customer)}
                 </h1>
                 {overdueCount > 0 ? (
@@ -379,19 +405,22 @@ export function CustomerDetailPage() {
                   </span>
                 )}
                 {customer.tin && (
-                  <span className="rounded-md border border-[#EBECEE] bg-[#F8F9FA] px-2 py-0.5 font-mono text-[11px] text-[#4B5563]">
+                  <span className="rounded-md border border-[#EAECF0] bg-[#F9FAFB] px-2 py-0.5 font-mono text-[11px] text-[#4B5563]">
                     TIN {customer.tin}
                   </span>
                 )}
               </div>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#6B7280]">
-                <span className="rounded bg-[#F8F9FA] px-1.5 py-0.5 text-[11px] font-semibold capitalize text-[#4B5563]">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#667085]">
+                <span className="rounded bg-[#F9FAFB] px-1.5 py-0.5 text-[11px] font-semibold capitalize text-[#4B5563]">
                   {customer.customer_type ?? 'business'}
                 </span>
-                {customer.company_name && (
+                {getValidCompanyName(customer.company_name) && (
                   <span>
-                    Attn: <strong className="font-medium text-[#1B212D]">{customer.name}</strong>
-                    {customer.designation ? ` (${customer.designation})` : ''}
+                    Company:{' '}
+                    <strong className="font-medium text-[#101828]">
+                      {getValidCompanyName(customer.company_name)}
+                    </strong>
+                    {customer.designation ? ` · ${customer.designation}` : ''}
                   </span>
                 )}
                 <span>{customer.phone}</span>
@@ -423,7 +452,7 @@ export function CustomerDetailPage() {
               </button>
             )}
             <Link to={orgPath(business?.uuid, `/quotes?customer=${customer.uuid}`)} className={BTN_SECONDARY}>
-              <FileText className="h-4 w-4 text-[#6B7280]" /> Quotes
+              <FileText className="h-4 w-4 text-[#667085]" /> Quotes
             </Link>
             <button
               type="button"
@@ -439,18 +468,18 @@ export function CustomerDetailPage() {
       {/* 4-Column Executive KPI Strip */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <div className={`${CARD_CLASS} p-4`}>
-          <div className="text-xs font-medium text-[#6B7280]">Lifetime Billed</div>
-          <div className="mt-1.5 text-2xl font-bold text-[#1B212D] tabular-nums">
+          <div className="text-xs font-medium text-[#667085]">Lifetime Billed</div>
+          <div className="mt-1.5 text-2xl font-bold text-[#101828] tabular-nums">
             {formatNaira(totalBilledKobo)}
           </div>
-          <div className="mt-1 text-xs text-[#787D86] tabular-nums">
+          <div className="mt-1 text-xs text-[#667085] tabular-nums">
             {invoices.length} invoice(s) · {quotes.length} quote(s)
           </div>
         </div>
 
         <div className={`${CARD_CLASS} p-4`}>
-          <div className="text-xs font-medium text-[#6B7280]">Total Collected</div>
-          <div className="mt-1.5 text-2xl font-bold text-[#1B212D] tabular-nums">
+          <div className="text-xs font-medium text-[#667085]">Total Collected</div>
+          <div className="mt-1.5 text-2xl font-bold text-[#101828] tabular-nums">
             {formatNaira(totalPaidKobo)}
           </div>
           <div className="mt-1 text-xs text-emerald-700 tabular-nums">
@@ -460,21 +489,21 @@ export function CustomerDetailPage() {
         </div>
 
         <div className={`${CARD_CLASS} p-4`}>
-          <div className="text-xs font-medium text-[#6B7280]">Outstanding Balance</div>
-          <div className="mt-1.5 text-2xl font-bold text-[#1B212D] tabular-nums">
+          <div className="text-xs font-medium text-[#667085]">Outstanding Balance</div>
+          <div className="mt-1.5 text-2xl font-bold text-[#101828] tabular-nums">
             {formatNaira(outstanding)}
           </div>
-          <div className={`mt-1 text-xs tabular-nums ${overdueKobo > 0 ? 'font-semibold text-rose-700' : 'text-[#787D86]'}`}>
+          <div className={`mt-1 text-xs tabular-nums ${overdueKobo > 0 ? 'font-semibold text-rose-700' : 'text-[#667085]'}`}>
             {overdueKobo > 0 ? `${formatNaira(overdueKobo)} overdue` : 'No overdue balance'}
           </div>
         </div>
 
         <div className={`${CARD_CLASS} p-4`}>
-          <div className="text-xs font-medium text-[#6B7280]">Credit &amp; Payment Speed</div>
-          <div className="mt-1.5 text-2xl font-bold text-[#1B212D] tabular-nums">
+          <div className="text-xs font-medium text-[#667085]">Credit &amp; Payment Speed</div>
+          <div className="mt-1.5 text-2xl font-bold text-[#101828] tabular-nums">
             {creditLimit > 0 ? `${utilizationPct}%` : 'Unlimited'}
           </div>
-          <div className="mt-1 text-xs text-[#787D86] tabular-nums">
+          <div className="mt-1 text-xs text-[#667085] tabular-nums">
             {creditLimit > 0 ? `of ${formatNaira(creditLimit)} limit` : 'No cap configured'}
             {customer.avg_days_to_pay !== null && customer.avg_days_to_pay !== undefined
               ? ` · Avg ${customer.avg_days_to_pay}d to pay`
@@ -490,34 +519,34 @@ export function CustomerDetailPage() {
           {outstanding > 0 && (
             <div className={`${CARD_CLASS} p-4`}>
               <div className="mb-3 flex items-center justify-between">
-                <h2 className="text-xs font-semibold uppercase tracking-wide text-[#787D86]">
+                <h2 className="text-xs font-semibold uppercase tracking-wide text-[#667085]">
                   Receivables Aging Breakdown
                 </h2>
-                <span className="text-xs font-semibold text-[#1B212D] tabular-nums">
+                <span className="text-xs font-semibold text-[#101828] tabular-nums">
                   {formatNaira(outstanding)} open
                 </span>
               </div>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <div className={`${SUBTLE_PANEL_CLASS} p-3`}>
-                  <div className="text-[11px] text-[#6B7280]">Current</div>
-                  <div className="mt-0.5 text-sm font-bold text-[#1B212D] tabular-nums">
+                  <div className="text-[11px] text-[#667085]">Current</div>
+                  <div className="mt-0.5 text-sm font-bold text-[#101828] tabular-nums">
                     {formatNaira(aging.current_kobo)}
                   </div>
                 </div>
                 <div className={`${SUBTLE_PANEL_CLASS} p-3`}>
-                  <div className="text-[11px] text-[#6B7280]">1–30 Days</div>
+                  <div className="text-[11px] text-[#667085]">1–30 Days</div>
                   <div className="mt-0.5 text-sm font-bold text-amber-700 tabular-nums">
                     {formatNaira(aging.days_1_30_kobo)}
                   </div>
                 </div>
                 <div className={`${SUBTLE_PANEL_CLASS} p-3`}>
-                  <div className="text-[11px] text-[#6B7280]">31–60 Days</div>
+                  <div className="text-[11px] text-[#667085]">31–60 Days</div>
                   <div className="mt-0.5 text-sm font-bold text-amber-800 tabular-nums">
                     {formatNaira(aging.days_31_60_kobo)}
                   </div>
                 </div>
                 <div className={`${SUBTLE_PANEL_CLASS} p-3`}>
-                  <div className="text-[11px] text-[#6B7280]">60+ Days</div>
+                  <div className="text-[11px] text-[#667085]">60+ Days</div>
                   <div className="mt-0.5 text-sm font-bold text-rose-700 tabular-nums">
                     {formatNaira(aging.days_60_plus_kobo)}
                   </div>
@@ -528,7 +557,7 @@ export function CustomerDetailPage() {
 
           {/* Tabbed Records Card */}
           <div className={`${CARD_CLASS} min-w-0 overflow-hidden`}>
-            <div className="flex flex-wrap items-center gap-1 border-b border-[#EBECEE] px-4 pt-3">
+            <div className="flex flex-wrap items-center gap-1 border-b border-[#EAECF0] px-4 pt-3">
               {(
                 [
                   { key: 'invoices', label: `Invoices (${invoices.length})` },
@@ -545,8 +574,8 @@ export function CustomerDetailPage() {
                     onClick={() => setActiveTab(tab.key)}
                     className={`border-b-2 px-3 py-2.5 text-xs font-semibold transition ${
                       active
-                        ? 'border-[#1B212D] text-[#1B212D]'
-                        : 'border-transparent text-[#6B7280] hover:text-[#1B212D]'
+                        ? 'border-[#0B5D38] text-[#0B5D38]'
+                        : 'border-transparent text-[#667085] hover:text-[#101828]'
                     }`}
                   >
                     {tab.label}
@@ -571,20 +600,45 @@ export function CustomerDetailPage() {
                   <tbody className="divide-y divide-[#EAECF0]">
                     {invoices.length === 0 ? (
                       <tr>
-                        <td colSpan={6} className="px-5 py-10 text-center text-xs text-[#787D86]">
-                          No invoices recorded for this customer yet.
+                        <td colSpan={6}>
+                          <EmptyState
+                            compact
+                            icon={FileText}
+                            title="No invoices recorded yet"
+                            description="Create this customer's first invoice to start tracking receivables and payment terms."
+                            action={
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  navigate(orgPath(business?.uuid, `/invoices/new?customer=${customer.uuid}`))
+                                }
+                                className={BTN_PRIMARY}
+                              >
+                                <FilePlus2 className="h-3.5 w-3.5" /> Create Invoice
+                              </button>
+                            }
+                          />
                         </td>
                       </tr>
                     ) : (
                       invoices.map((inv) => {
-                        const balance = Math.max(0, (inv.net_payable_kobo ?? 0) - (inv.paid_kobo ?? 0));
+                        const effectiveTotal = Math.max(
+                          0,
+                          (inv.net_payable_kobo ?? 0) -
+                            (inv.early_discount_kobo ?? 0) +
+                            (inv.late_fee_kobo ?? 0)
+                        );
+                        const balance =
+                          inv.status === 'void'
+                            ? 0
+                            : Math.max(0, effectiveTotal - (inv.paid_kobo ?? 0));
                         return (
                           <tr
                             key={inv.id}
                             onClick={() => navigate(orgPath(business?.uuid, `/invoices/${inv.uuid || inv.id}`))}
                             className="cursor-pointer transition hover:bg-[#F9FAFB]"
                           >
-                            <td className="px-5 py-3 font-mono text-xs font-semibold text-[#1B212D]">
+                            <td className="px-5 py-3 font-mono text-xs font-semibold text-[#101828]">
                               {inv.invoice_number}
                             </td>
                             <td className="px-4 py-3 text-xs text-[#4B5563] tabular-nums">
@@ -593,10 +647,10 @@ export function CustomerDetailPage() {
                             <td className="px-4 py-3 text-xs text-[#4B5563] tabular-nums">
                               {formatDate(inv.due_date)}
                             </td>
-                            <td className="px-4 py-3 text-right text-xs font-medium text-[#1B212D] tabular-nums">
+                            <td className="px-4 py-3 text-right text-xs font-medium text-[#101828] tabular-nums">
                               {formatNaira(inv.net_payable_kobo)}
                             </td>
-                            <td className="px-4 py-3 text-right text-xs font-semibold text-[#1B212D] tabular-nums">
+                            <td className="px-4 py-3 text-right text-xs font-semibold text-[#101828] tabular-nums">
                               {formatNaira(balance)}
                             </td>
                             <td className="px-5 py-3 text-right">
@@ -627,8 +681,14 @@ export function CustomerDetailPage() {
                   <tbody className="divide-y divide-[#EAECF0]">
                     {payments.length === 0 ? (
                       <tr>
-                        <td colSpan={6} className="px-5 py-10 text-center text-xs text-[#787D86]">
-                          No payments recorded for this customer yet.
+                        <td colSpan={6}>
+                          <EmptyState
+                            compact
+                            icon={CreditCard}
+                            tone="neutral"
+                            title="No payments recorded yet"
+                            description="Verified bank transfers and Paystack settlements for this client will appear here."
+                          />
                         </td>
                       </tr>
                     ) : (
@@ -637,7 +697,7 @@ export function CustomerDetailPage() {
                           <td className="px-5 py-3 text-xs text-[#4B5563] tabular-nums">
                             {formatDate(pmt.paid_at)}
                           </td>
-                          <td className="px-4 py-3 font-mono text-xs text-[#1B212D]">
+                          <td className="px-4 py-3 font-mono text-xs text-[#101828]">
                             {pmt.reference || pmt.receipt?.receipt_number || '—'}
                           </td>
                           <td className="px-4 py-3 font-mono text-xs text-[#4B5563]">
@@ -646,7 +706,7 @@ export function CustomerDetailPage() {
                           <td className="px-4 py-3 text-xs capitalize text-[#4B5563]">
                             {pmt.method.replace('_', ' ')}
                           </td>
-                          <td className="px-4 py-3 text-right text-xs font-semibold text-[#1B212D] tabular-nums">
+                          <td className="px-4 py-3 text-right text-xs font-semibold text-[#101828] tabular-nums">
                             {formatNaira(pmt.amount_kobo)}
                           </td>
                           <td className="px-5 py-3 text-right">
@@ -675,8 +735,22 @@ export function CustomerDetailPage() {
                   <tbody className="divide-y divide-[#EAECF0]">
                     {quotes.length === 0 ? (
                       <tr>
-                        <td colSpan={5} className="px-5 py-10 text-center text-xs text-[#787D86]">
-                          No quotes or proformas for this customer yet.
+                        <td colSpan={5}>
+                          <EmptyState
+                            compact
+                            icon={FileText}
+                            tone="neutral"
+                            title="No quotes or proformas yet"
+                            description="Send a price quotation or proforma invoice to get client sign-off before billing."
+                            action={
+                              <Link
+                                to={orgPath(business?.uuid, `/quotes?customer=${customer.uuid}`)}
+                                className={BTN_SECONDARY}
+                              >
+                                Open Quotes
+                              </Link>
+                            }
+                          />
                         </td>
                       </tr>
                     ) : (
@@ -686,7 +760,7 @@ export function CustomerDetailPage() {
                           onClick={() => navigate(orgPath(business?.uuid, `/quotes?customer=${customer.uuid}`))}
                           className="cursor-pointer transition hover:bg-[#F9FAFB]"
                         >
-                          <td className="px-5 py-3 font-mono text-xs font-semibold text-[#1B212D]">
+                          <td className="px-5 py-3 font-mono text-xs font-semibold text-[#101828]">
                             {q.invoice_number}
                           </td>
                           <td className="px-4 py-3 text-xs capitalize text-[#4B5563]">
@@ -695,7 +769,7 @@ export function CustomerDetailPage() {
                           <td className="px-4 py-3 text-xs text-[#4B5563] tabular-nums">
                             {formatDate(q.issue_date)}
                           </td>
-                          <td className="px-4 py-3 text-right text-xs font-semibold text-[#1B212D] tabular-nums">
+                          <td className="px-4 py-3 text-right text-xs font-semibold text-[#101828] tabular-nums">
                             {formatNaira(q.net_payable_kobo)}
                           </td>
                           <td className="px-5 py-3 text-right">
@@ -713,8 +787,8 @@ export function CustomerDetailPage() {
               <div className="space-y-4 p-5">
                 <div className={`${SUBTLE_PANEL_CLASS} flex flex-wrap items-center justify-between gap-3 p-4`}>
                   <div>
-                    <div className="text-xs font-semibold text-[#1B212D]">Automated Reminder Channels</div>
-                    <div className="text-[11px] text-[#6B7280]">
+                    <div className="text-xs font-semibold text-[#101828]">Automated Reminder Channels</div>
+                    <div className="text-[11px] text-[#667085]">
                       Control which channels this customer receives invoice &amp; receipt notifications on.
                     </div>
                   </div>
@@ -730,7 +804,7 @@ export function CustomerDetailPage() {
                           className={`rounded-lg border px-3 py-1.5 text-xs font-semibold capitalize transition ${
                             enabled
                               ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                              : 'border-[#E5E7EB] bg-white text-[#6B7280]'
+                              : 'border-[#D0D5DD] bg-white text-[#667085]'
                           }`}
                         >
                           {channel}: {enabled ? 'On' : 'Off'}
@@ -741,23 +815,27 @@ export function CustomerDetailPage() {
                 </div>
 
                 {!commsLoaded ? (
-                  <div className="py-6 text-center text-xs text-[#787D86]">Loading communication history...</div>
+                  <div className="py-6 text-center text-xs text-[#667085]">Loading communication history...</div>
                 ) : comms.length === 0 ? (
-                  <div className="py-6 text-center text-xs text-[#787D86]">
-                    No automated reminders or receipts sent to this customer yet.
-                  </div>
+                  <EmptyState
+                    compact
+                    icon={MessageSquare}
+                    tone="neutral"
+                    title="No communications sent yet"
+                    description="Automated invoice reminders, receipts, and WhatsApp follow-ups will be logged here."
+                  />
                 ) : (
-                  <div className="divide-y divide-[#EBECEE] rounded-lg border border-[#EBECEE]">
+                  <div className="divide-y divide-[#EAECF0] rounded-lg border border-[#EAECF0]">
                     {comms.map((log) => (
                       <div key={log.id} className="flex items-start justify-between gap-3 p-3.5 text-xs">
                         <div className="min-w-0 space-y-1">
                           <div className="flex items-center gap-2">
-                            <span className="rounded bg-[#F8F9FA] px-1.5 py-0.5 font-mono text-[11px] font-semibold uppercase text-[#1B212D]">
+                            <span className="rounded bg-[#F9FAFB] px-1.5 py-0.5 font-mono text-[11px] font-semibold uppercase text-[#101828]">
                               {log.channel}
                             </span>
-                            <span className="font-medium text-[#1B212D]">{log.recipient}</span>
+                            <span className="font-medium text-[#101828]">{log.recipient}</span>
                             {log.invoice?.invoice_number && (
-                              <span className="font-mono text-[11px] text-[#787D86]">
+                              <span className="font-mono text-[11px] text-[#667085]">
                                 ({log.invoice.invoice_number})
                               </span>
                             )}
@@ -765,8 +843,8 @@ export function CustomerDetailPage() {
                           <p className="line-clamp-2 text-[#4B5563]">{log.message_preview}</p>
                         </div>
                         <div className="shrink-0 text-right">
-                          <div className="font-semibold capitalize text-[#1B212D]">{log.status}</div>
-                          <div className="text-[11px] text-[#787D86] tabular-nums">{formatDate(log.sent_at)}</div>
+                          <div className="font-semibold capitalize text-[#101828]">{log.status}</div>
+                          <div className="text-[11px] text-[#667085] tabular-nums">{formatDate(log.sent_at)}</div>
                         </div>
                       </div>
                     ))}
@@ -781,44 +859,44 @@ export function CustomerDetailPage() {
         <aside className="min-w-0 space-y-4">
           {/* Contact & Tax Details */}
           <div className={`${CARD_CLASS} p-5 space-y-4`}>
-            <h2 className="text-sm font-semibold text-[#1B212D]">Contact &amp; Tax Profile</h2>
+            <h2 className="text-sm font-semibold text-[#101828]">Contact &amp; Tax Profile</h2>
 
             <div className={`${SUBTLE_PANEL_CLASS} space-y-3 p-4 text-xs`}>
-              <div className="flex items-start gap-2.5 text-[#1B212D]">
-                <Building2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#787D86]" />
+              <div className="flex items-start gap-2.5 text-[#101828]">
+                <Building2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#667085]" />
                 <div>
                   <div className="font-semibold">{getCustomerDisplayName(customer)}</div>
                   {customer.tin && (
-                    <div className="mt-0.5 font-mono text-[11px] text-[#787D86]">TIN: {customer.tin}</div>
+                    <div className="mt-0.5 font-mono text-[11px] text-[#667085]">TIN: {customer.tin}</div>
                   )}
                 </div>
               </div>
               <div className="flex items-center gap-2.5 text-[#4B5563]">
-                <Phone className="h-3.5 w-3.5 shrink-0 text-[#787D86]" />
-                <a href={`tel:${customer.phone}`} className="hover:text-[#1B212D] hover:underline">
+                <Phone className="h-3.5 w-3.5 shrink-0 text-[#667085]" />
+                <a href={`tel:${customer.phone}`} className="hover:text-[#101828] hover:underline">
                   {customer.phone}
                 </a>
                 {customer.work_phone && (
-                  <span className="text-[#787D86]">· Work: {customer.work_phone}</span>
+                  <span className="text-[#667085]">· Work: {customer.work_phone}</span>
                 )}
               </div>
               {customer.email && (
                 <div className="flex items-center gap-2.5 text-[#4B5563]">
-                  <Mail className="h-3.5 w-3.5 shrink-0 text-[#787D86]" />
-                  <a href={`mailto:${customer.email}`} className="truncate hover:text-[#1B212D] hover:underline">
+                  <Mail className="h-3.5 w-3.5 shrink-0 text-[#667085]" />
+                  <a href={`mailto:${customer.email}`} className="truncate hover:text-[#101828] hover:underline">
                     {customer.email}
                   </a>
                 </div>
               )}
               {customer.website && (
                 <div className="flex items-center gap-2.5 text-[#4B5563]">
-                  <Globe className="h-3.5 w-3.5 shrink-0 text-[#787D86]" />
+                  <Globe className="h-3.5 w-3.5 shrink-0 text-[#667085]" />
                   {isSafeHttpUrl(customer.website) ? (
                     <a
                       href={customer.website}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="truncate hover:text-[#1B212D] hover:underline"
+                      className="truncate hover:text-[#101828] hover:underline"
                     >
                       {customer.website}
                     </a>
@@ -829,27 +907,27 @@ export function CustomerDetailPage() {
               )}
               {(customer.department || customer.designation) && (
                 <div className="flex items-center gap-2.5 text-[#4B5563]">
-                  <span className="text-[11px] font-semibold text-[#787D86]">Role:</span>
+                  <span className="text-[11px] font-semibold text-[#667085]">Role:</span>
                   <span>{[customer.designation, customer.department].filter(Boolean).join(' · ')}</span>
                 </div>
               )}
               {customer.address && (
                 <div className="flex items-start gap-2.5 text-[#4B5563]">
-                  <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#787D86]" />
+                  <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#667085]" />
                   <span>{customer.address}</span>
                 </div>
               )}
-              <div className="flex items-center justify-between border-t border-[#EBECEE] pt-2.5 text-[11px]">
-                <span className="text-[#787D86]">Client Portal Access</span>
-                <span className={`font-semibold ${(customer.portal_enabled ?? true) ? 'text-emerald-700' : 'text-[#6B7280]'}`}>
+              <div className="flex items-center justify-between border-t border-[#EAECF0] pt-2.5 text-[11px]">
+                <span className="text-[#667085]">Client Portal Access</span>
+                <span className={`font-semibold ${(customer.portal_enabled ?? true) ? 'text-emerald-700' : 'text-[#667085]'}`}>
                   {(customer.portal_enabled ?? true) ? 'Enabled' : 'Disabled'}
                 </span>
               </div>
             </div>
 
             {customer.notes && (
-              <div className="rounded-lg border border-[#EBECEE] bg-white p-3 text-xs text-[#4B5563]">
-                <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[#787D86]">
+              <div className="rounded-lg border border-[#EAECF0] bg-white p-3 text-xs text-[#4B5563]">
+                <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[#667085]">
                   Internal Notes
                 </div>
                 <p className="whitespace-pre-line leading-relaxed">{customer.notes}</p>
@@ -857,15 +935,15 @@ export function CustomerDetailPage() {
             )}
 
             {customer.custom_fields && Object.keys(customer.custom_fields).length > 0 && (
-              <div className="rounded-lg border border-[#EBECEE] bg-white p-3 text-xs">
-                <div className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-[#787D86]">
+              <div className="rounded-lg border border-[#EAECF0] bg-white p-3 text-xs">
+                <div className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-[#667085]">
                   Additional Details
                 </div>
                 <div className="space-y-1.5">
                   {Object.entries(customer.custom_fields).map(([key, value]) => (
                     <div key={key} className="flex items-start justify-between gap-2">
-                      <span className="text-[#787D86]">{key}</span>
-                      <span className="text-right font-medium text-[#1B212D]">{value}</span>
+                      <span className="text-[#667085]">{key}</span>
+                      <span className="text-right font-medium text-[#101828]">{value}</span>
                     </div>
                   ))}
                 </div>
@@ -880,12 +958,12 @@ export function CustomerDetailPage() {
                   rel="noopener noreferrer"
                   className={`${BTN_SECONDARY} flex-1`}
                 >
-                  <MessageSquare className="h-3.5 w-3.5 text-[#29A073]" /> WhatsApp
+                  <MessageSquare className="h-3.5 w-3.5 text-[#0B5D38]" /> WhatsApp
                 </a>
               )}
               {customer.email && (
                 <a href={`mailto:${customer.email}`} className={`${BTN_SECONDARY} flex-1`}>
-                  <Mail className="h-3.5 w-3.5 text-[#6B7280]" /> Email
+                  <Mail className="h-3.5 w-3.5 text-[#667085]" /> Email
                 </a>
               )}
             </div>
@@ -894,26 +972,26 @@ export function CustomerDetailPage() {
           {/* Credit & Billing Guardrails */}
           <div className={`${CARD_CLASS} p-5 space-y-4`}>
             <div className="flex items-center gap-2">
-              <CreditCard className="h-4 w-4 text-[#787D86]" />
-              <h2 className="text-sm font-semibold text-[#1B212D]">Credit &amp; Billing Guardrails</h2>
+              <CreditCard className="h-4 w-4 text-[#667085]" />
+              <h2 className="text-sm font-semibold text-[#101828]">Credit &amp; Billing Guardrails</h2>
             </div>
 
             <div className="space-y-2.5 text-xs">
               <div className="flex justify-between">
-                <span className="text-[#787D86]">Payment Terms</span>
-                <span className="font-semibold text-[#1B212D] tabular-nums">
+                <span className="text-[#667085]">Payment Terms</span>
+                <span className="font-semibold text-[#101828] tabular-nums">
                   Net {customer.payment_terms_days} days
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-[#787D86]">Credit Limit</span>
-                <span className="font-semibold text-[#1B212D] tabular-nums">
+                <span className="text-[#667085]">Credit Limit</span>
+                <span className="font-semibold text-[#101828] tabular-nums">
                   {creditLimit > 0 ? formatNaira(creditLimit) : 'Unlimited'}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-[#787D86]">Guardrail Policy</span>
-                <span className="font-semibold capitalize text-[#1B212D]">
+                <span className="text-[#667085]">Guardrail Policy</span>
+                <span className="font-semibold capitalize text-[#101828]">
                   {(customer.effective_credit_limit_mode ?? 'block').replace('_', ' ')}
                   {customer.credit_limit_mode ? '' : ' (org)'}
                 </span>
@@ -928,15 +1006,15 @@ export function CustomerDetailPage() {
               )}
               {creditLimit > 0 && (
                 <div className="pt-1">
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#EBECEE]">
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#EAECF0]">
                     <div
                       className={`h-full rounded-full ${
-                        utilizationPct >= 90 ? 'bg-rose-600' : 'bg-[#29A073]'
+                        utilizationPct >= 90 ? 'bg-rose-600' : 'bg-[#0B5D38]'
                       }`}
                       style={{ width: `${utilizationPct}%` }}
                     />
                   </div>
-                  <div className="mt-1.5 flex justify-between text-[11px] text-[#787D86] tabular-nums">
+                  <div className="mt-1.5 flex justify-between text-[11px] text-[#667085] tabular-nums">
                     <span>{utilizationPct}% utilized</span>
                     <span>{formatNaira(Math.max(0, creditLimit - outstanding))} available</span>
                   </div>
@@ -978,8 +1056,8 @@ export function CustomerDetailPage() {
                     onClick={() => setForm((f) => ({ ...f, customer_type: type }))}
                     className={`rounded-lg border px-3 py-2 text-xs font-semibold capitalize transition ${
                       form.customer_type === type
-                        ? 'border-[#1B212D] bg-[#1B212D] text-white'
-                        : 'border-[#E5E7EB] bg-white text-[#4B5563] hover:bg-[#F8F9FA]'
+                        ? 'border-[#0B5D38] bg-[#0B5D38] text-white'
+                        : 'border-[#D0D5DD] bg-white text-[#4B5563] hover:bg-[#F9FAFB]'
                     }`}
                   >
                     {type}
@@ -1172,13 +1250,13 @@ export function CustomerDetailPage() {
             />
           </div>
 
-          <label htmlFor={portalId} className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-[#EBECEE] bg-[#F8F9FA] px-3.5 py-2.5 text-xs font-medium text-[#1B212D]">
+          <label htmlFor={portalId} className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-[#EAECF0] bg-[#F9FAFB] px-3.5 py-2.5 text-xs font-medium text-[#101828]">
             <input
               id={portalId}
               type="checkbox"
               checked={form.portal_enabled}
               onChange={(e) => setForm((f) => ({ ...f, portal_enabled: e.target.checked }))}
-              className="h-4 w-4 rounded border-[#D0D5DD] accent-[#1B212D]"
+              className="h-4 w-4 rounded border-[#D0D5DD] accent-[#0B5D38]"
             />
             Allow client portal access for invoices and receipts
           </label>

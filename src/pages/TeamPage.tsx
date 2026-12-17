@@ -9,17 +9,20 @@ import {
   PlayCircle,
   Plus,
   RefreshCw,
-  Shield,
+  Search,
   ShieldCheck,
   Trash2,
   UserPlus,
+  Users,
+  X,
 } from 'lucide-react';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { UserAvatar } from '../components/BrandMark';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ModalDialog } from '../components/ModalDialog';
 import { PageHeader } from '../components/PageHeader';
 import {
+  BTN_MINT,
   BTN_PRIMARY,
   BTN_SECONDARY,
   CARD_CLASS,
@@ -32,12 +35,14 @@ import { useToast } from '../context/useToast';
 import { apiFetch, ApiError } from '../lib/api';
 import { formatDate } from '../lib/format';
 import type {
-  AuditLogEntry,
   PermissionGroup,
   RoleDefinition,
   TeamInvitation,
   TeamMember,
 } from '../types';
+
+type TabKey = 'members' | 'invitations' | 'roles';
+type InvitationFilter = 'all' | 'pending' | 'expired' | 'accepted' | 'revoked';
 
 export function TeamPage() {
   const { role, hasPermission, refreshMe } = useAuth();
@@ -46,22 +51,29 @@ export function TeamPage() {
   const canEdit = hasPermission('team.edit') || hasPermission('team.manage');
   const canDelete = hasPermission('team.delete');
   const canManageRoles = hasPermission('team.manage');
-  const canViewAudit = hasPermission('team.view') || hasPermission('settings.view');
 
-  const [tab, setTab] = useState<'members' | 'roles'>('members');
+  const [tab, setTab] = useState<TabKey>('members');
+  const [loading, setLoading] = useState(true);
   const [members, setMembers] = useState<TeamMember[]>([]);
   const [invitations, setInvitations] = useState<TeamInvitation[]>([]);
   const [roles, setRoles] = useState<RoleDefinition[]>([]);
   const [catalog, setCatalog] = useState<PermissionGroup[]>([]);
-  const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
+  const [loadedAt, setLoadedAt] = useState(() => Date.now());
 
+  const [memberSearch, setMemberSearch] = useState('');
+  const [inviteFilter, setInviteFilter] = useState<InvitationFilter>('all');
+
+  // Invite modal state
+  const [showInviteModal, setShowInviteModal] = useState(false);
   const [inviteFirstName, setInviteFirstName] = useState('');
   const [inviteLastName, setInviteLastName] = useState('');
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteRole, setInviteRole] = useState('finance');
   const [lastAcceptUrl, setLastAcceptUrl] = useState<string | null>(null);
+  const [lastInvitedEmail, setLastInvitedEmail] = useState<string | null>(null);
   const [copiedUrl, setCopiedUrl] = useState(false);
 
+  // Roles & permission matrix state
   const [selectedRoleId, setSelectedRoleId] = useState<number | null>(null);
   const [rolePermsDraft, setRolePermsDraft] = useState<string[]>([]);
   const [showCreateRole, setShowCreateRole] = useState(false);
@@ -69,12 +81,14 @@ export function TeamPage() {
   const [newRoleDesc, setNewRoleDesc] = useState('');
   const [newRolePerms, setNewRolePerms] = useState<string[]>(['dashboard.view']);
 
+  // Member permission overrides modal state
   const [inspectMember, setInspectMember] = useState<TeamMember | null>(null);
   const [memberGrant, setMemberGrant] = useState<string[]>([]);
   const [memberRevoke, setMemberRevoke] = useState<string[]>([]);
 
+  // Action states
   const [submitting, setSubmitting] = useState(false);
-  const { pushToast } = useToast();
+  const [busyInvitationId, setBusyInvitationId] = useState<string | number | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
   const [deleteTeamTarget, setDeleteTeamTarget] = useState<
     | { kind: 'member'; member: TeamMember }
@@ -82,6 +96,8 @@ export function TeamPage() {
     | null
   >(null);
   const [deletingTeamTarget, setDeletingTeamTarget] = useState(false);
+
+  const { pushToast } = useToast();
 
   const firstNameId = useId();
   const lastNameId = useId();
@@ -92,24 +108,19 @@ export function TeamPage() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([
-      apiFetch<{
-        members: TeamMember[];
-        invitations: TeamInvitation[];
-        roles: RoleDefinition[];
-        catalog: PermissionGroup[];
-      }>('/team'),
-      canViewAudit
-        ? apiFetch<{ audit_logs: AuditLogEntry[] }>('/audit-logs').catch(() => ({ audit_logs: [] }))
-        : Promise.resolve({ audit_logs: [] }),
-    ])
-      .then(([teamRes, auditRes]) => {
+    apiFetch<{
+      members: TeamMember[];
+      invitations: TeamInvitation[];
+      roles: RoleDefinition[];
+      catalog: PermissionGroup[];
+    }>('/team')
+      .then((teamRes) => {
         if (!active) return;
+        setLoadedAt(Date.now());
         setMembers(teamRes.members);
         setInvitations(teamRes.invitations);
         setRoles(teamRes.roles);
         setCatalog(teamRes.catalog);
-        setAuditLogs(auditRes.audit_logs);
 
         const assignable = teamRes.roles.filter((r) => r.slug !== 'owner');
         setInviteRole((prev) =>
@@ -131,23 +142,83 @@ export function TeamPage() {
             severity: 'error',
           });
         }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
       });
     return () => {
       active = false;
     };
-  }, [reloadTick, canViewAudit, pushToast]);
+  }, [reloadTick, pushToast]);
 
-  const assignableRoles = roles.filter((r) => r.slug !== 'owner');
-  const activeRole = roles.find((r) => r.id === selectedRoleId) ?? roles[0] ?? null;
+  const assignableRoles = useMemo(
+    () => roles.filter((r) => r.slug !== 'owner'),
+    [roles]
+  );
+
+  const activeRole = useMemo(
+    () => roles.find((r) => r.id === selectedRoleId) ?? roles[0] ?? null,
+    [roles, selectedRoleId]
+  );
+
+  const roleHasUnsavedChanges = useMemo(() => {
+    if (!activeRole || activeRole.slug === 'owner') return false;
+    const base = new Set(activeRole.permissions ?? []);
+    if (base.size !== rolePermsDraft.length) return true;
+    return rolePermsDraft.some((p) => !base.has(p));
+  }, [activeRole, rolePermsDraft]);
+
+  const filteredMembers = useMemo(() => {
+    const q = memberSearch.trim().toLowerCase();
+    if (!q) return members;
+    return members.filter(
+      (m) =>
+        m.name.toLowerCase().includes(q) ||
+        m.email.toLowerCase().includes(q) ||
+        (m.role_name ?? m.role).toLowerCase().includes(q)
+    );
+  }, [members, memberSearch]);
+
+  const invitationsWithStatus = useMemo(
+    () =>
+      invitations.map((inv) => {
+        const isExpired =
+          inv.status === 'expired' ||
+          (inv.status === 'pending' &&
+            Boolean(inv.expires_at) &&
+            new Date(inv.expires_at).getTime() <= loadedAt);
+        const displayStatus: Exclude<InvitationFilter, 'all'> = isExpired
+          ? 'expired'
+          : (inv.status as Exclude<InvitationFilter, 'all'>);
+        return { inv, isExpired, displayStatus };
+      }),
+    [invitations, loadedAt]
+  );
+
+  const pendingInviteCount = useMemo(
+    () => invitationsWithStatus.filter((item) => item.displayStatus === 'pending').length,
+    [invitationsWithStatus]
+  );
+
+  const filteredInvitations = useMemo(() => {
+    if (inviteFilter === 'all') return invitationsWithStatus;
+    return invitationsWithStatus.filter((item) => item.displayStatus === inviteFilter);
+  }, [invitationsWithStatus, inviteFilter]);
 
   const handleSelectRole = (r: RoleDefinition) => {
     setSelectedRoleId(r.id);
     setRolePermsDraft(r.permissions ?? []);
   };
 
+  const openInviteModal = () => {
+    setLastAcceptUrl(null);
+    setLastInvitedEmail(null);
+    setCopiedUrl(false);
+    setShowInviteModal(true);
+  };
+
   const handleSendInvitation = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLastAcceptUrl(null);
     setSubmitting(true);
     try {
       const res = await apiFetch<{
@@ -159,7 +230,7 @@ export function TeamPage() {
         body: JSON.stringify({
           first_name: inviteFirstName.trim(),
           last_name: inviteLastName.trim(),
-          email: inviteEmail,
+          email: inviteEmail.trim(),
           role: inviteRole,
           frontend_url: window.location.origin,
         }),
@@ -168,10 +239,12 @@ export function TeamPage() {
       setInviteLastName('');
       setInviteEmail('');
       setLastAcceptUrl(res.accept_url);
+      setLastInvitedEmail(res.invitation.email);
+      setCopiedUrl(false);
       pushToast({
         title:
           res.email_sent === false
-            ? `Invitation created for ${res.invitation.email}, but email delivery failed. Copy the invite link below.`
+            ? `Invitation created for ${res.invitation.email}, but email delivery failed. Copy the invite link.`
             : `Invitation email sent to ${res.invitation.email}.`,
         severity: 'success',
       });
@@ -186,7 +259,8 @@ export function TeamPage() {
     }
   };
 
-  const handleResendInvitation = async (invId: number) => {
+  const handleResendInvitation = async (invId: string | number) => {
+    setBusyInvitationId(invId);
     try {
       const res = await apiFetch<{
         invitation: TeamInvitation;
@@ -197,10 +271,12 @@ export function TeamPage() {
         body: JSON.stringify({ frontend_url: window.location.origin }),
       });
       setLastAcceptUrl(res.accept_url);
+      setLastInvitedEmail(res.invitation.email);
+      setCopiedUrl(false);
       pushToast({
         title:
           res.email_sent === false
-            ? `Invitation refreshed for ${res.invitation.email}, but email delivery failed. Copy the invite link below.`
+            ? `Invitation refreshed for ${res.invitation.email}, but email delivery failed. Copy the link above.`
             : `Invitation email resent to ${res.invitation.email}.`,
         severity: 'success',
       });
@@ -210,10 +286,13 @@ export function TeamPage() {
         title: err instanceof ApiError ? err.message : 'Unable to resend invitation.',
         severity: 'error',
       });
+    } finally {
+      setBusyInvitationId(null);
     }
   };
 
-  const handleRevokeInvitation = async (invId: number) => {
+  const handleRevokeInvitation = async (invId: string | number) => {
+    setBusyInvitationId(invId);
     try {
       await apiFetch(`/team/invitations/${invId}/revoke`, { method: 'POST' });
       pushToast({ title: 'Invitation revoked.', severity: 'success' });
@@ -223,6 +302,8 @@ export function TeamPage() {
         title: err instanceof ApiError ? err.message : 'Unable to revoke invitation.',
         severity: 'error',
       });
+    } finally {
+      setBusyInvitationId(null);
     }
   };
 
@@ -232,7 +313,7 @@ export function TeamPage() {
         method: 'PATCH',
         body: JSON.stringify({ role: nextRoleSlug }),
       });
-      pushToast({ title: 'Member role updated.', severity: 'success' });
+      pushToast({ title: `Updated role for ${member.name}.`, severity: 'success' });
       setReloadTick((t) => t + 1);
     } catch (err) {
       pushToast({
@@ -252,7 +333,7 @@ export function TeamPage() {
       pushToast({
         title:
           nextStatus === 'suspended'
-            ? `${member.name} has been suspended from this organization.`
+            ? `${member.name} has been suspended.`
             : `${member.name} has been reactivated.`,
         severity: 'success',
       });
@@ -323,13 +404,11 @@ export function TeamPage() {
     const isCurrentlyEffective = (inBase || currentlyGranted) && !currentlyRevoked;
 
     if (isCurrentlyEffective) {
-      // Turn OFF
       setMemberGrant((prev) => prev.filter((k) => k !== key));
       if (inBase) {
         setMemberRevoke((prev) => (prev.includes(key) ? prev : [...prev, key]));
       }
     } else {
-      // Turn ON
       setMemberRevoke((prev) => prev.filter((k) => k !== key));
       if (!inBase) {
         setMemberGrant((prev) => (prev.includes(key) ? prev : [...prev, key]));
@@ -350,7 +429,7 @@ export function TeamPage() {
       });
       setInspectMember(null);
       pushToast({
-        title: `Updated individual permissions for ${inspectMember.name}.`,
+        title: `Updated permissions for ${inspectMember.name}.`,
         severity: 'success',
       });
       setReloadTick((t) => t + 1);
@@ -392,7 +471,7 @@ export function TeamPage() {
         body: JSON.stringify({ permissions: rolePermsDraft }),
       });
       pushToast({
-        title: `Saved permissions for the ${activeRole.name} role.`,
+        title: `Saved permissions for ${activeRole.name}.`,
         severity: 'success',
       });
       setReloadTick((t) => t + 1);
@@ -414,8 +493,8 @@ export function TeamPage() {
       const res = await apiFetch<{ role: RoleDefinition }>('/roles', {
         method: 'POST',
         body: JSON.stringify({
-          name: newRoleName,
-          description: newRoleDesc || null,
+          name: newRoleName.trim(),
+          description: newRoleDesc.trim() || null,
           permissions: newRolePerms,
         }),
       });
@@ -447,379 +526,423 @@ export function TeamPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Team, Invitations & Access Control"
-        subtitle="Invite employees by email, manage member status, and configure granular role or per-user permissions."
+        title="Team & Roles"
+        subtitle="Manage workspace members, email invitations, and role-based access permissions."
         actions={
-          canManageRoles ? (
-            <button
-              type="button"
-              onClick={() => {
-                setTab('roles');
-                setShowCreateRole(true);
-              }}
-              className={BTN_PRIMARY}
-            >
-              <Plus className="h-4 w-4" /> Create Custom Role
-            </button>
-          ) : undefined
+          <div className="flex items-center gap-2">
+            {canManageRoles && (
+              <button
+                type="button"
+                onClick={() => {
+                  setTab('roles');
+                  setShowCreateRole(true);
+                }}
+                className={BTN_SECONDARY}
+              >
+                <Plus className="h-4 w-4" /> New Role
+              </button>
+            )}
+            {canCreate && (
+              <button type="button" onClick={openInviteModal} className={BTN_PRIMARY}>
+                <UserPlus className="h-4 w-4" /> Invite Member
+              </button>
+            )}
+          </div>
         }
       />
 
-      {/* Tabs */}
-      <div className="flex flex-wrap gap-2 border-b border-[#EBECEE] pb-3" role="tablist">
+      {/* Clean Underline Tabs */}
+      <div
+        className="flex flex-wrap items-center gap-1 border-b border-[#EAECF0]"
+        role="tablist"
+      >
         <button
           type="button"
           role="tab"
           aria-selected={tab === 'members'}
           onClick={() => setTab('members')}
-          className={`rounded-lg px-4 py-2 text-xs font-semibold transition ${
+          className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition ${
             tab === 'members'
-              ? 'bg-[#1B212D] text-white'
-              : 'border border-[#EBECEE] bg-white text-[#6B7280] hover:bg-[#F8F9FA]'
+              ? 'border-[#0B5D38] text-[#0B5D38]'
+              : 'border-transparent text-[#667085] hover:text-[#101828]'
           }`}
         >
-          Members &amp; Invitations ({members.length})
+          <Users className="h-4 w-4" />
+          Members
+          <span className="rounded-full bg-[#F2F4F7] px-2 py-0.5 text-[11px] font-semibold text-[#344054] tabular-nums">
+            {members.length}
+          </span>
         </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'invitations'}
+          onClick={() => setTab('invitations')}
+          className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition ${
+            tab === 'invitations'
+              ? 'border-[#0B5D38] text-[#0B5D38]'
+              : 'border-transparent text-[#667085] hover:text-[#101828]'
+          }`}
+        >
+          <Mail className="h-4 w-4" />
+          Invitations
+          <span
+            className={`rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+              pendingInviteCount > 0
+                ? 'bg-amber-50 text-amber-700'
+                : 'bg-[#F2F4F7] text-[#344054]'
+            }`}
+          >
+            {invitations.length}
+          </span>
+        </button>
+
         <button
           type="button"
           role="tab"
           aria-selected={tab === 'roles'}
           onClick={() => setTab('roles')}
-          className={`rounded-lg px-4 py-2 text-xs font-semibold transition ${
+          className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition ${
             tab === 'roles'
-              ? 'bg-[#1B212D] text-white'
-              : 'border border-[#EBECEE] bg-white text-[#6B7280] hover:bg-[#F8F9FA]'
+              ? 'border-[#0B5D38] text-[#0B5D38]'
+              : 'border-transparent text-[#667085] hover:text-[#101828]'
           }`}
         >
-          Roles &amp; Permission Matrix ({roles.length})
+          <ShieldCheck className="h-4 w-4" />
+          Roles &amp; Permissions
+          <span className="rounded-full bg-[#F2F4F7] px-2 py-0.5 text-[11px] font-semibold text-[#344054] tabular-nums">
+            {roles.length}
+          </span>
         </button>
       </div>
 
-      {tab === 'members' ? (
-        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
-          <div className="space-y-6">
-            {/* Members Directory */}
-            <div className={`${CARD_CLASS} overflow-hidden`}>
-              <div className="flex items-center justify-between border-b border-[#EBECEE] px-5 py-4">
-                <h2 className="text-sm font-bold text-[#1B212D]">
-                  Organization Members ({members.length})
-                </h2>
+      {/* TAB 1: MEMBERS */}
+      {tab === 'members' && (
+        <div className={`${CARD_CLASS} overflow-hidden`}>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EAECF0] px-5 py-3.5">
+            <div>
+              <h2 className="text-sm font-semibold text-[#101828]">Organization Members</h2>
+              <p className="text-xs text-[#667085]">
+                People who have access to this workspace.
+              </p>
+            </div>
+            {members.length > 0 && (
+              <div className="relative w-full sm:w-64">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#98A2B3]" />
+                <input
+                  type="search"
+                  value={memberSearch}
+                  onChange={(e) => setMemberSearch(e.target.value)}
+                  placeholder="Search members..."
+                  aria-label="Search members"
+                  className="w-full rounded-lg border border-[#D0D5DD] bg-white py-1.5 pl-8 pr-3 text-xs text-[#101828] placeholder:text-[#98A2B3] focus:border-[#0B5D38] focus:outline-none"
+                />
               </div>
+            )}
+          </div>
 
-              <div className="divide-y divide-[#F1F2F4]">
-                {members.map((m) => {
-                  const isSuspended = m.status === 'suspended';
-                  const hasOverrides =
-                    (m.permission_overrides?.grant?.length ?? 0) > 0 ||
-                    (m.permission_overrides?.revoke?.length ?? 0) > 0;
-                  return (
-                    <div
-                      key={m.id}
-                      className="flex flex-wrap items-center justify-between gap-3 px-5 py-4"
-                    >
-                      <div className="flex items-center gap-3">
-                        <UserAvatar name={m.name} />
-                        <div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-semibold text-[#1B212D]">{m.name}</span>
-                            {isSuspended && (
-                              <span className="rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[10px] font-semibold uppercase text-rose-700">
-                                Suspended
-                              </span>
-                            )}
-                            {hasOverrides && !m.is_owner && (
-                              <span className="rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[10px] font-semibold text-sky-700">
-                                Custom Perms
-                              </span>
-                            )}
-                          </div>
-                          <div className="text-xs text-[#787D86]">
-                            {m.email} ·{' '}
-                            <span className="tabular-nums">
-                              {m.effective_permissions?.length ?? 0} permissions
+          {loading ? (
+            <div className="divide-y divide-[#F2F4F7]">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="flex items-center justify-between px-5 py-4">
+                  <div className="flex items-center gap-3">
+                    <div className="h-9 w-9 animate-pulse rounded-full bg-[#F2F4F7]" />
+                    <div className="space-y-2">
+                      <div className="h-3.5 w-36 animate-pulse rounded bg-[#F2F4F7]" />
+                      <div className="h-3 w-48 animate-pulse rounded bg-[#F2F4F7]" />
+                    </div>
+                  </div>
+                  <div className="h-7 w-28 animate-pulse rounded-lg bg-[#F2F4F7]" />
+                </div>
+              ))}
+            </div>
+          ) : filteredMembers.length === 0 ? (
+            <div className="px-5 py-12 text-center">
+              <p className="text-sm font-medium text-[#101828]">
+                {memberSearch ? 'No matching members' : 'No team members yet'}
+              </p>
+              <p className="mt-1 text-xs text-[#667085]">
+                {memberSearch
+                  ? 'Try adjusting your search query.'
+                  : 'Invite teammates to collaborate on invoices, bills, and approvals.'}
+              </p>
+            </div>
+          ) : (
+            <div className="divide-y divide-[#F2F4F7]">
+              {filteredMembers.map((m) => {
+                const isSuspended = m.status === 'suspended';
+                const hasOverrides =
+                  (m.permission_overrides?.grant?.length ?? 0) > 0 ||
+                  (m.permission_overrides?.revoke?.length ?? 0) > 0;
+                return (
+                  <div
+                    key={m.id}
+                    className="flex flex-wrap items-center justify-between gap-4 px-5 py-3.5 transition hover:bg-[#F9FAFB]/70"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <UserAvatar name={m.name} />
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="truncate text-sm font-semibold text-[#101828]">
+                            {m.name}
+                          </span>
+                          {isSuspended && (
+                            <span className="rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[10px] font-semibold uppercase text-rose-700">
+                              Suspended
                             </span>
-                          </div>
+                          )}
+                          {hasOverrides && !m.is_owner && (
+                            <span className="rounded-full border border-[#CDE7D8] bg-[#F4FBF7] px-2 py-0.5 text-[10px] font-semibold text-[#0B5D38]">
+                              Custom Perms
+                            </span>
+                          )}
+                        </div>
+                        <div className="truncate text-xs text-[#667085]">
+                          {m.email} ·{' '}
+                          <span className="tabular-nums">
+                            {m.effective_permissions?.length ?? 0} permissions
+                          </span>
                         </div>
                       </div>
+                    </div>
 
-                      <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {m.is_owner ? (
+                        <span className="rounded-full bg-[#F4FBF7] px-3 py-1 text-xs font-semibold text-[#0B5D38] ring-1 ring-inset ring-[#CDE7D8]">
+                          Owner
+                        </span>
+                      ) : canEdit ? (
+                        <select
+                          aria-label={`Role for ${m.name}`}
+                          value={m.role}
+                          onChange={(e) => void handleRoleChange(m, e.target.value)}
+                          className="rounded-lg border border-[#D0D5DD] bg-white px-2.5 py-1.5 text-xs font-medium text-[#101828] focus:border-[#0B5D38] focus:outline-none"
+                        >
+                          {assignableRoles.map((r) => (
+                            <option key={r.slug} value={r.slug}>
+                              {r.name}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <span className="rounded-full border border-[#EAECF0] bg-[#F9FAFB] px-3 py-1 text-xs font-medium text-[#344054]">
+                          {m.role_name ?? m.role}
+                        </span>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => openMemberPermissions(m)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#D0D5DD] bg-white px-2.5 py-1.5 text-xs font-medium text-[#344054] transition hover:bg-[#F9FAFB]"
+                      >
+                        <KeyRound className="h-3.5 w-3.5 text-[#0B5D38]" />
+                        Permissions
+                      </button>
+
+                      {!m.is_owner && canEdit && (
                         <button
                           type="button"
-                          onClick={() => openMemberPermissions(m)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-[#EBECEE] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#1B212D] hover:bg-[#F8F9FA]"
+                          title={isSuspended ? `Reactivate ${m.name}` : `Suspend ${m.name}`}
+                          aria-label={isSuspended ? `Reactivate ${m.name}` : `Suspend ${m.name}`}
+                          onClick={() => void handleToggleSuspend(m)}
+                          className={`rounded-lg border p-1.5 transition ${
+                            isSuspended
+                              ? 'border-[#CDE7D8] bg-[#F4FBF7] text-[#0B5D38] hover:bg-[#E7F5ED]'
+                              : 'border-[#EAECF0] text-[#667085] hover:border-amber-200 hover:bg-amber-50 hover:text-amber-700'
+                          }`}
                         >
-                          <KeyRound className="h-3.5 w-3.5 text-[#29A073]" />
-                          Permissions
+                          {isSuspended ? (
+                            <PlayCircle className="h-4 w-4" />
+                          ) : (
+                            <PauseCircle className="h-4 w-4" />
+                          )}
                         </button>
+                      )}
 
-                        {m.is_owner ? (
-                          <span className="rounded-full bg-[#1B212D] px-3 py-1 text-xs font-semibold text-[#C8EE44]">
-                            Owner
-                          </span>
-                        ) : (
-                          <>
-                            {canEdit ? (
-                              <select
-                                aria-label={`Role for ${m.name}`}
-                                value={m.role}
-                                onChange={(e) => void handleRoleChange(m, e.target.value)}
-                                className="rounded-lg border border-[#E5E7EB] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#1B212D]"
-                              >
-                                {assignableRoles.map((r) => (
-                                  <option key={r.slug} value={r.slug}>
-                                    {r.name}
-                                  </option>
-                                ))}
-                              </select>
-                            ) : (
-                              <span className="rounded-full border border-[#EBECEE] bg-[#F8F9FA] px-3 py-1 text-xs font-semibold text-[#4B5563]">
-                                {m.role_name ?? m.role}
-                              </span>
-                            )}
-
-                            {canEdit && (
-                              <button
-                                type="button"
-                                title={isSuspended ? `Reactivate ${m.name}` : `Suspend ${m.name}`}
-                                aria-label={isSuspended ? `Reactivate ${m.name}` : `Suspend ${m.name}`}
-                                onClick={() => void handleToggleSuspend(m)}
-                                className={`rounded-lg border p-1.5 transition ${
-                                  isSuspended
-                                    ? 'border-[#CDEFD2] bg-[#F1FBEF] text-[#1E7E45] hover:bg-[#E2F6DE]'
-                                    : 'border-[#EBECEE] text-[#787D86] hover:border-amber-200 hover:bg-amber-50 hover:text-amber-700'
-                                }`}
-                              >
-                                {isSuspended ? (
-                                  <PlayCircle className="h-4 w-4" />
-                                ) : (
-                                  <PauseCircle className="h-4 w-4" />
-                                )}
-                              </button>
-                            )}
-
-                            {canDelete && (
-                              <button
-                                type="button"
-                                title={`Remove ${m.name}`}
-                                aria-label={`Remove ${m.name}`}
-                                onClick={() => setDeleteTeamTarget({ kind: 'member', member: m })}
-                                className="rounded-lg border border-[#EBECEE] p-1.5 text-[#787D86] transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </button>
-                            )}
-                          </>
-                        )}
-                      </div>
+                      {!m.is_owner && canDelete && (
+                        <button
+                          type="button"
+                          title={`Remove ${m.name}`}
+                          aria-label={`Remove ${m.name}`}
+                          onClick={() => setDeleteTeamTarget({ kind: 'member', member: m })}
+                          className="rounded-lg border border-[#EAECF0] p-1.5 text-[#667085] transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      )}
                     </div>
-                  );
-                })}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB 2: INVITATIONS */}
+      {tab === 'invitations' && (
+        <div className="space-y-4">
+          {lastAcceptUrl && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#CDE7D8] bg-[#F4FBF7] px-4 py-3 text-xs">
+              <div className="min-w-0 flex-1">
+                <div className="font-semibold text-[#0B5D38]">
+                  Invitation link ready{lastInvitedEmail ? ` for ${lastInvitedEmail}` : ''}
+                </div>
+                <div className="mt-0.5 truncate font-mono text-[11px] text-[#344054]">
+                  {lastAcceptUrl}
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={copyAcceptUrl}
+                  className={`${BTN_MINT} min-h-[32px] py-1 text-xs`}
+                >
+                  {copiedUrl ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                  {copiedUrl ? 'Copied' : 'Copy Link'}
+                </button>
+                <button
+                  type="button"
+                  aria-label="Dismiss invite link banner"
+                  onClick={() => setLastAcceptUrl(null)}
+                  className="rounded-lg p-1 text-[#667085] hover:bg-white/70 hover:text-[#101828]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div className={`${CARD_CLASS} overflow-hidden`}>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EAECF0] px-5 py-3.5">
+              <div>
+                <h2 className="text-sm font-semibold text-[#101828]">Email Invitations</h2>
+                <p className="text-xs text-[#667085]">
+                  Track pending, expired, accepted, and revoked workspace invitations.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(['all', 'pending', 'expired', 'accepted', 'revoked'] as InvitationFilter[]).map(
+                  (statusKey) => (
+                    <button
+                      key={statusKey}
+                      type="button"
+                      onClick={() => setInviteFilter(statusKey)}
+                      className={`rounded-full px-2.5 py-1 text-xs font-medium capitalize transition ${
+                        inviteFilter === statusKey
+                          ? 'bg-[#0B5D38] text-white'
+                          : 'bg-[#F2F4F7] text-[#475467] hover:bg-[#EAECF0]'
+                      }`}
+                    >
+                      {statusKey}
+                    </button>
+                  )
+                )}
               </div>
             </div>
 
-            {/* Email Invitations */}
-            <div className={`${CARD_CLASS} overflow-hidden`}>
-              <div className="flex items-center justify-between border-b border-[#EBECEE] px-5 py-4">
-                <div className="flex items-center gap-2">
-                  <Mail className="h-4 w-4 text-[#29A073]" />
-                  <h2 className="text-sm font-bold text-[#1B212D]">
-                    Team Invitations ({invitations.length})
-                  </h2>
+            {filteredInvitations.length === 0 ? (
+              <div className="px-5 py-12 text-center">
+                <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-[#F4FBF7] text-[#0B5D38]">
+                  <Mail className="h-5 w-5" />
                 </div>
-              </div>
-
-              {invitations.length === 0 ? (
-                <p className="px-5 py-8 text-center text-xs text-[#787D86]">
-                  No invitations sent yet. Invite employees from the right panel.
+                <p className="mt-3 text-sm font-medium text-[#101828]">
+                  {inviteFilter === 'all'
+                    ? 'No invitations sent yet'
+                    : `No ${inviteFilter} invitations`}
                 </p>
-              ) : (
-                <div className="divide-y divide-[#F1F2F4]">
-                  {invitations.map((inv) => (
+                <p className="mt-1 text-xs text-[#667085]">
+                  {inviteFilter === 'all'
+                    ? 'Send an email invitation to add employees with a specific role.'
+                    : 'Switch filters above to view other invitations.'}
+                </p>
+                {inviteFilter === 'all' && canCreate && (
+                  <button
+                    type="button"
+                    onClick={openInviteModal}
+                    className={`${BTN_PRIMARY} mt-4`}
+                  >
+                    <UserPlus className="h-4 w-4" /> Invite Member
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="divide-y divide-[#F2F4F7]">
+                {filteredInvitations.map(({ inv, isExpired, displayStatus }) => {
+                  const isBusy = busyInvitationId === inv.id;
+
+                  return (
                     <div
                       key={inv.id}
-                      className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 text-xs"
+                      className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 text-xs transition hover:bg-[#F9FAFB]/70"
                     >
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-semibold text-[#1B212D]">{inv.name}</span>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-semibold text-[#101828]">{inv.name}</span>
                           <span
                             className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${
-                              inv.status === 'pending'
-                                ? 'bg-amber-50 text-amber-800'
-                                : inv.status === 'accepted'
-                                  ? 'bg-[#F1FBEF] text-[#1E7E45]'
-                                  : 'bg-[#F3F4F6] text-[#6B7280]'
+                              displayStatus === 'pending'
+                                ? 'bg-amber-50 text-amber-700'
+                                : displayStatus === 'accepted'
+                                  ? 'bg-[#F4FBF7] text-[#0B5D38]'
+                                  : displayStatus === 'expired'
+                                    ? 'bg-rose-50 text-rose-700'
+                                    : 'bg-[#F2F4F7] text-[#667085]'
                             }`}
                           >
-                            {inv.status}
+                            {displayStatus}
                           </span>
                         </div>
-                        <div className="mt-0.5 text-[#787D86]">
-                          {inv.email} · Role: <span className="capitalize font-medium text-[#1B212D]">{inv.role}</span> ·
-                          Expires {formatDate(inv.expires_at)}
+                        <div className="mt-0.5 text-xs text-[#667085]">
+                          {inv.email} · Role:{' '}
+                          <span className="font-medium capitalize text-[#344054]">{inv.role}</span>{' '}
+                          · {isExpired ? 'Expired' : 'Expires'} {formatDate(inv.expires_at)}
                         </div>
                       </div>
 
-                      {inv.status === 'pending' && (
+                      {(inv.status === 'pending' || inv.status === 'expired') && (
                         <div className="flex items-center gap-2">
                           {canCreate && (
                             <button
                               type="button"
+                              disabled={isBusy}
                               onClick={() => void handleResendInvitation(inv.id)}
-                              className="inline-flex items-center gap-1 rounded-lg border border-[#EBECEE] bg-white px-2.5 py-1.5 font-semibold text-[#1B212D] hover:bg-[#F8F9FA]"
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-[#D0D5DD] bg-white px-2.5 py-1.5 text-xs font-medium text-[#344054] transition hover:bg-[#F9FAFB] disabled:opacity-50"
                             >
-                              <RefreshCw className="h-3 w-3" /> Resend
+                              <RefreshCw className={`h-3.5 w-3.5 ${isBusy ? 'animate-spin' : ''}`} />
+                              Resend
                             </button>
                           )}
-                          {canDelete && (
+                          {inv.status === 'pending' && canDelete && (
                             <button
                               type="button"
+                              disabled={isBusy}
                               onClick={() => void handleRevokeInvitation(inv.id)}
-                              className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 font-semibold text-rose-600 hover:bg-rose-50"
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-medium text-rose-600 transition hover:bg-rose-50 disabled:opacity-50"
                             >
-                              <Ban className="h-3 w-3" /> Revoke
+                              <Ban className="h-3.5 w-3.5" />
+                              Revoke
                             </button>
                           )}
                         </div>
                       )}
                     </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Contextual Right Panel: Send Invitation + Security Audit */}
-          <aside className="space-y-5">
-            <div className={`${CARD_CLASS} space-y-4 p-5`}>
-              <div className="flex items-center gap-2">
-                <UserPlus className="h-4 w-4 text-[#29A073]" />
-                <h2 className="text-sm font-bold text-[#1B212D]">Invite Employee by Email</h2>
-              </div>
-              <p className="text-xs text-[#787D86]">
-                Send an email invitation link with a specific role. Recipients can join with an existing account or create a new password.
-              </p>
-
-              <form onSubmit={handleSendInvitation} className="space-y-3.5">
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div>
-                    <label htmlFor={firstNameId} className={LABEL_CLASS}>
-                      First Name *
-                    </label>
-                    <input
-                      id={firstNameId}
-                      required
-                      disabled={!canCreate}
-                      placeholder="Chika"
-                      value={inviteFirstName}
-                      onChange={(e) => setInviteFirstName(e.target.value)}
-                      className={INPUT_CLASS}
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor={lastNameId} className={LABEL_CLASS}>
-                      Last Name *
-                    </label>
-                    <input
-                      id={lastNameId}
-                      required
-                      disabled={!canCreate}
-                      placeholder="Nwosu"
-                      value={inviteLastName}
-                      onChange={(e) => setInviteLastName(e.target.value)}
-                      className={INPUT_CLASS}
-                    />
-                  </div>
-                </div>
-                <div>
-                  <label htmlFor={emailId} className={LABEL_CLASS}>
-                    Work Email *
-                  </label>
-                  <input
-                    id={emailId}
-                    required
-                    type="email"
-                    disabled={!canCreate}
-                    placeholder="chika@company.ng"
-                    value={inviteEmail}
-                    onChange={(e) => setInviteEmail(e.target.value)}
-                    className={INPUT_CLASS}
-                  />
-                </div>
-                <div>
-                  <label htmlFor={roleSelectId} className={LABEL_CLASS}>
-                    Assign Role
-                  </label>
-                  <select
-                    id={roleSelectId}
-                    disabled={!canCreate}
-                    value={inviteRole}
-                    onChange={(e) => setInviteRole(e.target.value)}
-                    className={INPUT_CLASS}
-                  >
-                    {assignableRoles.map((r) => (
-                      <option key={r.slug} value={r.slug}>
-                        {r.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <button type="submit" disabled={submitting || !canCreate} className={`${BTN_PRIMARY} w-full`}>
-                  <Mail className="h-4 w-4" />
-                  {!canCreate ? 'Permission Required' : submitting ? 'Sending...' : 'Send Email Invitation'}
-                </button>
-              </form>
-
-              {lastAcceptUrl && (
-                <div className={`${SUBTLE_PANEL_CLASS} space-y-2 p-3 text-xs`}>
-                  <div className="font-semibold text-[#1B212D]">Invitation Link Ready</div>
-                  <div className="truncate font-mono text-[11px] text-[#787D86]">{lastAcceptUrl}</div>
-                  <button
-                    type="button"
-                    onClick={copyAcceptUrl}
-                    className={`${BTN_SECONDARY} w-full py-1.5 text-xs`}
-                  >
-                    {copiedUrl ? <Check className="h-3.5 w-3.5 text-[#29A073]" /> : <Copy className="h-3.5 w-3.5" />}
-                    {copiedUrl ? 'Invite Link Copied' : 'Copy Invitation Link'}
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {canViewAudit && (
-              <div className={`${CARD_CLASS} p-5`}>
-                <div className="flex items-center gap-2">
-                  <Shield className="h-4 w-4 text-[#29A073]" />
-                  <h2 className="text-sm font-bold text-[#1B212D]">Security &amp; Permission Audit</h2>
-                </div>
-                {auditLogs.length === 0 ? (
-                  <p className="mt-3 text-xs text-[#787D86]">No audit events recorded yet.</p>
-                ) : (
-                  <div className="mt-3 max-h-80 space-y-2.5 overflow-y-auto pr-1">
-                    {auditLogs.map((log) => (
-                      <div key={log.id} className={`${SUBTLE_PANEL_CLASS} p-3 text-xs`}>
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono font-semibold text-[#1B212D]">{log.action}</span>
-                          <span className="text-[#787D86] tabular-nums">{formatDate(log.created_at)}</span>
-                        </div>
-                        <div className="mt-1 text-[#787D86]">
-                          By {log.user?.name || 'System'}
-                          {log.ip_address ? ` · ${log.ip_address}` : ''}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
+                  );
+                })}
               </div>
             )}
-          </aside>
+          </div>
         </div>
-      ) : (
-        /* Roles & Permission Matrix Tab */
-        <div className="grid gap-6 xl:grid-cols-[290px_minmax(0,1fr)]">
+      )}
+
+      {/* TAB 3: ROLES & PERMISSION MATRIX */}
+      {tab === 'roles' && (
+        <div className="grid gap-6 xl:grid-cols-[270px_minmax(0,1fr)]">
           {/* Role List */}
-          <div className={`${CARD_CLASS} space-y-2 p-4`}>
-            <div className="px-2 pb-1 text-xs font-bold uppercase tracking-wide text-[#787D86]">
+          <div className={`${CARD_CLASS} h-fit space-y-1.5 p-3`}>
+            <div className="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#667085]">
               Organization Roles
             </div>
             {roles.map((r) => {
@@ -829,19 +952,25 @@ export function TeamPage() {
                   key={r.id}
                   type="button"
                   onClick={() => handleSelectRole(r)}
-                  className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-left text-xs transition ${
+                  className={`flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-xs transition ${
                     isSelected
-                      ? 'bg-[#C8EE44] font-semibold text-[#1B212D]'
-                      : 'text-[#4B5563] hover:bg-[#F8F9FA] hover:text-[#1B212D]'
+                      ? 'bg-[#F4FBF7] font-semibold text-[#0B5D38] ring-1 ring-inset ring-[#CDE7D8]'
+                      : 'text-[#344054] hover:bg-[#F9FAFB]'
                   }`}
                 >
-                  <div>
-                    <div className="font-semibold">{r.name}</div>
-                    <div className="text-[11px] opacity-75">
-                      {r.is_system ? 'Default role' : 'Custom role'} · {r.permissions.length} perms
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-semibold">{r.name}</div>
+                    <div className="text-[11px] text-[#667085]">
+                      {r.is_system ? 'Default' : 'Custom'} · {r.permissions.length} perms
                     </div>
                   </div>
-                  <span className="rounded-full bg-white/80 px-2 py-0.5 text-[11px] font-bold text-[#1B212D] tabular-nums">
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+                      isSelected
+                        ? 'bg-[#0B5D38] text-white'
+                        : 'bg-[#F2F4F7] text-[#475467]'
+                    }`}
+                  >
                     {r.members_count ?? 0}
                   </span>
                 </button>
@@ -851,19 +980,24 @@ export function TeamPage() {
 
           {/* Permission Matrix Editor */}
           {activeRole && (
-            <div className={`${CARD_CLASS} space-y-6 p-6`}>
-              <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#EBECEE] pb-4">
+            <div className={`${CARD_CLASS} space-y-5 p-6`}>
+              <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#EAECF0] pb-4">
                 <div>
-                  <div className="flex items-center gap-2">
-                    <ShieldCheck className="h-5 w-5 text-[#29A073]" />
-                    <h2 className="text-lg font-bold text-[#1B212D]">{activeRole.name}</h2>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <ShieldCheck className="h-5 w-5 text-[#0B5D38]" />
+                    <h2 className="text-base font-bold text-[#101828]">{activeRole.name}</h2>
                     {activeRole.slug === 'owner' && (
-                      <span className="rounded-full bg-[#1B212D] px-2.5 py-0.5 text-[11px] font-semibold text-[#C8EE44]">
-                        Locked Full Access
+                      <span className="rounded-full bg-[#F4FBF7] px-2.5 py-0.5 text-[11px] font-semibold text-[#0B5D38] ring-1 ring-inset ring-[#CDE7D8]">
+                        Full Access (Locked)
+                      </span>
+                    )}
+                    {roleHasUnsavedChanges && (
+                      <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700">
+                        Unsaved changes
                       </span>
                     )}
                   </div>
-                  <p className="mt-1 text-xs text-[#787D86]">
+                  <p className="mt-1 text-xs text-[#667085]">
                     {activeRole.description || 'Custom permission profile for organization members.'}
                   </p>
                 </div>
@@ -874,19 +1008,19 @@ export function TeamPage() {
                       <button
                         type="button"
                         onClick={() => setDeleteTeamTarget({ kind: 'role', role: activeRole })}
-                        className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50"
+                        className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-medium text-rose-600 transition hover:bg-rose-50"
                       >
-                        <Trash2 className="h-3.5 w-3.5" /> Delete Role
+                        <Trash2 className="h-3.5 w-3.5" /> Delete
                       </button>
                     )}
                     <button
                       type="button"
-                      disabled={submitting}
+                      disabled={submitting || !roleHasUnsavedChanges}
                       onClick={() => void handleSaveRole()}
                       className={BTN_PRIMARY}
                     >
                       <CheckCircle2 className="h-4 w-4" />
-                      {submitting ? 'Saving...' : 'Save Role Permissions'}
+                      {submitting ? 'Saving...' : 'Save Changes'}
                     </button>
                   </div>
                 )}
@@ -900,37 +1034,37 @@ export function TeamPage() {
                   const locked = activeRole.slug === 'owner' || !canManageRoles;
 
                   return (
-                    <div key={group.group} className={`${SUBTLE_PANEL_CLASS} space-y-3 p-4`}>
+                    <div key={group.group} className={`${SUBTLE_PANEL_CLASS} space-y-2.5 p-4`}>
                       <div className="flex items-start justify-between gap-2">
                         <div>
-                          <div className="text-sm font-bold text-[#1B212D]">{group.label}</div>
-                          <div className="text-[11px] text-[#787D86]">{group.description}</div>
+                          <div className="text-xs font-semibold text-[#101828]">{group.label}</div>
+                          <div className="text-[11px] text-[#667085]">{group.description}</div>
                         </div>
                         <button
                           type="button"
                           disabled={locked}
                           onClick={() => toggleRoleGroup(group)}
-                          className="shrink-0 rounded-md border border-[#E5E7EB] bg-white px-2 py-1 text-[11px] font-semibold text-[#1B212D] hover:bg-[#F8F9FA] disabled:opacity-50"
+                          className="shrink-0 rounded-md border border-[#D0D5DD] bg-white px-2 py-1 text-[11px] font-medium text-[#344054] transition hover:bg-[#F9FAFB] disabled:opacity-50"
                         >
                           {allChecked ? 'Clear' : 'All'} ({checkedCount}/{groupKeys.length})
                         </button>
                       </div>
 
-                      <div className="space-y-2 pt-1">
+                      <div className="space-y-1.5 pt-1">
                         {group.permissions.map((perm) => {
                           const checked = rolePermsDraft.includes(perm.key);
                           return (
                             <label
                               key={perm.key}
-                              className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-[#EBECEE] bg-white px-3 py-2 text-xs"
+                              className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-[#EAECF0] bg-white px-3 py-2 text-xs transition hover:border-[#D0D5DD]"
                             >
-                              <span className="font-medium text-[#1B212D]">{perm.label}</span>
+                              <span className="font-medium text-[#344054]">{perm.label}</span>
                               <input
                                 type="checkbox"
                                 disabled={locked}
                                 checked={checked}
                                 onChange={() => toggleRolePerm(perm.key)}
-                                className="h-4 w-4 rounded accent-[#1B212D]"
+                                className="h-4 w-4 rounded accent-[#0B5D38]"
                               />
                             </label>
                           );
@@ -945,15 +1079,158 @@ export function TeamPage() {
         </div>
       )}
 
+      {/* Invite Member Modal */}
+      <ModalDialog
+        open={showInviteModal}
+        onClose={() => setShowInviteModal(false)}
+        title="Invite Team Member"
+        subtitle="Send an email invitation with a specific workspace role."
+        maxWidthClass="max-w-md"
+      >
+        {lastAcceptUrl ? (
+          <div className="space-y-4">
+            <div className="rounded-xl border border-[#CDE7D8] bg-[#F4FBF7] p-4">
+              <div className="flex items-center gap-2 text-sm font-semibold text-[#0B5D38]">
+                <CheckCircle2 className="h-4 w-4" />
+                Invitation Sent
+              </div>
+              <p className="mt-1 text-xs text-[#344054]">
+                {lastInvitedEmail
+                  ? `An invitation has been created for ${lastInvitedEmail}. You can also share the direct invite link below.`
+                  : 'You can share the direct invite link below.'}
+              </p>
+              <div className="mt-3 rounded-lg border border-[#CDE7D8] bg-white px-3 py-2 font-mono text-[11px] text-[#344054] break-all">
+                {lastAcceptUrl}
+              </div>
+              <button
+                type="button"
+                onClick={copyAcceptUrl}
+                className={`${BTN_MINT} mt-3 w-full`}
+              >
+                {copiedUrl ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                {copiedUrl ? 'Invite Link Copied' : 'Copy Invitation Link'}
+              </button>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setLastAcceptUrl(null);
+                  setLastInvitedEmail(null);
+                }}
+                className={BTN_SECONDARY}
+              >
+                Invite Another
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowInviteModal(false);
+                  setTab('invitations');
+                }}
+                className={BTN_PRIMARY}
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        ) : (
+          <form onSubmit={handleSendInvitation} className="space-y-4">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label htmlFor={firstNameId} className={LABEL_CLASS}>
+                  First Name *
+                </label>
+                <input
+                  id={firstNameId}
+                  required
+                  disabled={!canCreate}
+                  placeholder="Chika"
+                  value={inviteFirstName}
+                  onChange={(e) => setInviteFirstName(e.target.value)}
+                  className={INPUT_CLASS}
+                />
+              </div>
+              <div>
+                <label htmlFor={lastNameId} className={LABEL_CLASS}>
+                  Last Name *
+                </label>
+                <input
+                  id={lastNameId}
+                  required
+                  disabled={!canCreate}
+                  placeholder="Nwosu"
+                  value={inviteLastName}
+                  onChange={(e) => setInviteLastName(e.target.value)}
+                  className={INPUT_CLASS}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor={emailId} className={LABEL_CLASS}>
+                Work Email *
+              </label>
+              <input
+                id={emailId}
+                required
+                type="email"
+                disabled={!canCreate}
+                placeholder="chika@company.ng"
+                value={inviteEmail}
+                onChange={(e) => setInviteEmail(e.target.value)}
+                className={INPUT_CLASS}
+              />
+            </div>
+
+            <div>
+              <label htmlFor={roleSelectId} className={LABEL_CLASS}>
+                Assign Role
+              </label>
+              <select
+                id={roleSelectId}
+                disabled={!canCreate}
+                value={inviteRole}
+                onChange={(e) => setInviteRole(e.target.value)}
+                className={INPUT_CLASS}
+              >
+                {assignableRoles.map((r) => (
+                  <option key={r.slug} value={r.slug}>
+                    {r.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowInviteModal(false)}
+                className={BTN_SECONDARY}
+              >
+                Cancel
+              </button>
+              <button type="submit" disabled={submitting || !canCreate} className={BTN_PRIMARY}>
+                <Mail className="h-4 w-4" />
+                {submitting ? 'Sending...' : 'Send Invitation'}
+              </button>
+            </div>
+          </form>
+        )}
+      </ModalDialog>
+
       {/* Effective & Individual Member Permissions Modal */}
       <ModalDialog
         open={inspectMember !== null}
         onClose={() => setInspectMember(null)}
-        title={inspectMember ? `${inspectMember.name} — Effective Permissions` : 'Member Permissions'}
+        title={inspectMember ? `${inspectMember.name} — Permissions` : 'Member Permissions'}
         subtitle={
           inspectMember
             ? `Base Role: ${inspectMember.role_name ?? inspectMember.role}${
-                inspectMember.is_owner ? ' (Unrestricted Owner)' : ' · Customize individual overrides below'
+                inspectMember.is_owner
+                  ? ' (Unrestricted Owner)'
+                  : ' · Toggle individual overrides below'
               }`
             : undefined
         }
@@ -961,10 +1238,10 @@ export function TeamPage() {
       >
         {inspectMember && (
           <div className="space-y-5">
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid max-h-[60vh] gap-3 overflow-y-auto pr-1 sm:grid-cols-2">
               {catalog.map((group) => (
                 <div key={group.group} className={`${SUBTLE_PANEL_CLASS} space-y-2 p-3.5`}>
-                  <div className="text-xs font-bold text-[#1B212D]">{group.label}</div>
+                  <div className="text-xs font-semibold text-[#101828]">{group.label}</div>
                   {group.permissions.map((perm) => {
                     const inBase = memberBasePerms.includes(perm.key);
                     const granted = memberGrant.includes(perm.key);
@@ -976,14 +1253,14 @@ export function TeamPage() {
                     return (
                       <label
                         key={perm.key}
-                        className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-[#EBECEE] bg-white px-2.5 py-1.5 text-xs"
+                        className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-[#EAECF0] bg-white px-2.5 py-1.5 text-xs"
                       >
                         <div className="min-w-0">
-                          <div className="truncate font-medium text-[#1B212D]">{perm.label}</div>
+                          <div className="truncate font-medium text-[#344054]">{perm.label}</div>
                           {!inspectMember.is_owner && (granted || revoked) && (
                             <div
                               className={`text-[10px] font-semibold ${
-                                granted ? 'text-[#1E7E45]' : 'text-rose-600'
+                                granted ? 'text-[#0B5D38]' : 'text-rose-600'
                               }`}
                             >
                               {granted ? '+ Custom Grant' : '− Revoked from Role'}
@@ -992,10 +1269,14 @@ export function TeamPage() {
                         </div>
                         <input
                           type="checkbox"
-                          disabled={inspectMember.is_owner || !canManageRoles || !isOwner && !hasPermission(perm.key)}
+                          disabled={
+                            inspectMember.is_owner ||
+                            !canManageRoles ||
+                            (!isOwner && !hasPermission(perm.key))
+                          }
                           checked={effective}
                           onChange={() => toggleMemberPermission(perm.key)}
-                          className="h-4 w-4 rounded accent-[#1B212D]"
+                          className="h-4 w-4 rounded accent-[#0B5D38]"
                         />
                       </label>
                     );
@@ -1004,8 +1285,12 @@ export function TeamPage() {
               ))}
             </div>
 
-            <div className="flex justify-end gap-2.5 border-t border-[#EBECEE] pt-4">
-              <button type="button" onClick={() => setInspectMember(null)} className={BTN_SECONDARY}>
+            <div className="flex justify-end gap-2 border-t border-[#EAECF0] pt-4">
+              <button
+                type="button"
+                onClick={() => setInspectMember(null)}
+                className={BTN_SECONDARY}
+              >
                 Close
               </button>
               {!inspectMember.is_owner && canManageRoles && (
@@ -1015,7 +1300,7 @@ export function TeamPage() {
                   onClick={() => void handleSaveMemberPermissions()}
                   className={BTN_PRIMARY}
                 >
-                  {submitting ? 'Saving...' : 'Save Individual Permissions'}
+                  {submitting ? 'Saving...' : 'Save Permissions'}
                 </button>
               )}
             </div>
@@ -1028,7 +1313,7 @@ export function TeamPage() {
         open={showCreateRole}
         onClose={() => setShowCreateRole(false)}
         title="Create Custom Role"
-        subtitle="Define a reusable permission profile tailored to your organization."
+        subtitle="Define a reusable permission profile for your organization."
         maxWidthClass="max-w-2xl"
       >
         <form onSubmit={handleCreateCustomRole} className="space-y-4">
@@ -1063,10 +1348,13 @@ export function TeamPage() {
           <div className="grid max-h-80 gap-3 overflow-y-auto pr-1 sm:grid-cols-2">
             {catalog.map((group) => (
               <div key={group.group} className={`${SUBTLE_PANEL_CLASS} space-y-1.5 p-3`}>
-                <div className="text-xs font-bold text-[#1B212D]">{group.label}</div>
+                <div className="text-xs font-semibold text-[#101828]">{group.label}</div>
                 {group.permissions.map((perm) => (
-                  <label key={perm.key} className="flex items-center justify-between gap-2 text-xs">
-                    <span className="text-[#4B5563]">{perm.label}</span>
+                  <label
+                    key={perm.key}
+                    className="flex cursor-pointer items-center justify-between gap-2 text-xs"
+                  >
+                    <span className="text-[#344054]">{perm.label}</span>
                     <input
                       type="checkbox"
                       checked={newRolePerms.includes(perm.key)}
@@ -1077,7 +1365,7 @@ export function TeamPage() {
                             : [...prev, perm.key]
                         )
                       }
-                      className="h-4 w-4 rounded accent-[#1B212D]"
+                      className="h-4 w-4 rounded accent-[#0B5D38]"
                     />
                   </label>
                 ))}
@@ -1085,8 +1373,12 @@ export function TeamPage() {
             ))}
           </div>
 
-          <div className="flex justify-end gap-2.5 pt-2">
-            <button type="button" onClick={() => setShowCreateRole(false)} className={BTN_SECONDARY}>
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setShowCreateRole(false)}
+              className={BTN_SECONDARY}
+            >
               Cancel
             </button>
             <button type="submit" disabled={submitting} className={BTN_PRIMARY}>

@@ -255,8 +255,8 @@ export function TemplatesPage({
           type: activeType,
           style: newTplStyle,
           is_default: newTplDefault,
-          primary_color: business?.brand_color || '#1B212D',
-          accent_color: business?.accent_color || '#C8EE44',
+          primary_color: business?.brand_color || '#0B5D38',
+          accent_color: business?.accent_color || '#9FE624',
           header_text: activeTypeMeta?.label.toUpperCase() ?? 'DOCUMENT',
           body_template: isMessageType
             ? 'Hello {{customer_name}}, regarding {{invoice_number}} ({{amount_due}}) due {{due_date}}: {{payment_link}} — {{business_name}}'
@@ -419,7 +419,7 @@ export function TemplatesPage({
                   <>
                     {draft && !isMessageType && (
                       <button type="button" onClick={() => window.print()} className={BTN_SECONDARY}>
-                        <Printer className="h-4 w-4 text-[#787D86]" /> Print Preview
+                        <Printer className="h-4 w-4 text-[#667085]" /> Print Preview
                       </button>
                     )}
                     {canCreate && (
@@ -451,7 +451,7 @@ export function TemplatesPage({
                       to={orgPath(business?.uuid, '/settings?section=chasers')}
                       className={BTN_SECONDARY}
                     >
-                      <Settings className="h-4 w-4 text-[#787D86]" /> Configure Rules
+                      <Settings className="h-4 w-4 text-[#667085]" /> Configure Rules
                     </Link>
                     {canSend && (
                       <button
@@ -471,14 +471,14 @@ export function TemplatesPage({
 
           {/* Top Section Switcher (hidden when opened directly as Payment Chasers) */}
           {initialSection !== 'chasers' && initialSection !== 'rules' && (
-            <div className="no-print flex flex-wrap gap-2 border-b border-[#EBECEE] pb-3">
+            <div className="no-print flex flex-wrap gap-2 border-b border-[#EAECF0] pb-3">
               <button
                 type="button"
                 onClick={() => setSection('studio')}
                 className={`rounded-lg px-4 py-2 text-xs font-semibold transition ${
                   section === 'studio'
-                    ? 'bg-[#1B212D] text-white'
-                    : 'border border-[#EBECEE] bg-white text-[#6B7280] hover:bg-[#F8F9FA]'
+                    ? 'bg-[#0B5D38] text-white'
+                    : 'border border-[#EAECF0] bg-white text-[#667085] hover:bg-[#F9FAFB]'
                 }`}
               >
                 Template Studio ({templates.length})
@@ -488,8 +488,8 @@ export function TemplatesPage({
                 onClick={() => setSection('chasers')}
                 className={`rounded-lg px-4 py-2 text-xs font-semibold transition ${
                   section === 'chasers'
-                    ? 'bg-[#1B212D] text-white'
-                    : 'border border-[#EBECEE] bg-white text-[#6B7280] hover:bg-[#F8F9FA]'
+                    ? 'bg-[#0B5D38] text-white'
+                    : 'border border-[#EAECF0] bg-white text-[#667085] hover:bg-[#F9FAFB]'
                 }`}
               >
                 Recent Chaser Dispatches ({logs.length})
@@ -531,7 +531,7 @@ export function TemplatesPage({
           <div className="flex flex-wrap gap-2">
             {draft && !isMessageType && (
               <button type="button" onClick={() => window.print()} className={BTN_SECONDARY}>
-                <Printer className="h-4 w-4 text-[#787D86]" /> Print Preview
+                <Printer className="h-4 w-4 text-[#667085]" /> Print Preview
               </button>
             )}
             {canCreate && (
@@ -567,7 +567,7 @@ export function TemplatesPage({
 
           {/* Templates Browser */}
           <div className={`${CARD_CLASS} no-print min-w-0 space-y-3 p-4`}>
-            <div className="px-1 text-xs font-bold uppercase tracking-wide text-[#787D86]">
+            <div className="px-1 text-xs font-bold uppercase tracking-wide text-[#667085]">
               {activeTypeMeta?.label ?? 'Templates'} ({templatesForType.length})
             </div>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -579,25 +579,25 @@ export function TemplatesPage({
                     onClick={() => handleSelectTemplate(tpl)}
                     className={`cursor-pointer rounded-xl border p-3 text-xs transition ${
                       isSelected
-                        ? 'border-[#1B212D] bg-[#F8F9FA]'
-                        : 'border-[#EBECEE] bg-white hover:bg-[#FAFAFA]'
+                        ? 'border-[#0B5D38] bg-[#F4FBF7]'
+                        : 'border-[#EAECF0] bg-white hover:bg-[#F9FAFB]'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <div className="font-semibold text-[#1B212D]">{tpl.name}</div>
+                      <div className="font-semibold text-[#101828]">{tpl.name}</div>
                       {tpl.is_default && (
-                        <span className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-[#ABEFC6] bg-[#ECFDF3] px-2 py-0.5 text-[10px] font-semibold text-[#067647]">
+                        <span className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-[#ABEFC6] bg-[#F4FBF7] px-2 py-0.5 text-[10px] font-semibold text-[#067647]">
                           <Star className="h-2.5 w-2.5" /> Default
                         </span>
                       )}
                     </div>
-                    <div className="mt-1 capitalize text-[#787D86]">Style: {tpl.style}</div>
+                    <div className="mt-1 capitalize text-[#667085]">Style: {tpl.style}</div>
                     <div className="mt-2.5 flex flex-wrap gap-1.5" onClick={(e) => e.stopPropagation()}>
                       {!tpl.is_default && canEdit && (
                         <button
                           type="button"
                           onClick={() => void handleSetDefault(tpl.id)}
-                          className="rounded-md border border-[#E5E7EB] bg-white px-2 py-1 text-[11px] font-semibold text-[#1B212D] hover:bg-[#F8F9FA]"
+                          className="rounded-md border border-[#D0D5DD] bg-white px-2 py-1 text-[11px] font-semibold text-[#101828] hover:bg-[#F9FAFB]"
                         >
                           Set Default
                         </button>
@@ -607,7 +607,7 @@ export function TemplatesPage({
                           type="button"
                           onClick={() => void handleDuplicate(tpl.id)}
                           title="Duplicate template"
-                          className="inline-flex items-center gap-1 rounded-md border border-[#E5E7EB] bg-white px-2 py-1 text-[11px] font-medium text-[#4B5563] hover:bg-[#F8F9FA]"
+                          className="inline-flex items-center gap-1 rounded-md border border-[#D0D5DD] bg-white px-2 py-1 text-[11px] font-medium text-[#4B5563] hover:bg-[#F9FAFB]"
                         >
                           <Copy className="h-3 w-3" /> Duplicate
                         </button>
@@ -633,12 +633,12 @@ export function TemplatesPage({
           <div className={embedded ? 'grid gap-6' : 'grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]'}>
             {/* Left: Live Visual Preview */}
             <div className={`${CARD_CLASS} min-w-0 p-4 sm:p-8 print:border-0 print:p-0 print:shadow-none`}>
-              <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[#F1F2F4] pb-3">
+              <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[#EAECF0] pb-3">
                 <div className="min-w-0">
-                  <div className="text-xs font-bold uppercase tracking-wide text-[#787D86]">
+                  <div className="text-xs font-bold uppercase tracking-wide text-[#667085]">
                     Live Visual Preview
                   </div>
-                  <div className="truncate text-sm font-bold text-[#1B212D]">{draft?.name ?? 'Select template'}</div>
+                  <div className="truncate text-sm font-bold text-[#101828]">{draft?.name ?? 'Select template'}</div>
                 </div>
                 {draft && (
                   <div className="flex items-center gap-2">
@@ -646,12 +646,12 @@ export function TemplatesPage({
                       <button
                         type="button"
                         onClick={() => setQuickCustomizeOpen(true)}
-                        className="shrink-0 rounded-lg border border-[#0B5D38]/30 bg-[#ECFDF3] px-2.5 py-1 text-xs font-semibold text-[#0B5D38] transition hover:bg-[#D1FADF]"
+                        className="shrink-0 rounded-lg border border-[#0B5D38]/30 bg-[#F4FBF7] px-2.5 py-1 text-xs font-semibold text-[#0B5D38] transition hover:bg-[#D1FADF]"
                       >
                         Quick Customize
                       </button>
                     )}
-                    <span className="shrink-0 rounded-full border border-[#EBECEE] bg-[#F8F9FA] px-2.5 py-1 text-xs font-semibold capitalize text-[#1B212D]">
+                    <span className="shrink-0 rounded-full border border-[#EAECF0] bg-[#F9FAFB] px-2.5 py-1 text-xs font-semibold capitalize text-[#101828]">
                       {draft.style} style
                     </span>
                   </div>
@@ -661,7 +661,7 @@ export function TemplatesPage({
               {draft ? (
                 isMessageType ? (
                   <div className="space-y-4">
-                    <div className="overflow-hidden rounded-xl border border-[#EBECEE]">
+                    <div className="overflow-hidden rounded-xl border border-[#EAECF0]">
                       <div
                         style={{ backgroundColor: draft.primary_color }}
                         className="px-5 py-4 text-white"
@@ -673,11 +673,11 @@ export function TemplatesPage({
                           {renderPreviewText(draft.email_subject || '(No Subject)')}
                         </div>
                       </div>
-                      <div className="space-y-4 break-words bg-white p-5 text-sm leading-relaxed text-[#1B212D] whitespace-pre-wrap">
+                      <div className="space-y-4 break-words bg-white p-5 text-sm leading-relaxed text-[#101828] whitespace-pre-wrap">
                         {renderPreviewText(draft.body_template || '')}
                       </div>
                       {draft.footer_text && (
-                        <div className="border-t border-[#EBECEE] bg-[#F8F9FA] px-5 py-3 break-words text-xs text-[#787D86]">
+                        <div className="border-t border-[#EAECF0] bg-[#F9FAFB] px-5 py-3 break-words text-xs text-[#667085]">
                           {renderPreviewText(draft.footer_text)}
                         </div>
                       )}
@@ -714,7 +714,7 @@ export function TemplatesPage({
                   </div>
                 )
               ) : (
-                <p className="py-12 text-center text-xs text-[#787D86]">
+                <p className="py-12 text-center text-xs text-[#667085]">
                   Select or create a template to preview.
                 </p>
               )}
@@ -725,9 +725,9 @@ export function TemplatesPage({
               {draft && (
                 <form onSubmit={handleSaveTemplate} className={`${CARD_CLASS} min-w-0 space-y-4 p-4 sm:p-5`}>
                   <div className="flex items-center justify-between">
-                    <h2 className="text-sm font-bold text-[#1B212D]">Customize Template</h2>
+                    <h2 className="text-sm font-bold text-[#101828]">Customize Template</h2>
                     {draft.is_default && (
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#1E7E45]">
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#067647]">
                         <Check className="h-3.5 w-3.5" /> Active Default
                       </span>
                     )}
@@ -770,7 +770,7 @@ export function TemplatesPage({
 
                   {!isMessageType ? (
                     <>
-                      <div className="space-y-2 rounded-xl border border-[#EBECEE] p-3 text-xs">
+                      <div className="space-y-2 rounded-xl border border-[#EAECF0] p-3 text-xs">
                         {[
                           { key: 'show_logo', label: 'Show Organization Logo' },
                           { key: 'show_business_details', label: 'Show Business Address & TIN' },
@@ -787,7 +787,7 @@ export function TemplatesPage({
                               onChange={(e) =>
                                 setDraft({ ...draft, [toggle.key]: e.target.checked })
                               }
-                              className="h-4 w-4 rounded accent-[#1B212D]"
+                              className="h-4 w-4 rounded accent-[#0B5D38]"
                             />
                           </label>
                         ))}
@@ -889,7 +889,7 @@ export function TemplatesPage({
                         />
                       </div>
                       <div>
-                        <div className="mb-1.5 text-[11px] font-semibold text-[#787D86]">
+                        <div className="mb-1.5 text-[11px] font-semibold text-[#667085]">
                           Insert Secure Dynamic Variable
                         </div>
                         <div className="flex flex-wrap gap-1.5">
@@ -947,7 +947,7 @@ export function TemplatesPage({
               </Link>
             </div>
           )}
-          <h2 className="text-sm font-bold text-[#1B212D]">Automated Reminder Rules ({rules.length})</h2>
+          <h2 className="text-sm font-bold text-[#101828]">Automated Reminder Rules ({rules.length})</h2>
           {rules.map((rule) => {
             const Icon =
               rule.channel === 'email'
@@ -956,7 +956,7 @@ export function TemplatesPage({
                   ? Smartphone
                   : MessageSquare;
             return (
-              <div key={rule.id} className="rounded-xl border border-[#EBECEE] p-4">
+              <div key={rule.id} className="rounded-xl border border-[#EAECF0] p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5">
                     <div className="rounded-lg border border-[#EAECF0] bg-[#F9FAFB] p-2 text-[#0B5D38]">
@@ -994,7 +994,7 @@ export function TemplatesPage({
                     {rule.is_active ? 'Active' : 'Paused'}
                   </button>
                 </div>
-                <p className="mt-2.5 rounded-lg bg-[#F8F9FA] p-3 text-xs text-[#4B5563]">
+                <p className="mt-2.5 rounded-lg bg-[#F9FAFB] p-3 text-xs text-[#4B5563]">
                   {rule.template_body}
                 </p>
               </div>
@@ -1018,7 +1018,7 @@ export function TemplatesPage({
           return (
             <div className={`${CARD_CLASS} space-y-3 p-4 sm:p-5`}>
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-sm font-bold text-[#1B212D]">
+                <h2 className="text-sm font-bold text-[#101828]">
                   Recent Chaser Dispatches ({filteredLogs.length})
                 </h2>
                 <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter dispatches by channel">
@@ -1049,7 +1049,7 @@ export function TemplatesPage({
                 </div>
               </div>
               {filteredLogs.length === 0 ? (
-                <p className="py-8 text-center text-xs text-[#787D86]">
+                <p className="py-8 text-center text-xs text-[#667085]">
                   {logs.length === 0
                     ? 'No reminders dispatched yet.'
                     : `No ${dispatchChannelFilter.toUpperCase()} reminders dispatched yet.`}
@@ -1060,7 +1060,7 @@ export function TemplatesPage({
                     <div key={log.id} className={`${SUBTLE_PANEL_CLASS} p-3.5 text-xs`}>
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
-                          <span className="font-mono font-semibold text-[#1B212D]">
+                          <span className="font-mono font-semibold text-[#101828]">
                             {log.invoice?.invoice_number}
                           </span>
                           {log.channel && (
@@ -1075,13 +1075,13 @@ export function TemplatesPage({
                       {log.error_message && (
                         <p className="mt-1 text-[11px] text-rose-600">{log.error_message}</p>
                       )}
-                      <div className="mt-2 flex items-center justify-between text-[11px] text-[#787D86] tabular-nums">
+                      <div className="mt-2 flex items-center justify-between text-[11px] text-[#667085] tabular-nums">
                         <span>{formatDate(log.sent_at ?? log.created_at ?? '')}</span>
                         {log.status === 'failed' && canSend && (
                           <button
                             type="button"
                             onClick={() => void handleRetryLog(log)}
-                            className="font-semibold text-[#1B212D] underline hover:text-[#29A073]"
+                            className="font-semibold text-[#0B5D38] underline hover:text-[#067647]"
                           >
                             Retry
                           </button>
@@ -1139,7 +1139,7 @@ export function TemplatesPage({
               type="checkbox"
               checked={newTplDefault}
               onChange={(e) => setNewTplDefault(e.target.checked)}
-              className="h-4 w-4 rounded accent-[#1B212D]"
+              className="h-4 w-4 rounded accent-[#0B5D38]"
             />
             Set as default for {activeTypeMeta?.label}
           </label>

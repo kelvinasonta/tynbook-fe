@@ -7,6 +7,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
+import { EmptyState } from '../components/EmptyState';
 import { ModalDialog } from '../components/ModalDialog';
 import { PageHeader } from '../components/PageHeader';
 import { Pagination } from '../components/Pagination';
@@ -63,11 +64,11 @@ const STATUS_STYLES: Record<TicketStatus, string> = {
   open: 'bg-sky-50 text-sky-700 border-sky-200',
   in_progress: 'bg-amber-50 text-amber-700 border-amber-200',
   resolved: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  closed: 'bg-[#F8F9FA] text-[#6B7280] border-[#EBECEE]',
+  closed: 'bg-[#F9FAFB] text-[#667085] border-[#EAECF0]',
 };
 
 const PRIORITY_STYLES: Record<TicketPriority, string> = {
-  low: 'bg-[#F8F9FA] text-[#6B7280] border-[#EBECEE]',
+  low: 'bg-[#F9FAFB] text-[#667085] border-[#EAECF0]',
   normal: 'bg-sky-50 text-sky-700 border-sky-200',
   high: 'bg-amber-50 text-amber-700 border-amber-200',
   urgent: 'bg-rose-50 text-rose-700 border-rose-200',
@@ -330,10 +331,10 @@ export function SupportTicketsPage() {
       {/* Two-Column Workspace: Ticket List + Thread Inspector */}
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
         {/* Left: Tickets Table */}
-        <div className="overflow-hidden rounded-xl border border-[#EBECEE] bg-white">
+        <div className="overflow-hidden rounded-xl border border-[#EAECF0] bg-white">
           <div tabIndex={0} role="region" aria-label="Support tickets" className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-[#EBECEE] bg-[#F8F9FA] text-xs font-semibold uppercase tracking-wide text-[#787D86]">
+              <thead className="border-b border-[#EAECF0] bg-[#F9FAFB] text-[11px] font-medium uppercase tracking-wider text-[#667085]">
                 <tr>
                   <th className="px-4 py-3">Ticket</th>
                   <th className="px-4 py-3">Category</th>
@@ -342,18 +343,30 @@ export function SupportTicketsPage() {
                   <th className="px-4 py-3 text-right">Last Activity</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#EBECEE]">
+              <tbody className="divide-y divide-[#EAECF0]">
                 {loading ? (
                   <tr>
-                    <td colSpan={5} className="px-4 py-12 text-center text-sm text-[#787D86]">
+                    <td colSpan={5} className="px-4 py-12 text-center text-sm text-[#667085]">
                       Loading support tickets...
                     </td>
                   </tr>
                 ) : tickets.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="px-4 py-12 text-center text-sm text-[#787D86]">
-                      No support tickets found. Need help with billing, tenancy, or integrations?
-                      Open a ticket above.
+                    <td colSpan={5}>
+                      <EmptyState
+                        icon={LifeBuoy}
+                        title="No support tickets found"
+                        description="Need help with billing, tenancy, or integrations? Open a support ticket and our team will assist you."
+                        action={
+                          <button
+                            type="button"
+                            onClick={() => setShowCreateModal(true)}
+                            className={BTN_PRIMARY}
+                          >
+                            <Plus className="h-4 w-4" /> New Ticket
+                          </button>
+                        }
+                      />
                     </td>
                   </tr>
                 ) : (
@@ -364,20 +377,20 @@ export function SupportTicketsPage() {
                         key={ticket.id}
                         onClick={() => handleSelectTicket(ticket.id)}
                         className={`cursor-pointer transition ${
-                          isSelected ? 'bg-[#F8F9FA]' : 'hover:bg-[#FAFAFA]'
+                          isSelected ? 'bg-[#F9FAFB]' : 'hover:bg-[#F9FAFB]'
                         }`}
                       >
                         <td className="px-4 py-3">
-                          <div className="font-mono text-xs font-semibold text-[#787D86]">
+                          <div className="font-mono text-xs font-semibold text-[#667085]">
                             {ticket.ticket_number}
                           </div>
-                          <div className="font-semibold text-[#1B212D]">{ticket.subject}</div>
-                          <div className="mt-0.5 text-xs text-[#787D86] tabular-nums">
+                          <div className="font-semibold text-[#101828]">{ticket.subject}</div>
+                          <div className="mt-0.5 text-xs text-[#667085] tabular-nums">
                             {ticket.replies_count ?? 0} message(s)
                           </div>
                         </td>
                         <td className="px-4 py-3">
-                          <span className="rounded-md bg-[#F8F9FA] px-2 py-0.5 text-xs font-medium capitalize text-[#4B5563]">
+                          <span className="rounded-md bg-[#F9FAFB] px-2 py-0.5 text-xs font-medium capitalize text-[#4B5563]">
                             {ticket.category.replace(/_/g, ' ')}
                           </span>
                         </td>
@@ -399,7 +412,7 @@ export function SupportTicketsPage() {
                             {ticket.status.replace(/_/g, ' ')}
                           </span>
                         </td>
-                        <td className="px-4 py-3 text-right text-xs text-[#6B7280] tabular-nums">
+                        <td className="px-4 py-3 text-right text-xs text-[#667085] tabular-nums">
                           {formatDate(ticket.last_reply_at ?? ticket.created_at)}
                         </td>
                       </tr>
@@ -417,23 +430,23 @@ export function SupportTicketsPage() {
           {!selectedId ? (
             <div className="flex flex-1 flex-col items-center justify-center py-14 text-center">
               <LifeBuoy className="h-8 w-8 text-[#9CA3AF]" />
-              <div className="mt-3 text-sm font-semibold text-[#1B212D]">
+              <div className="mt-3 text-sm font-semibold text-[#101828]">
                 Select a ticket to view conversation
               </div>
-              <p className="mt-1 max-w-xs text-xs text-[#787D86]">
+              <p className="mt-1 max-w-xs text-xs text-[#667085]">
                 Click any ticket from the list or open a new support request to chat with Platform
                 Support.
               </p>
             </div>
           ) : loadingDetail || !selectedTicket ? (
-            <div className="py-14 text-center text-sm text-[#787D86]">
+            <div className="py-14 text-center text-sm text-[#667085]">
               Loading ticket conversation...
             </div>
           ) : (
             <div className="flex flex-1 flex-col gap-4">
-              <div className="border-b border-[#EBECEE] pb-4">
+              <div className="border-b border-[#EAECF0] pb-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-mono text-xs font-semibold text-[#787D86]">
+                  <span className="font-mono text-xs font-semibold text-[#667085]">
                     {selectedTicket.ticket_number}
                   </span>
                   <div className="flex items-center gap-1.5">
@@ -453,10 +466,10 @@ export function SupportTicketsPage() {
                     </span>
                   </div>
                 </div>
-                <h2 className="mt-2 text-base font-bold text-[#1B212D]">
+                <h2 className="mt-2 text-base font-bold text-[#101828]">
                   {selectedTicket.subject}
                 </h2>
-                <div className="mt-1 text-xs text-[#787D86]">
+                <div className="mt-1 text-xs text-[#667085]">
                   Category: <span className="capitalize">{selectedTicket.category}</span> · Opened{' '}
                   <span className="tabular-nums">{formatDate(selectedTicket.created_at)}</span>
                 </div>
@@ -465,7 +478,7 @@ export function SupportTicketsPage() {
               {/* Conversation Thread */}
               <div className="max-h-[420px] flex-1 space-y-3 overflow-y-auto pr-1">
                 {(selectedTicket.replies ?? []).length === 0 ? (
-                  <div className={`${SUBTLE_PANEL_CLASS} p-4 text-xs text-[#787D86]`}>
+                  <div className={`${SUBTLE_PANEL_CLASS} p-4 text-xs text-[#667085]`}>
                     No messages in this thread yet.
                   </div>
                 ) : (
@@ -474,27 +487,27 @@ export function SupportTicketsPage() {
                       key={rep.id}
                       className={`rounded-xl border p-3.5 text-sm ${
                         rep.is_admin_reply
-                          ? 'border-[#1B212D]/15 bg-[#1B212D] text-white'
-                          : 'border-[#EBECEE] bg-[#F8F9FA] text-[#1B212D]'
+                          ? 'border-[#0B5D38]/20 bg-[#0B5D38] text-white'
+                          : 'border-[#EAECF0] bg-[#F9FAFB] text-[#101828]'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2 text-xs">
                         <span className="inline-flex items-center gap-1.5 font-semibold">
                           {rep.is_admin_reply ? (
                             <>
-                              <ShieldCheck className="h-3.5 w-3.5 text-[#C8EE44]" />
+                              <ShieldCheck className="h-3.5 w-3.5 text-[#9FE624]" />
                               {rep.user?.name ?? 'Platform Super Admin'}
                             </>
                           ) : (
                             <>
-                              <MessageSquare className="h-3.5 w-3.5 text-[#787D86]" />
+                              <MessageSquare className="h-3.5 w-3.5 text-[#667085]" />
                               {rep.user?.name ?? 'Workspace Member'}
                             </>
                           )}
                         </span>
                         <span
                           className={`tabular-nums ${
-                            rep.is_admin_reply ? 'text-white/70' : 'text-[#787D86]'
+                            rep.is_admin_reply ? 'text-white/70' : 'text-[#667085]'
                           }`}
                         >
                           {formatDate(rep.created_at)}
@@ -513,7 +526,7 @@ export function SupportTicketsPage() {
               </div>
 
               {/* Reply Form */}
-              <form onSubmit={handleSendReply} className="space-y-2.5 border-t border-[#EBECEE] pt-3">
+              <form onSubmit={handleSendReply} className="space-y-2.5 border-t border-[#EAECF0] pt-3">
                 <label htmlFor={replyInputId} className={LABEL_CLASS}>
                   Reply to Support
                 </label>

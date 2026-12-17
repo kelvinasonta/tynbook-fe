@@ -11,6 +11,7 @@ import {
   Laptop,
   LogOut,
   Mail,
+  ShieldAlert,
   ShieldCheck,
   Sparkles,
   Trash2,
@@ -30,6 +31,34 @@ interface SessionItem {
   last_used_at: string | null;
   created_at: string | null;
   is_current: boolean;
+}
+
+interface LoginAttemptItem {
+  id: number;
+  successful: boolean;
+  failure_reason: string | null;
+  device: string;
+  ip_address: string | null;
+  attempted_at: string | null;
+}
+
+interface LoginAttemptSummary {
+  failed_last_24h: number;
+  failed_last_30d: number;
+  total_failed: number;
+}
+
+function formatFailureReason(reason: string | null): string {
+  switch (reason) {
+    case 'invalid_credentials':
+      return 'Incorrect password';
+    case 'rate_limited':
+      return 'Too many failed attempts (rate limited)';
+    case 'account_suspended':
+      return 'Account suspended';
+    default:
+      return 'Sign-in failed';
+  }
 }
 
 type AccountSection = 'profile' | 'security' | 'sessions' | 'workspaces';
@@ -63,6 +92,7 @@ export function AccountPage() {
   const { pushToast } = useToast();
 
   const [section, setSection] = useState<AccountSection>('profile');
+  const hasPassword = user?.has_password ?? true;
   const [firstName, setFirstName] = useState(user?.first_name ?? '');
   const [lastName, setLastName] = useState(user?.last_name ?? '');
   const [displayName, setDisplayName] = useState(user?.name ?? '');
@@ -79,6 +109,30 @@ export function AccountPage() {
   const [sessions, setSessions] = useState<SessionItem[]>([]);
   const [revokingAll, setRevokingAll] = useState(false);
 
+  // 2FA state
+  const [twoFactorSetupData, setTwoFactorSetupData] = useState<{
+    secret: string;
+    otpauth_uri: string;
+    recovery_codes: string[];
+  } | null>(null);
+  const [twoFactorPassword, setTwoFactorPassword] = useState('');
+  const [twoFactorConfirmCode, setTwoFactorConfirmCode] = useState('');
+  const [twoFactorBusy, setTwoFactorBusy] = useState(false);
+  const [freshRecoveryCodes, setFreshRecoveryCodes] = useState<string[] | null>(null);
+
+  // OAuth unlink & Account deletion state
+  const [oauthBusy, setOauthBusy] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deletePassword, setDeletePassword] = useState('');
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [loginAttempts, setLoginAttempts] = useState<LoginAttemptItem[]>([]);
+  const [loginSummary, setLoginSummary] = useState<LoginAttemptSummary>({
+    failed_last_24h: 0,
+    failed_last_30d: 0,
+    total_failed: 0,
+  });
+  const [attemptFilter, setAttemptFilter] = useState<'failed' | 'all' | 'successful'>('all');
+
   const loadSessions = useCallback(() => {
     apiFetch<{ sessions: SessionItem[] }>('/auth/sessions')
       .then((res) => setSessions(res.sessions))
@@ -87,9 +141,26 @@ export function AccountPage() {
       });
   }, []);
 
+  const loadLoginAttempts = useCallback((status: 'failed' | 'all' | 'successful') => {
+    apiFetch<{ attempts: LoginAttemptItem[]; summary: LoginAttemptSummary }>(
+      `/auth/login-attempts?status=${status}`
+    )
+      .then((res) => {
+        setLoginAttempts(res.attempts ?? []);
+        if (res.summary) setLoginSummary(res.summary);
+      })
+      .catch(() => {
+        // silent
+      });
+  }, []);
+
   useEffect(() => {
     loadSessions();
   }, [loadSessions]);
+
+  useEffect(() => {
+    loadLoginAttempts(attemptFilter);
+  }, [attemptFilter, loadLoginAttempts]);
 
   async function handleSaveProfile(e: React.FormEvent) {
     e.preventDefault();
@@ -136,7 +207,11 @@ export function AccountPage() {
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
-      pushToast({ title: 'Password updated successfully.', severity: 'success' });
+      await refreshMe();
+      pushToast({
+        title: hasPassword ? 'Password updated successfully.' : 'Password set successfully.',
+        severity: 'success',
+      });
       loadSessions();
     } catch (err) {
       pushToast({
@@ -166,11 +241,12 @@ export function AccountPage() {
     if (others.length === 0) return;
     setRevokingAll(true);
     try {
-      await Promise.all(
-        others.map((s) => apiFetch(`/auth/sessions/${encodeURIComponent(String(s.id))}`, { method: 'DELETE' }))
-      );
+      const res = await apiFetch<{ revoked_count?: number }>('/auth/sessions', { method: 'DELETE' });
       setSessions((prev) => prev.filter((s) => s.is_current));
-      pushToast({ title: `Signed out ${others.length} other session(s).`, severity: 'success' });
+      pushToast({
+        title: `Signed out ${res.revoked_count ?? others.length} other session(s).`,
+        severity: 'success',
+      });
     } catch (err) {
       pushToast({
         title: err instanceof Error ? err.message : 'Could not revoke other sessions.',
@@ -181,10 +257,141 @@ export function AccountPage() {
     }
   }
 
+  async function handleSetupTwoFactor() {
+    setTwoFactorBusy(true);
+    try {
+      const res = await apiFetch<{ secret: string; otpauth_uri: string; recovery_codes: string[] }>(
+        '/auth/2fa/setup',
+        {
+          method: 'POST',
+          body: JSON.stringify({ current_password: twoFactorPassword || undefined }),
+        }
+      );
+      setTwoFactorSetupData(res);
+      setTwoFactorPassword('');
+      setTwoFactorConfirmCode('');
+    } catch (err) {
+      pushToast({
+        title: err instanceof Error ? err.message : 'Could not start 2FA setup.',
+        severity: 'error',
+      });
+    } finally {
+      setTwoFactorBusy(false);
+    }
+  }
+
+  async function handleConfirmTwoFactor(e: React.FormEvent) {
+    e.preventDefault();
+    setTwoFactorBusy(true);
+    try {
+      await apiFetch('/auth/2fa/confirm', {
+        method: 'POST',
+        body: JSON.stringify({ code: twoFactorConfirmCode.trim() }),
+      });
+      await refreshMe();
+      setFreshRecoveryCodes(twoFactorSetupData?.recovery_codes ?? null);
+      setTwoFactorSetupData(null);
+      setTwoFactorConfirmCode('');
+      pushToast({ title: 'Two-factor authentication enabled.', severity: 'success' });
+    } catch (err) {
+      pushToast({
+        title: err instanceof Error ? err.message : 'Invalid authenticator code.',
+        severity: 'error',
+      });
+    } finally {
+      setTwoFactorBusy(false);
+    }
+  }
+
+  async function handleRegenerateRecoveryCodes() {
+    setTwoFactorBusy(true);
+    try {
+      const res = await apiFetch<{ recovery_codes: string[] }>('/auth/2fa/recovery-codes', {
+        method: 'POST',
+        body: JSON.stringify({ current_password: twoFactorPassword || undefined }),
+      });
+      setFreshRecoveryCodes(res.recovery_codes);
+      setTwoFactorPassword('');
+      pushToast({ title: 'New recovery codes generated. Save them safely.', severity: 'success' });
+    } catch (err) {
+      pushToast({
+        title: err instanceof Error ? err.message : 'Could not regenerate recovery codes.',
+        severity: 'error',
+      });
+    } finally {
+      setTwoFactorBusy(false);
+    }
+  }
+
+  async function handleDisableTwoFactor() {
+    setTwoFactorBusy(true);
+    try {
+      await apiFetch('/auth/2fa', {
+        method: 'DELETE',
+        body: JSON.stringify({ current_password: twoFactorPassword || undefined }),
+      });
+      await refreshMe();
+      setTwoFactorPassword('');
+      setFreshRecoveryCodes(null);
+      pushToast({ title: 'Two-factor authentication disabled.', severity: 'success' });
+    } catch (err) {
+      pushToast({
+        title: err instanceof Error ? err.message : 'Could not disable 2FA.',
+        severity: 'error',
+      });
+    } finally {
+      setTwoFactorBusy(false);
+    }
+  }
+
+  async function handleDisconnectOAuth() {
+    setOauthBusy(true);
+    try {
+      await apiFetch('/auth/oauth', { method: 'DELETE' });
+      await refreshMe();
+      pushToast({ title: 'Social sign-in disconnected.', severity: 'success' });
+    } catch (err) {
+      pushToast({
+        title: err instanceof Error ? err.message : 'Could not disconnect social account.',
+        severity: 'error',
+      });
+    } finally {
+      setOauthBusy(false);
+    }
+  }
+
+  async function handleDeleteAccount(e: React.FormEvent) {
+    e.preventDefault();
+    setDeleteBusy(true);
+    try {
+      await apiFetch('/auth/account', {
+        method: 'DELETE',
+        body: JSON.stringify({ current_password: deletePassword || undefined }),
+      });
+      pushToast({ title: 'Your account has been deactivated.', severity: 'success' });
+      await logout();
+    } catch (err) {
+      pushToast({
+        title: err instanceof Error ? err.message : 'Could not deactivate account.',
+        severity: 'error',
+      });
+    } finally {
+      setDeleteBusy(false);
+    }
+  }
+
   const navItems: Array<{ id: AccountSection; label: string; description: string; icon: typeof UserIcon }> = [
     { id: 'profile', label: 'Profile', description: 'Name, email & timezone', icon: UserIcon },
     { id: 'security', label: 'Security', description: 'Password & protection', icon: KeyRound },
-    { id: 'sessions', label: 'Sessions', description: `${sessions.length} active device(s)`, icon: Laptop },
+    {
+      id: 'sessions',
+      label: 'Sessions & Activity',
+      description:
+        loginSummary.failed_last_24h > 0
+          ? `${loginSummary.failed_last_24h} failed attempt(s) today`
+          : `${sessions.length} active device(s)`,
+      icon: Laptop,
+    },
     { id: 'workspaces', label: 'Workspaces', description: `${organizations.length} organization(s)`, icon: Building2 },
   ];
 
@@ -243,7 +450,7 @@ export function AccountPage() {
                 <Building2 className="h-3.5 w-3.5 text-[#667085]" />
                 <span className="font-semibold text-[#101828]">{business?.name ?? '—'}</span>
                 {role && (
-                  <span className="rounded-md bg-[#C8EE44] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#1B212D]">
+                  <span className="rounded-md bg-[#F4FBF7] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#0B5D38]">
                     {role}
                   </span>
                 )}
@@ -277,20 +484,20 @@ export function AccountPage() {
                   }}
                   className={`flex shrink-0 items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition lg:w-full lg:py-3 ${
                     active
-                      ? 'border-[#1B212D] bg-[#1B212D] text-white shadow-xs'
+                      ? 'border-[#0B5D38] bg-[#0B5D38] text-white shadow-xs'
                       : 'border-[#EAECF0] bg-white text-[#344054] hover:border-[#D0D5DD] hover:bg-[#F9FAFB] lg:border-transparent lg:bg-transparent'
                   }`}
                 >
                   <div className="flex min-w-0 items-center gap-3">
-                    <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-[#C8EE44]' : 'text-[#667085]'}`} />
+                    <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-white' : 'text-[#667085]'}`} />
                     <div className="min-w-0">
                       <div className="text-xs font-semibold">{item.label}</div>
-                      <div className={`hidden truncate text-[11px] lg:block ${active ? 'text-white/70' : 'text-[#667085]'}`}>
+                      <div className={`hidden truncate text-[11px] lg:block ${active ? 'text-white/75' : 'text-[#667085]'}`}>
                         {item.description}
                       </div>
                     </div>
                   </div>
-                  <ArrowRight className={`hidden h-3.5 w-3.5 shrink-0 lg:block ${active ? 'text-[#C8EE44]' : 'opacity-0'}`} />
+                  <ArrowRight className={`hidden h-3.5 w-3.5 shrink-0 lg:block ${active ? 'text-white' : 'opacity-0'}`} />
                 </button>
               );
             })}
@@ -386,6 +593,7 @@ export function AccountPage() {
           )}
 
           {section === 'security' && (
+            <div className="space-y-6">
             <form onSubmit={(e) => void handleUpdatePassword(e)} className="space-y-5">
               <div className="flex items-start justify-between gap-3 border-b border-[#EAECF0] pb-4">
                 <div>
@@ -404,16 +612,22 @@ export function AccountPage() {
                 </button>
               </div>
 
-              <div>
-                <label className={LABEL_CLASS}>Current Password</label>
-                <input
-                  type={showPasswords ? 'text' : 'password'}
-                  value={currentPassword}
-                  onChange={(e) => setCurrentPassword(e.target.value)}
-                  placeholder="Enter current password"
-                  className={INPUT_CLASS}
-                />
-              </div>
+              {hasPassword ? (
+                <div>
+                  <label className={LABEL_CLASS}>Current Password</label>
+                  <input
+                    type={showPasswords ? 'text' : 'password'}
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    placeholder="Enter current password"
+                    className={INPUT_CLASS}
+                  />
+                </div>
+              ) : (
+                <div className="rounded-xl border border-[#D0E8DA] bg-[#F4FBF7] px-3.5 py-2.5 text-xs text-[#062C1C]">
+                  You signed in with <span className="font-semibold capitalize">{user?.oauth_provider || 'OAuth'}</span> and do not have a password yet. Set one below to enable email/password sign-in or disconnect your social account.
+                </div>
+              )}
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
@@ -471,6 +685,7 @@ export function AccountPage() {
                   type="checkbox"
                   checked={revokeOthers}
                   onChange={(e) => setRevokeOthers(e.target.checked)}
+                  className="h-4 w-4 rounded accent-[#0B5D38]"
                 />
                 Sign out of all other active devices after updating password
               </label>
@@ -478,10 +693,232 @@ export function AccountPage() {
               <div className="flex justify-end border-t border-[#EAECF0] pt-4">
                 <button type="submit" disabled={passwordSaving || passwordMismatch} className={BTN_PRIMARY}>
                   <ShieldCheck className="h-4 w-4" />
-                  {passwordSaving ? 'Updating...' : 'Update Password'}
+                  {passwordSaving
+                    ? hasPassword
+                      ? 'Updating...'
+                      : 'Saving...'
+                    : hasPassword
+                      ? 'Update Password'
+                      : 'Set Password'}
                 </button>
               </div>
             </form>
+
+            {/* Two-Factor Authentication */}
+            <div className="mt-8 space-y-4 border-t border-[#EAECF0] pt-6">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-sm font-semibold text-[#101828]">Two-Factor Authentication (2FA)</h3>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                        user?.two_factor_enabled
+                          ? 'border border-[#ABEFC6] bg-[#ECFDF3] text-[#067647]'
+                          : 'bg-[#F2F4F7] text-[#475467]'
+                      }`}
+                    >
+                      {user?.two_factor_enabled ? 'Enabled' : 'Disabled'}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-xs text-[#667085]">
+                    Protect your account with a 6-digit authenticator app code on every sign-in.
+                  </p>
+                </div>
+              </div>
+
+              {!user?.two_factor_enabled && !twoFactorSetupData && (
+                <div className="flex flex-wrap items-end gap-3 rounded-xl border border-[#EAECF0] bg-[#F9FAFB] p-4">
+                  {hasPassword && (
+                    <div className="min-w-[200px] flex-1">
+                      <label className={LABEL_CLASS}>Current Password</label>
+                      <input
+                        type="password"
+                        value={twoFactorPassword}
+                        onChange={(e) => setTwoFactorPassword(e.target.value)}
+                        placeholder="Confirm password to enable 2FA"
+                        className={INPUT_CLASS}
+                      />
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    disabled={twoFactorBusy}
+                    onClick={() => void handleSetupTwoFactor()}
+                    className={BTN_PRIMARY}
+                  >
+                    <ShieldCheck className="h-4 w-4" />
+                    {twoFactorBusy ? 'Setting up...' : 'Enable 2FA'}
+                  </button>
+                </div>
+              )}
+
+              {twoFactorSetupData && (
+                <form
+                  onSubmit={(e) => void handleConfirmTwoFactor(e)}
+                  className="space-y-4 rounded-xl border border-[#ABEFC6] bg-[#F4FBF7] p-4"
+                >
+                  <div className="text-xs text-[#101828]">
+                    <p className="font-semibold">1. Add this setup key to your authenticator app (Google Authenticator, 1Password, Authy):</p>
+                    <div className="mt-1.5 rounded-lg border border-[#D0E8DA] bg-white px-3 py-2 font-mono text-xs font-bold tracking-wider text-[#062C1C] select-all">
+                      {twoFactorSetupData.secret}
+                    </div>
+                  </div>
+                  <div className="text-xs text-[#101828]">
+                    <p className="font-semibold">2. Save your one-time recovery codes:</p>
+                    <div className="mt-1.5 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                      {twoFactorSetupData.recovery_codes.map((c) => (
+                        <code
+                          key={c}
+                          className="rounded border border-[#D0E8DA] bg-white px-2 py-1 text-center font-mono text-[11px] font-semibold text-[#101828]"
+                        >
+                          {c}
+                        </code>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-end gap-3">
+                    <div className="min-w-[180px] flex-1">
+                      <label className={LABEL_CLASS}>3. Enter 6-digit code to confirm</label>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={6}
+                        required
+                        value={twoFactorConfirmCode}
+                        onChange={(e) => setTwoFactorConfirmCode(e.target.value)}
+                        placeholder="123456"
+                        className={INPUT_CLASS}
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setTwoFactorSetupData(null)}
+                      className={BTN_SECONDARY}
+                    >
+                      Cancel
+                    </button>
+                    <button type="submit" disabled={twoFactorBusy} className={BTN_PRIMARY}>
+                      {twoFactorBusy ? 'Confirming...' : 'Confirm & Enable'}
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {user?.two_factor_enabled && (
+                <div className="space-y-3 rounded-xl border border-[#EAECF0] bg-[#F9FAFB] p-4">
+                  <div className="flex flex-wrap items-end gap-3">
+                    <div className="min-w-[200px] flex-1">
+                      <label className={LABEL_CLASS}>Current Password (required to manage 2FA)</label>
+                      <input
+                        type="password"
+                        value={twoFactorPassword}
+                        onChange={(e) => setTwoFactorPassword(e.target.value)}
+                        placeholder="Enter current password"
+                        className={INPUT_CLASS}
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      disabled={twoFactorBusy}
+                      onClick={() => void handleRegenerateRecoveryCodes()}
+                      className={BTN_SECONDARY}
+                    >
+                      Regenerate Recovery Codes
+                    </button>
+                    <button
+                      type="button"
+                      disabled={twoFactorBusy}
+                      onClick={() => void handleDisableTwoFactor()}
+                      className={`${BTN_SECONDARY} text-rose-600 hover:border-rose-200 hover:bg-rose-50`}
+                    >
+                      Disable 2FA
+                    </button>
+                  </div>
+
+                  {freshRecoveryCodes && (
+                    <div className="rounded-lg border border-[#D0E8DA] bg-white p-3">
+                      <p className="text-[11px] font-semibold text-[#062C1C]">
+                        New recovery codes (save these now—they will not be shown again):
+                      </p>
+                      <div className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                        {freshRecoveryCodes.map((c) => (
+                          <code
+                            key={c}
+                            className="rounded border border-[#EAECF0] bg-[#F9FAFB] px-2 py-1 text-center font-mono text-[11px] font-semibold text-[#101828]"
+                          >
+                            {c}
+                          </code>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Connected Social Sign-in */}
+            {user?.oauth_provider && (
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#EAECF0] bg-[#F9FAFB] p-4">
+                <div>
+                  <h3 className="text-sm font-semibold capitalize text-[#101828]">
+                    Connected with {user.oauth_provider}
+                  </h3>
+                  <p className="mt-0.5 text-xs text-[#667085]">
+                    Make sure you have a password set before disconnecting your social sign-in method.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={oauthBusy}
+                  onClick={() => void handleDisconnectOAuth()}
+                  className={BTN_SECONDARY}
+                >
+                  {oauthBusy ? 'Disconnecting...' : 'Disconnect'}
+                </button>
+              </div>
+            )}
+
+            {/* Danger Zone: Close Account */}
+            <div className="mt-8 rounded-xl border border-rose-200 bg-rose-50/40 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-sm font-semibold text-rose-900">Close Account</h3>
+                  <p className="mt-0.5 text-xs text-rose-700">
+                    Deactivate your account and revoke all active sessions. Owned workspaces must be transferred or deleted first.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDeleteOpen((v) => !v)}
+                  className={`${BTN_SECONDARY} border-rose-200 text-rose-700 hover:bg-rose-100`}
+                >
+                  {deleteOpen ? 'Cancel' : 'Close Account'}
+                </button>
+              </div>
+
+              {deleteOpen && (
+                <form onSubmit={(e) => void handleDeleteAccount(e)} className="mt-4 flex flex-wrap items-end gap-3 border-t border-rose-200 pt-4">
+                  <div className="min-w-[200px] flex-1">
+                    <label className={LABEL_CLASS}>Confirm Current Password</label>
+                    <input
+                      type="password"
+                      value={deletePassword}
+                      onChange={(e) => setDeletePassword(e.target.value)}
+                      placeholder="Enter your password"
+                      className={INPUT_CLASS}
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={deleteBusy}
+                    className="inline-flex min-h-[40px] items-center justify-center rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-rose-700 disabled:opacity-50"
+                  >
+                    {deleteBusy ? 'Closing account...' : 'Permanently Deactivate'}
+                  </button>
+                </form>
+              )}
+            </div>
+            </div>
           )}
 
           {section === 'sessions' && (
@@ -524,7 +961,7 @@ export function AccountPage() {
                           <div className="flex items-center gap-2 text-xs font-semibold text-[#101828]">
                             <span>{s.name || 'Web Browser Session'}</span>
                             {s.is_current && (
-                              <span className="rounded-full border border-[#ABEFC6] bg-[#ECFDF3] px-2 py-0.5 text-[10px] font-semibold text-[#067647]">
+                              <span className="shrink-0 whitespace-nowrap rounded-full border border-[#ABEFC6] bg-[#ECFDF3] px-2 py-0.5 text-[10px] font-semibold text-[#067647]">
                                 This device
                               </span>
                             )}
@@ -554,6 +991,126 @@ export function AccountPage() {
                   ))}
                 </div>
               )}
+
+              {/* Sign-In History & Failed Login Attempts */}
+              <div className="space-y-3 border-t border-[#EAECF0] pt-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-sm font-semibold text-[#101828]">
+                      Sign-In Activity &amp; Failed Attempts
+                    </h3>
+                    <p className="mt-0.5 text-xs text-[#667085]">
+                      Recent successful and failed sign-in attempts on your account.
+                    </p>
+                  </div>
+                  <div className="inline-flex rounded-lg border border-[#EAECF0] bg-[#F9FAFB] p-0.5 text-xs">
+                    {(
+                      [
+                        { id: 'all', label: 'All' },
+                        {
+                          id: 'failed',
+                          label:
+                            loginSummary.total_failed > 0
+                              ? `Failed (${loginSummary.total_failed})`
+                              : 'Failed',
+                        },
+                        { id: 'successful', label: 'Successful' },
+                      ] as const
+                    ).map((tab) => (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setAttemptFilter(tab.id)}
+                        className={`rounded-md px-2.5 py-1 font-medium transition ${
+                          attemptFilter === tab.id
+                            ? 'bg-white text-[#101828] shadow-xs'
+                            : 'text-[#667085] hover:text-[#101828]'
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {loginSummary.failed_last_24h > 0 && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800">
+                    <div className="flex items-center gap-2.5">
+                      <ShieldAlert className="h-4 w-4 shrink-0 text-rose-600" />
+                      <span>
+                        <strong>{loginSummary.failed_last_24h}</strong> failed sign-in attempt
+                        {loginSummary.failed_last_24h === 1 ? '' : 's'} detected in the last 24 hours.
+                        If this wasn&apos;t you, update your password right away.
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSection('security')}
+                      className="rounded-lg border border-rose-300 bg-white px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                    >
+                      Change Password
+                    </button>
+                  </div>
+                )}
+
+                {loginAttempts.length === 0 ? (
+                  <p className="rounded-xl border border-[#EAECF0] py-8 text-center text-xs text-[#667085]">
+                    {attemptFilter === 'failed'
+                      ? 'No failed sign-in attempts recorded.'
+                      : 'No sign-in activity recorded yet.'}
+                  </p>
+                ) : (
+                  <div className="divide-y divide-[#EAECF0] rounded-xl border border-[#EAECF0]">
+                    {loginAttempts.map((attempt) => (
+                      <div
+                        key={attempt.id}
+                        className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+                      >
+                        <div className="flex items-center gap-3">
+                          <div
+                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
+                              attempt.successful
+                                ? 'bg-[#ECFDF3] text-[#067647]'
+                                : 'bg-rose-50 text-rose-600'
+                            }`}
+                          >
+                            {attempt.successful ? (
+                              <CheckCircle2 className="h-4 w-4" />
+                            ) : (
+                              <ShieldAlert className="h-4 w-4" />
+                            )}
+                          </div>
+                          <div>
+                            <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[#101828]">
+                              <span>
+                                {attempt.successful
+                                  ? 'Successful sign-in'
+                                  : formatFailureReason(attempt.failure_reason)}
+                              </span>
+                              <span
+                                className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                  attempt.successful
+                                    ? 'bg-[#ECFDF3] text-[#067647]'
+                                    : 'bg-rose-50 text-rose-700'
+                                }`}
+                              >
+                                {attempt.successful ? 'Success' : 'Failed'}
+                              </span>
+                            </div>
+                            <div className="mt-0.5 text-[11px] text-[#667085]">
+                              {attempt.device}
+                              {attempt.ip_address ? ` · ${attempt.ip_address}` : ''}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="text-[11px] text-[#667085] tabular-nums">
+                          {attempt.attempted_at ? formatDateTime(attempt.attempted_at) : '—'}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           )}
 
@@ -572,7 +1129,7 @@ export function AccountPage() {
                   return (
                     <div key={org.id} className="flex items-center justify-between gap-3 px-4 py-3.5">
                       <div className="flex items-center gap-3">
-                        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#1B212D] text-xs font-bold text-[#C8EE44]">
+                        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#0B5D38] text-xs font-bold text-white">
                           {org.name.slice(0, 2).toUpperCase()}
                         </div>
                         <div>

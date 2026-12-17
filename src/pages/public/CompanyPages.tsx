@@ -25,7 +25,7 @@ export function AboutPage() {
           <h1 className="mt-4 text-3xl font-extrabold tracking-tight sm:text-5xl">
             Built in Nigeria so growing businesses never outgrow their financial control.
           </h1>
-          <p className="mt-4 max-w-2xl text-sm leading-relaxed text-[#C4DBD0] sm:text-base">
+          <p className="mt-4 max-w-2xl text-base leading-relaxed text-[#C4DBD0] sm:text-lg">
             We started TynBook to eliminate the gap between simple invoice apps that fall apart as teams scale and heavy foreign ERPs priced in USD.
           </p>
         </div>
@@ -41,10 +41,10 @@ export function AboutPage() {
             <h2 className="mt-3 text-xl font-extrabold tracking-tight text-[#0F1F17] sm:text-2xl">
               Software built close to the businesses that depend on it.
             </h2>
-            <p className="mt-3 text-xs leading-relaxed text-[#52635A] sm:text-sm">
+            <p className="mt-3 text-sm leading-relaxed text-[#52635A] sm:text-base">
               From our workspace in Lekki Phase 1, our product, compliance, and engineering teams sit directly with Nigerian founders, finance leads, and operations managers to solve real reconciliation, tax, and approval bottlenecks.
             </p>
-            <div className="mt-5 space-y-2.5 border-t border-[#E5EAE7] pt-4 text-xs text-[#0F1F17]">
+            <div className="mt-5 space-y-2.5 border-t border-[#E5EAE7] pt-4 text-sm text-[#0F1F17]">
               <div className="flex items-start gap-2">
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#0B5D38]" />
                 <span>Designed for kobo-exact NGN accounting, bank transfer proofs, and Paystack settlements.</span>
@@ -65,7 +65,7 @@ export function AboutPage() {
               loading="lazy"
               className="aspect-[16/9] w-full rounded-xl object-cover"
             />
-            <figcaption className="px-2 pt-2.5 pb-1 text-[11px] font-medium text-[#52635A]">
+            <figcaption className="px-2 pt-2.5 pb-1 text-xs font-medium text-[#52635A]">
               TynBook product and finance specialists collaborating in our Lagos workspace.
             </figcaption>
           </figure>
@@ -88,10 +88,73 @@ export function AboutPage() {
           ].map((pillar) => (
             <div key={pillar.title} className="rounded-3xl border border-[#E5EAE7] bg-white p-6">
               <ShieldCheck className="h-6 w-6 text-[#0B5D38]" />
-              <h2 className="mt-4 text-base font-bold text-[#0F1F17]">{pillar.title}</h2>
-              <p className="mt-2 text-xs leading-relaxed text-[#52635A]">{pillar.desc}</p>
+              <h2 className="mt-4 text-lg font-bold text-[#0F1F17]">{pillar.title}</h2>
+              <p className="mt-2 text-sm leading-relaxed text-[#52635A]">{pillar.desc}</p>
             </div>
           ))}
+        </div>
+
+        {/* Leadership & Team */}
+        <div className="rounded-3xl border border-[#E5EAE7] bg-white p-7 shadow-[0_14px_36px_-10px_rgba(16,24,40,0.08),0_4px_14px_-4px_rgba(16,24,40,0.04)] sm:p-9">
+          <div className="max-w-2xl">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#ECFDF3] px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#0B5D38]">
+              Leadership &amp; Team
+            </span>
+            <h2 className="mt-3 text-xl font-extrabold tracking-tight text-[#0F1F17] sm:text-2xl">
+              The team behind TynBook&apos;s financial precision.
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-[#52635A] sm:text-base">
+              Builders, accountants, and product specialists dedicated to helping Nigerian and African businesses operate with clarity.
+            </p>
+          </div>
+
+          <div className="mt-7 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              {
+                name: 'Tunde Adeyemi',
+                role: 'Founder & CEO',
+                bio: 'Previously led fintech settlement & SME lending operations across Lagos and Abuja.',
+                image: '/images/team-ceo.jpg',
+              },
+              {
+                name: 'Amaka Okafor',
+                role: 'Head of Product & Design',
+                bio: 'Shapes intuitive invoicing, approval, and mobile-first workflows for busy finance teams.',
+                image: '/images/team-product.jpg',
+              },
+              {
+                name: 'Chidi Nwosu',
+                role: 'Head of Engineering',
+                bio: 'Architects kobo-exact ledger infrastructure, multi-tenant isolation, and real-time sync.',
+                image: '/images/team-engineering.jpg',
+              },
+              {
+                name: 'Zainab Bello',
+                role: 'Head of Finance & Compliance',
+                bio: 'Oversees VAT/WHT accuracy, CAMA retention standards, and statutory audit readiness.',
+                image: '/images/team-finance.jpg',
+              },
+            ].map((member) => (
+              <div
+                key={member.name}
+                className="group overflow-hidden rounded-2xl border border-[#E5EAE7] bg-[#F8FAF9] shadow-[0_8px_24px_-8px_rgba(16,24,40,0.06)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#D0D5DD] hover:shadow-[0_14px_32px_-8px_rgba(16,24,40,0.1)]"
+              >
+                <div className="aspect-[4/5] w-full overflow-hidden bg-[#E5EAE7]">
+                  <img
+                    src={member.image}
+                    alt={`${member.name} — ${member.role}`}
+                    loading="lazy"
+                    className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.03]"
+                  />
+                </div>
+                <div className="p-4">
+                  <p className="text-base font-bold text-[#0F1F17]">{member.name}</p>
+                  <p className="mt-0.5 text-xs font-semibold text-[#0B5D38]">{member.role}</p>
+                  <p className="mt-2 text-sm leading-relaxed text-[#52635A]">{member.bio}</p>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
 
         {/* Trust & Governance Overview Block */}
@@ -103,7 +166,7 @@ export function AboutPage() {
             <h2 className="mt-3 text-xl font-extrabold text-[#0F1F17] sm:text-2xl">
               Accountability and statutory readiness built into every workspace.
             </h2>
-            <p className="mt-2 text-xs leading-relaxed text-[#52635A]">
+            <p className="mt-2 text-sm leading-relaxed text-[#52635A]">
               TynBook pairs strict company-level isolation with verifiable records designed for Nigerian corporate governance and tax reviews.
             </p>
           </div>
@@ -132,8 +195,8 @@ export function AboutPage() {
                   <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#ECFDF3] text-[#0B5D38]">
                     <Icon className="h-4 w-4" />
                   </div>
-                  <h3 className="mt-3 text-sm font-bold text-[#0F1F17]">{item.title}</h3>
-                  <p className="mt-1.5 text-xs leading-relaxed text-[#52635A]">{item.desc}</p>
+                  <h3 className="mt-3 text-base font-bold text-[#0F1F17]">{item.title}</h3>
+                  <p className="mt-1.5 text-sm leading-relaxed text-[#52635A]">{item.desc}</p>
                 </div>
               );
             })}
@@ -146,20 +209,20 @@ export function AboutPage() {
               Headquarters
             </p>
             <h2 className="mt-1 text-xl font-bold">Lekki Phase 1, Lagos · Serving Businesses Nationwide</h2>
-            <p className="mt-1 text-xs text-[#C4DBD0]">
+            <p className="mt-1 text-sm text-[#C4DBD0]">
               Want to join the team or schedule a guided walkthrough?
             </p>
           </div>
           <div className="flex gap-3">
             <Link
               to="/careers"
-              className="rounded-full border border-white/20 px-5 py-2.5 text-xs font-semibold text-white hover:bg-white/10"
+              className="rounded-full border border-white/20 px-5 py-2.5 text-sm font-semibold text-white hover:bg-white/10"
             >
               View Careers
             </Link>
             <Link
               to="/contact"
-              className="rounded-full bg-[#A3E635] px-5 py-2.5 text-xs font-bold text-[#072A19] hover:bg-[#93D826]"
+              className="rounded-full bg-[#A3E635] px-5 py-2.5 text-sm font-bold text-[#072A19] hover:bg-[#93D826]"
             >
               Contact Us
             </Link>
@@ -333,7 +396,7 @@ export function ContactPage() {
               <Mail className="h-5 w-5 text-[#0B5D38]" />
               <h2 className="mt-3 text-sm font-bold text-[#0F1F17]">Direct Channels</h2>
               <p className="mt-1 text-xs text-[#52635A]">
-                Onboarding &amp; Sales: hello@collectng.ng
+                Onboarding &amp; Sales: hello@tynbook.ng
               </p>
               <p className="mt-1 text-xs text-[#52635A]">
                 Workspace Support: Log in to your workspace and open Support Desk from the sidebar.
