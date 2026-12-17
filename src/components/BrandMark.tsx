@@ -7,24 +7,28 @@ export function BrandMark({
 }) {
   const dims =
     size === 'sm'
-      ? 'h-7 w-7 text-sm rounded-lg'
+      ? 'h-7 w-7 rounded-lg p-1'
       : size === 'lg'
-        ? 'h-11 w-11 text-lg rounded-xl'
-        : 'h-8 w-8 text-sm rounded-lg';
+        ? 'h-11 w-11 rounded-xl p-1.5'
+        : 'h-8 w-8 rounded-lg p-1';
 
   const colors =
     tone === 'quiet'
-      ? 'bg-[#0B5D38] text-white'
+      ? 'bg-white ring-1 ring-[#EAECF0] shadow-xs'
       : tone === 'lime'
-        ? 'bg-[#A3E635] text-[#072A19]'
-        : 'bg-[#0B3B24] text-[#A3E635] ring-1 ring-white/10';
+        ? 'bg-white/95 ring-1 ring-[#A3E635]/60 shadow-xs'
+        : 'bg-white/95 ring-1 ring-white/20 shadow-xs';
 
   return (
     <div
-      className={`inline-flex shrink-0 items-center justify-center font-bold ${dims} ${colors}`}
+      className={`inline-flex shrink-0 items-center justify-center overflow-hidden ${dims} ${colors}`}
       aria-hidden="true"
     >
-      ₦
+      <img
+        src="/images/tynbook-mark.png"
+        alt=""
+        className="h-full w-full object-contain"
+      />
     </div>
   );
 }

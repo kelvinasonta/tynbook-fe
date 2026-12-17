@@ -1,16 +1,24 @@
-const TOKEN_KEY = 'collectng_token';
-const ORG_UUID_KEY = 'collectng_active_org_uuid';
+const TOKEN_KEY = 'tynbook_token';
+const ORG_UUID_KEY = 'tynbook_active_org_uuid';
 const BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '/api';
 
 export function getToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY);
+  try {
+    return localStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
+  }
 }
 
 export function setToken(token: string | null): void {
-  if (token) {
-    localStorage.setItem(TOKEN_KEY, token);
-  } else {
-    localStorage.removeItem(TOKEN_KEY);
+  try {
+    if (token) {
+      localStorage.setItem(TOKEN_KEY, token);
+    } else {
+      localStorage.removeItem(TOKEN_KEY);
+    }
+  } catch {
+    // Ignore storage access errors in restricted contexts
   }
 }
 
@@ -121,9 +129,14 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
   }
 
   if (!res.ok) {
-    if (res.status === 401) {
+    const hasCustomAuthHeader =
+      options.headers !== undefined && new Headers(options.headers).has('Authorization');
+    if (res.status === 401 && !hasCustomAuthHeader) {
       setToken(null);
       setActiveOrganizationUuid(null);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('tynbook:unauthorized'));
+      }
     }
     const errors = data?.errors as Record<string, string[]> | undefined;
     const firstValidation = errors

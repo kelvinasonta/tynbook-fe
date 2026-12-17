@@ -21,8 +21,8 @@ export function DocumentHeader({
     .map((word) => word[0]?.toUpperCase() ?? '')
     .join('');
 
-  const brandBg = business?.brand_color || '#1B212D';
-  const accentColor = business?.accent_color || '#C8EE44';
+  const brandBg = business?.brand_color || '#0B5D38';
+  const accentColor = business?.accent_color || '#9FE624';
 
   return (
     <div
@@ -40,7 +40,7 @@ export function DocumentHeader({
               className="h-11 w-11 shrink-0 rounded-full border border-white/20 bg-white object-cover"
             />
           ) : (
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-sm font-extrabold text-[#1B212D]">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-sm font-extrabold text-[#101828]">
               {initials || '₦'}
             </div>
           )}

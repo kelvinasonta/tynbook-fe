@@ -8,15 +8,21 @@ import {
   setToken,
 } from '../lib/api';
 import { disconnectReverb } from '../lib/reverb';
-import type { Business, OrganizationRole, OrganizationSummary, User } from '../types';
+import type { AuthMeResponse, Business, OrganizationRole, OrganizationSummary, User } from '../types';
 import { AuthContext, type CreateOrganizationPayload } from './useAuth';
 
-interface AuthMeResponse {
-  user: User;
-  business: Business;
-  role?: OrganizationRole | null;
-  permissions?: string[];
-  organizations?: OrganizationSummary[];
+const VERIFY_TOKEN_KEY = 'tynbook_verify_token';
+
+function setTempVerifyToken(token: string | null): void {
+  try {
+    if (token) {
+      sessionStorage.setItem(VERIFY_TOKEN_KEY, token);
+    } else {
+      sessionStorage.removeItem(VERIFY_TOKEN_KEY);
+    }
+  } catch {
+    // Ignore storage access errors in restricted contexts
+  }
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -25,13 +31,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [role, setRole] = useState<OrganizationRole | null>(null);
   const [permissions, setPermissions] = useState<string[]>([]);
   const [organizations, setOrganizations] = useState<OrganizationSummary[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => Boolean(getToken()));
 
   const applyAuthPayload = useCallback((data: Partial<AuthMeResponse>) => {
     if (data.user) setUser(data.user);
     if (data.business) {
       setBusinessState(data.business);
       setActiveOrganizationUuid(data.business.uuid ?? null);
+    } else if (data.user) {
+      setBusinessState(null);
+      setActiveOrganizationUuid(null);
     }
     if (data.role !== undefined) setRole(data.role ?? null);
     if (data.permissions) setPermissions(data.permissions);
@@ -77,6 +86,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [applyAuthPayload, clearAuthState, fetchMeWithRecovery]);
 
   useEffect(() => {
+    const handleUnauthorized = () => {
+      clearAuthState();
+    };
+    window.addEventListener('tynbook:unauthorized', handleUnauthorized);
+    return () => window.removeEventListener('tynbook:unauthorized', handleUnauthorized);
+  }, [clearAuthState]);
+
+  useEffect(() => {
+    if (!getToken()) {
+      return;
+    }
+
     let active = true;
 
     fetchMeWithRecovery()
@@ -115,15 +136,51 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     phone?: string;
     bank_name?: string;
     account_number?: string;
-  }) => {
-    const data = await apiFetch<AuthMeResponse & { token?: string }>('/auth/register', {
+  }): Promise<{ requiresVerification: boolean }> => {
+    const data = await apiFetch<
+      AuthMeResponse & {
+        token?: string;
+        requires_verification?: boolean;
+        verification_token?: string;
+      }
+    >('/auth/register', {
       method: 'POST',
       body: JSON.stringify(payload),
     });
-    setToken(data.token ?? null);
+
+    if (data.requires_verification || !data.token) {
+      if (data.verification_token) {
+        setTempVerifyToken(data.verification_token);
+      }
+      return { requiresVerification: true };
+    }
+
+    setToken(data.token);
     disconnectReverb();
     applyAuthPayload(data);
+    return { requiresVerification: false };
   };
+
+  const completeAuthSession = useCallback(
+    (data: AuthMeResponse & { token: string }) => {
+      setTempVerifyToken(null);
+      setToken(data.token);
+      disconnectReverb();
+      applyAuthPayload(data);
+    },
+    [applyAuthPayload]
+  );
+
+  const completeTwoFactorLogin = useCallback(
+    async (twoFactorToken: string, code: string) => {
+      const data = await apiFetch<AuthMeResponse & { token: string }>('/auth/2fa/challenge', {
+        method: 'POST',
+        body: JSON.stringify({ two_factor_token: twoFactorToken, code }),
+      });
+      completeAuthSession(data);
+    },
+    [completeAuthSession]
+  );
 
   const logout = async () => {
     if (getToken()) {
@@ -213,6 +270,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         login,
         register,
         logout,
+        completeAuthSession,
+        completeTwoFactorLogin,
         refreshMe,
         setBusiness,
         switchOrganization,
