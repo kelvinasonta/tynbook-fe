@@ -1,7 +1,6 @@
 import { ArrowLeft } from 'lucide-react';
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { BrandMark } from '../BrandMark';
 
 export interface AuthStepItem {
   number: number;
@@ -52,12 +51,15 @@ export function AuthSplitShell({
 
           {/* Brand Top Row */}
           <div className="relative z-10 flex items-center justify-between gap-3">
-            <Link to="/welcome" className="inline-flex items-center gap-2.5 rounded-lg">
-              <BrandMark size="md" tone="lime" />
-              <span className="text-base font-extrabold tracking-tight text-white">TynBook</span>
+            <Link to="/" className="inline-flex items-center rounded-lg">
+              <img
+                src="/images/tynbook-logo-white.png"
+                alt="TynBook"
+                className="h-7 w-auto object-contain sm:h-8"
+              />
             </Link>
             <Link
-              to="/welcome"
+              to="/"
               className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/20 px-3 py-1.5 text-xs font-medium text-[#D0E5D9] backdrop-blur-xs transition hover:border-white/30 hover:text-white"
             >
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />

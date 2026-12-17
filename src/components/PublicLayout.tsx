@@ -5,9 +5,7 @@ import {
   Briefcase,
   Building2,
   ChevronDown,
-  Clock,
   Download,
-  FileCheck2,
   FileText,
   Landmark,
   Mail,
@@ -15,13 +13,11 @@ import {
   MessageCircle,
   Rocket,
   ShieldCheck,
-  Workflow,
   X,
 } from 'lucide-react';
 import { type FocusEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/useAuth';
-import { BrandMark } from './BrandMark';
 
 const CURRENT_YEAR = new Date().getFullYear();
 const DEFAULT_PAGE_TITLE = 'TynBook — Nigerian Business OS, Invoicing & Collections';
@@ -114,9 +110,14 @@ export function PublicLayout({
     pathname: string;
     open: boolean;
   }>({ pathname, open: false });
+  const [mobileProductState, setMobileProductState] = useState<{
+    pathname: string;
+    open: boolean;
+  }>({ pathname, open: false });
 
   const openMenu = openMenuState.pathname === pathname ? openMenuState.menu : null;
   const mobileMenuOpen = mobileMenuState.pathname === pathname ? mobileMenuState.open : false;
+  const mobileProductOpen = mobileProductState.pathname === pathname ? mobileProductState.open : false;
 
   const setOpenMenu = useCallback(
     (
@@ -265,23 +266,30 @@ export function PublicLayout({
         </a>
 
         <div className="relative mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6">
-          <Link
-            to="/welcome"
-            onClick={() => {
-              setOpenMenu(null);
-              setMobileMenuOpen(false);
-            }}
-            className="flex min-w-0 items-center gap-2 rounded-xl focus-visible:outline-white sm:shrink-0 sm:gap-2.5"
-          >
-            <BrandMark size="md" tone="lime" />
-            <span className="truncate text-base font-extrabold tracking-tight text-white sm:text-lg">
-              TynBook
+          <div className="flex min-w-0 items-center gap-2.5 sm:shrink-0">
+            <Link
+              to="/"
+              onClick={() => {
+                setOpenMenu(null);
+                setMobileMenuOpen(false);
+              }}
+              className="flex min-w-0 items-center rounded-xl focus-visible:outline-white"
+            >
+              <img
+                src="/images/tynbook-logo-white.png"
+                alt="TynBook"
+                className="h-7 w-auto object-contain sm:h-8"
+              />
+            </Link>
+            <span className="hidden items-center gap-1.5 rounded-full border border-[#A3E635]/30 bg-[#A3E635]/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#A3E635] sm:inline-flex">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#A3E635]" aria-hidden="true" />
+              v2.4 • Business OS
             </span>
-          </Link>
+          </div>
 
           <nav
             aria-label="Primary public navigation"
-            className="hidden items-center gap-1 text-xs font-semibold lg:flex"
+            className="hidden items-center gap-1 text-sm font-semibold lg:flex"
           >
             {/* Product Interactive Mini-Modal Trigger & Panel */}
             <div
@@ -314,7 +322,7 @@ export function PublicLayout({
                   id="nav-product-menu"
                   role="region"
                   aria-label="Product menu"
-                  className="nav-hover-bridge nav-dropdown-enter absolute top-[calc(100%+8px)] left-1/2 z-40 w-[min(780px,calc(100vw-2rem))] -translate-x-1/2 rounded-3xl border border-[#D8E2DC] bg-white p-5 text-left text-[#0F1F17] shadow-2xl"
+                  className="nav-hover-bridge nav-dropdown-enter absolute top-[calc(100%+8px)] left-1/2 z-40 max-h-[calc(100dvh-5.5rem)] w-[min(780px,calc(100vw-2rem))] -translate-x-1/2 overflow-y-auto rounded-3xl border border-[#D8E2DC] bg-white p-5 text-left text-[#0F1F17] shadow-[0_28px_70px_-4px_rgba(0,0,0,0.45),0_12px_36px_0px_rgba(0,0,0,0.28),0_0_0_1px_rgba(255,255,255,0.25)]"
                 >
                   <div className="grid gap-5 md:grid-cols-12">
                     <div className="grid gap-2.5 sm:grid-cols-2 md:col-span-8">
@@ -337,8 +345,8 @@ export function PublicLayout({
                               <Icon className="h-4 w-4" aria-hidden="true" />
                             </div>
                             <div>
-                              <p className="text-xs font-bold text-[#0F1F17]">{item.title}</p>
-                              <p className="mt-0.5 text-[11px] leading-snug text-[#52635A]">{item.desc}</p>
+                              <p className="text-sm font-bold text-[#0F1F17]">{item.title}</p>
+                              <p className="mt-0.5 text-xs leading-snug text-[#52635A]">{item.desc}</p>
                             </div>
                           </NavLink>
                         );
@@ -347,13 +355,13 @@ export function PublicLayout({
 
                     <div className="flex flex-col justify-between rounded-2xl bg-[#0B3B24] p-5 text-white md:col-span-4">
                       <div>
-                        <span className="inline-block rounded-full bg-[#A3E635]/20 px-2.5 py-0.5 text-[10px] font-bold text-[#A3E635]">
+                        <span className="inline-block rounded-full bg-[#A3E635]/20 px-2.5 py-0.5 text-xs font-bold text-[#A3E635]">
                           Workspace Security
                         </span>
-                        <h3 className="mt-2.5 text-sm font-bold">
+                        <h3 className="mt-2.5 text-base font-bold">
                           Isolated Company Data &amp; Live Team Sync
                         </h3>
-                        <p className="mt-1.5 text-[11px] leading-relaxed text-[#C4DBD0]">
+                        <p className="mt-1.5 text-xs leading-relaxed text-[#C4DBD0]">
                           Dedicated data isolation for every organization with instant activity updates across your entire team.
                         </p>
                       </div>
@@ -361,7 +369,7 @@ export function PublicLayout({
                         to="/product"
                         end
                         onClick={() => setOpenMenu(null)}
-                        className="mt-4 inline-flex items-center justify-center gap-1.5 rounded-full bg-[#A3E635] px-4 py-2 text-xs font-bold text-[#072A19] transition hover:bg-[#93D826] focus-visible:outline-white"
+                        className="mt-4 inline-flex items-center justify-center gap-1.5 rounded-full bg-[#A3E635] px-4 py-2 text-sm font-bold text-[#072A19] transition hover:bg-[#93D826] focus-visible:outline-white"
                       >
                         Full Product Tour <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                       </NavLink>
@@ -406,7 +414,7 @@ export function PublicLayout({
                   id="nav-company-menu"
                   role="region"
                   aria-label="Company menu"
-                  className="nav-hover-bridge nav-dropdown-enter absolute top-[calc(100%+8px)] left-1/2 z-40 w-[min(560px,calc(100vw-2rem))] -translate-x-1/2 rounded-3xl border border-[#D8E2DC] bg-white p-5 text-left text-[#0F1F17] shadow-2xl"
+                  className="nav-hover-bridge nav-dropdown-enter absolute top-[calc(100%+8px)] left-1/2 z-40 max-h-[calc(100dvh-5.5rem)] w-[min(560px,calc(100vw-2rem))] -translate-x-1/2 overflow-y-auto rounded-3xl border border-[#D8E2DC] bg-white p-5 text-left text-[#0F1F17] shadow-[0_28px_70px_-4px_rgba(0,0,0,0.45),0_12px_36px_0px_rgba(0,0,0,0.28),0_0_0_1px_rgba(255,255,255,0.25)]"
                 >
                   <div className="grid gap-4 sm:grid-cols-12">
                     <div className="space-y-2 sm:col-span-7">
@@ -430,14 +438,14 @@ export function PublicLayout({
                             </div>
                             <div>
                               <div className="flex items-center gap-2">
-                                <p className="text-xs font-bold text-[#0F1F17]">{item.title}</p>
+                                <p className="text-sm font-bold text-[#0F1F17]">{item.title}</p>
                                 {item.badge && (
-                                  <span className="rounded-full bg-[#A3E635] px-2 py-0.5 text-[10px] font-bold text-[#072A19]">
+                                  <span className="rounded-full bg-[#A3E635] px-2 py-0.5 text-[11px] font-bold text-[#072A19]">
                                     {item.badge}
                                   </span>
                                 )}
                               </div>
-                              <p className="mt-0.5 text-[11px] text-[#52635A]">{item.desc}</p>
+                              <p className="mt-0.5 text-xs text-[#52635A]">{item.desc}</p>
                             </div>
                           </NavLink>
                         );
@@ -446,18 +454,18 @@ export function PublicLayout({
 
                     <div className="flex flex-col justify-between rounded-2xl bg-[#072A19] p-4 text-white sm:col-span-5">
                       <div>
-                        <p className="text-[10px] font-bold uppercase tracking-wider text-[#A3E635]">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#A3E635]">
                           Nigeria First
                         </p>
-                        <p className="mt-2 text-xs font-bold">Built in Lagos for Growing Businesses</p>
-                        <p className="mt-1.5 text-[11px] text-[#C4DBD0]">
+                        <p className="mt-2 text-sm font-bold">Built in Lagos for Growing Businesses</p>
+                        <p className="mt-1.5 text-xs leading-relaxed text-[#C4DBD0]">
                           Unifying VAT/WHT compliance, approvals, CRM, and collections without FX pricing shocks.
                         </p>
                       </div>
                       <Link
                         to="/about"
                         onClick={() => setOpenMenu(null)}
-                        className="mt-4 inline-flex items-center gap-1 rounded-md text-xs font-bold text-[#A3E635] hover:underline focus-visible:outline-white"
+                        className="mt-4 inline-flex items-center gap-1 rounded-md text-sm font-bold text-[#A3E635] hover:underline focus-visible:outline-white"
                       >
                         Explore About Us <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                       </Link>
@@ -484,7 +492,7 @@ export function PublicLayout({
             {user ? (
               <Link
                 to="/dashboard"
-                className="inline-flex whitespace-nowrap items-center gap-1 rounded-full bg-[#A3E635] px-3 py-1.5 text-[11px] font-bold text-[#072A19] transition hover:bg-[#93D826] focus-visible:outline-white sm:gap-1.5 sm:px-4 sm:py-2 sm:text-xs"
+                className="inline-flex whitespace-nowrap items-center gap-1 rounded-full bg-[#A3E635] px-3.5 py-2 text-xs font-bold text-[#072A19] transition hover:bg-[#93D826] focus-visible:outline-white sm:gap-1.5 sm:px-4 sm:text-sm"
               >
                 Open Workspace <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
@@ -492,15 +500,15 @@ export function PublicLayout({
               <>
                 <Link
                   to="/auth"
-                  className="hidden whitespace-nowrap rounded-full px-3.5 py-2 text-xs font-semibold text-white/90 transition hover:bg-white/10 focus-visible:outline-white sm:inline-flex"
+                  className="hidden whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-semibold text-white/90 transition hover:bg-white/10 focus-visible:outline-white sm:inline-flex"
                 >
                   Sign In
                 </Link>
                 <Link
                   to="/auth?mode=register"
-                  className="inline-flex whitespace-nowrap items-center gap-1 rounded-full bg-[#A3E635] px-3 py-1.5 text-[11px] font-bold text-[#072A19] transition hover:bg-[#93D826] focus-visible:outline-white sm:gap-1.5 sm:px-4 sm:py-2 sm:text-xs"
+                  className="inline-flex whitespace-nowrap items-center gap-1 rounded-full bg-[#A3E635] px-3.5 py-2 text-xs font-bold text-[#072A19] transition hover:bg-[#93D826] focus-visible:outline-white sm:gap-1.5 sm:px-4 sm:text-sm"
                 >
-                  Start Free <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  Start Free Workspace <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
               </>
             )}
@@ -523,36 +531,63 @@ export function PublicLayout({
           <nav
             id="mobile-public-nav"
             aria-label="Mobile public navigation"
-            className="max-h-[calc(100dvh-4rem)] overflow-y-auto border-t border-white/10 bg-[#072A19] px-4 py-4 text-xs text-white lg:hidden"
+            className="max-h-[calc(100dvh-4rem)] overflow-y-auto border-t border-white/10 bg-[#072A19] px-4 py-4 text-sm text-white lg:hidden"
           >
             <div className="mx-auto max-w-6xl space-y-4">
               <div>
-                <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-[#A3E635]">
-                  Product
-                </p>
-                <div className="space-y-1">
-                  <NavLink to="/product" end onClick={() => setMobileMenuOpen(false)} className={mobileNavLinkClass}>
-                    Product Overview
-                  </NavLink>
-                  <NavLink to="/product/invoicing" onClick={() => setMobileMenuOpen(false)} className={mobileNavLinkClass}>
-                    Invoicing, VAT/WHT &amp; Receipts
-                  </NavLink>
-                  <NavLink to="/product/approvals" onClick={() => setMobileMenuOpen(false)} className={mobileNavLinkClass}>
-                    Multi-Stage Approval Chains
-                  </NavLink>
-                  <NavLink to="/product/business-os" onClick={() => setMobileMenuOpen(false)} className={mobileNavLinkClass}>
-                    Modular Business OS &amp; Inventory
-                  </NavLink>
-                  <NavLink to="/product/automation" onClick={() => setMobileMenuOpen(false)} className={mobileNavLinkClass}>
-                    WhatsApp &amp; SMS Auto-Chasers
-                  </NavLink>
-                  <NavLink to="/product/onboarding" onClick={() => setMobileMenuOpen(false)} className={mobileNavLinkClass}>
-                    5-Minute Setup Wizard
-                  </NavLink>
-                  <NavLink to="/product/portability" onClick={() => setMobileMenuOpen(false)} className={mobileNavLinkClass}>
-                    Audit History &amp; Full Exports
-                  </NavLink>
-                </div>
+                <button
+                  type="button"
+                  aria-expanded={mobileProductOpen}
+                  aria-controls="mobile-product-dropdown"
+                  onClick={() =>
+                    setMobileProductState((prev) => ({
+                      pathname,
+                      open: prev.pathname === pathname ? !prev.open : true,
+                    }))
+                  }
+                  className={`flex min-h-[44px] w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-xs font-semibold transition focus-visible:outline-white ${
+                    mobileProductOpen || isProductRoute
+                      ? 'bg-white/15 font-bold text-[#A3E635]'
+                      : 'text-white/90 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  <span>Product</span>
+                  <ChevronDown
+                    aria-hidden="true"
+                    className={`h-4 w-4 transition-transform ${
+                      mobileProductOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+                {mobileProductOpen && (
+                  <div
+                    id="mobile-product-dropdown"
+                    className="mt-1 space-y-1 border-l border-white/15 pl-3"
+                  >
+                    <NavLink to="/product" end onClick={() => setMobileMenuOpen(false)} className={mobileNavLinkClass}>
+                      <span className="inline-flex items-center gap-2.5">
+                        <Rocket className="h-4 w-4 shrink-0 text-[#A3E635]" aria-hidden="true" />
+                        <span>Product Overview</span>
+                      </span>
+                    </NavLink>
+                    {PRODUCT_ITEMS.map((item) => {
+                      const Icon = item.icon;
+                      return (
+                        <NavLink
+                          key={item.to}
+                          to={item.to}
+                          onClick={() => setMobileMenuOpen(false)}
+                          className={mobileNavLinkClass}
+                        >
+                          <span className="inline-flex items-center gap-2.5">
+                            <Icon className="h-4 w-4 shrink-0 text-[#A3E635]" aria-hidden="true" />
+                            <span>{item.title}</span>
+                          </span>
+                        </NavLink>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
               <div className="border-t border-white/10 pt-3">
@@ -604,6 +639,13 @@ export function PublicLayout({
         )}
       </header>
 
+      {openMenu && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 top-16 z-20 hidden bg-[#072A19]/20 backdrop-blur-[1px] transition-opacity lg:block"
+        />
+      )}
+
       <main id="main-content" tabIndex={-1} className="outline-none focus:outline-none focus-visible:outline-none">
         {children}
       </main>
@@ -612,7 +654,7 @@ export function PublicLayout({
       <section className="bg-[#072A19] py-16 text-center text-white">
         <div className="mx-auto max-w-3xl px-4 sm:px-6">
           <h2 className="text-3xl font-extrabold tracking-tight sm:text-4xl">{ctaTitle}</h2>
-          <p className="mt-3 text-xs text-[#C4DBD0] sm:text-sm">{ctaSubtitle}</p>
+          <p className="mt-3 text-sm leading-relaxed text-[#C4DBD0] sm:text-base">{ctaSubtitle}</p>
           <div className="mt-7 flex flex-wrap justify-center gap-3">
             <Link
               to={user ? '/' : '/auth?mode=register'}
@@ -631,71 +673,96 @@ export function PublicLayout({
       </section>
 
       {/* Multi-Column Footer */}
-      <footer className="border-t border-[#E5EAE7] bg-white py-12 text-xs text-[#52635A]">
-        <div className="mx-auto grid max-w-6xl gap-8 px-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-5">
-          <div className="lg:col-span-2">
-            <div className="flex items-center gap-2.5">
-              <BrandMark size="sm" />
-              <span className="text-base font-extrabold text-[#0F1F17]">TynBook</span>
+      <footer className="border-t border-[#E5EAE7] bg-white pt-14 pb-10 text-sm text-[#52635A]">
+        <div className="mx-auto grid max-w-6xl gap-10 px-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-12">
+          <div className="sm:col-span-2 lg:col-span-4">
+            <div className="flex items-center">
+              <img
+                src="/images/tynbook-logo.png"
+                alt="TynBook"
+                className="h-8 w-auto object-contain"
+              />
             </div>
-            <p className="mt-3 max-w-xs leading-relaxed">
-              The Nigerian-first Business Operating System unifying invoicing, tax reporting, approvals, CRM, optional inventory, and multi-channel collections.
+            <p className="mt-3.5 max-w-sm leading-relaxed text-[#52635A]">
+              The Financial Operating System for Nigerian &amp; African B2B teams — unifying VAT &amp; WHT invoicing, bank sync, approvals, CRM, and inventory in Naira.
             </p>
-            <div className="mt-4 flex flex-wrap items-center gap-3">
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-[#D8E2DC] px-3 py-1 font-semibold text-[#0F1F17]">
-                <span>NGN ₦</span>
-                <span className="text-[#52635A]">· Multi-Currency Ready</span>
-              </div>
+            <div className="mt-5 flex flex-wrap items-center gap-2.5">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#BBEAD0] bg-[#ECFDF3] px-3 py-1 text-xs font-semibold text-[#0B5D38]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#16A34A]" aria-hidden="true" />
+                99.9% Uptime · Systems Operational
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#D8E2DC] bg-[#F8FAF9] px-3 py-1 text-xs font-semibold text-[#0F1F17]">
+                NGN ₦ · Multi-Currency
+              </span>
+            </div>
+            <div className="mt-4">
               <Link
                 to="/contact"
-                className="inline-flex items-center gap-1 font-bold text-[#0B3B24] underline decoration-[#0B3B24]/30 underline-offset-4 transition hover:text-[#072A19] hover:decoration-[#0B3B24]"
+                className="inline-flex items-center gap-1.5 text-sm font-bold text-[#0B3B24] underline decoration-[#8AE62B] decoration-2 underline-offset-4 transition hover:text-[#072A19]"
               >
-                Book a Walkthrough <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                Book a 1-on-1 Walkthrough <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
             </div>
           </div>
 
-          <div>
-            <p className="font-bold text-[#0F1F17]">Product</p>
-            <ul className="mt-3 space-y-2">
-              <li><Link to="/product/invoicing" className="hover:text-[#0F1F17]">Invoicing &amp; Receipts</Link></li>
-              <li><Link to="/product/approvals" className="hover:text-[#0F1F17]">Approval Workflows</Link></li>
-              <li><Link to="/product/business-os" className="hover:text-[#0F1F17]">Business OS &amp; Inventory</Link></li>
-              <li><Link to="/product/portability" className="hover:text-[#0F1F17]">Audit &amp; Data Exports</Link></li>
+          <div className="lg:col-span-2">
+            <p className="text-xs font-bold uppercase tracking-wider text-[#0F1F17]">Product</p>
+            <ul className="mt-3.5 space-y-2.5">
+              <li><Link to="/product/invoicing" className="transition-colors hover:text-[#0B5D38]">Invoicing &amp; Receipts</Link></li>
+              <li><Link to="/product/approvals" className="transition-colors hover:text-[#0B5D38]">Approval Workflows</Link></li>
+              <li><Link to="/product/business-os" className="transition-colors hover:text-[#0B5D38]">Business OS &amp; Inventory</Link></li>
+              <li><Link to="/product/automation" className="transition-colors hover:text-[#0B5D38]">WhatsApp &amp; SMS Chasers</Link></li>
+              <li><Link to="/product/portability" className="transition-colors hover:text-[#0B5D38]">Audit &amp; Data Exports</Link></li>
             </ul>
           </div>
 
-          <div>
-            <p className="font-bold text-[#0F1F17]">Explore</p>
-            <ul className="mt-3 space-y-2">
-              <li><Link to="/features" className="hover:text-[#0F1F17]">All Features</Link></li>
-              <li><Link to="/pricing" className="hover:text-[#0F1F17]">Naira Pricing</Link></li>
-              <li><Link to="/resources" className="inline-flex items-center gap-1 hover:text-[#0F1F17]"><BookOpen className="h-3 w-3" aria-hidden="true" /> Resources &amp; Calculators</Link></li>
-              <li><Link to="/product/onboarding" className="hover:text-[#0F1F17]">5-Minute Setup</Link></li>
+          <div className="lg:col-span-2">
+            <p className="text-xs font-bold uppercase tracking-wider text-[#0F1F17]">Explore</p>
+            <ul className="mt-3.5 space-y-2.5">
+              <li><Link to="/features" className="transition-colors hover:text-[#0B5D38]">All Features</Link></li>
+              <li><Link to="/pricing" className="transition-colors hover:text-[#0B5D38]">Naira Pricing</Link></li>
+              <li><Link to="/resources" className="inline-flex items-center gap-1.5 transition-colors hover:text-[#0B5D38]"><BookOpen className="h-3.5 w-3.5 text-[#0B5D38]" aria-hidden="true" /> VAT &amp; WHT Calculator</Link></li>
+              <li><Link to="/product/onboarding" className="transition-colors hover:text-[#0B5D38]">5-Minute Setup</Link></li>
             </ul>
           </div>
 
-          <div>
-            <p className="font-bold text-[#0F1F17]">Company</p>
-            <ul className="mt-3 space-y-2">
-              <li><Link to="/about" className="hover:text-[#0F1F17]">About Us</Link></li>
-              <li><Link to="/careers" className="hover:text-[#0F1F17]">Careers</Link></li>
-              <li><Link to="/contact" className="hover:text-[#0F1F17]">Contact &amp; Walkthrough</Link></li>
-              <li><Link to="/auth" className="hover:text-[#0F1F17]">Sign In</Link></li>
+          <div className="lg:col-span-2">
+            <p className="text-xs font-bold uppercase tracking-wider text-[#0F1F17]">Company</p>
+            <ul className="mt-3.5 space-y-2.5">
+              <li><Link to="/about" className="transition-colors hover:text-[#0B5D38]">About Us</Link></li>
+              <li><Link to="/careers" className="transition-colors hover:text-[#0B5D38]">Careers</Link></li>
+              <li><Link to="/contact" className="transition-colors hover:text-[#0B5D38]">Contact &amp; Demo</Link></li>
+              <li><Link to="/auth" className="transition-colors hover:text-[#0B5D38]">Sign In</Link></li>
+            </ul>
+          </div>
+
+          <div className="lg:col-span-2">
+            <p className="text-xs font-bold uppercase tracking-wider text-[#0F1F17]">Legal &amp; Trust</p>
+            <ul className="mt-3.5 space-y-2.5">
+              <li><Link to="/privacy" className="transition-colors hover:text-[#0B5D38]">Privacy Policy</Link></li>
+              <li><Link to="/terms" className="transition-colors hover:text-[#0B5D38]">Terms &amp; Conditions</Link></li>
+              <li><Link to="/security" className="transition-colors hover:text-[#0B5D38]">Security &amp; NDPA</Link></li>
+              <li><Link to="/cookies" className="transition-colors hover:text-[#0B5D38]">Cookie Policy</Link></li>
             </ul>
           </div>
         </div>
 
-        <div className="mx-auto mt-10 flex max-w-6xl flex-wrap items-center justify-between gap-3 border-t border-[#E5EAE7] px-4 pt-6 sm:px-6">
-          <span>© {CURRENT_YEAR} TynBook Business OS. All rights reserved.</span>
-          <div className="flex flex-wrap items-center gap-4">
-            <span className="inline-flex items-center gap-1"><FileText className="h-3.5 w-3.5" aria-hidden="true" /> VAT &amp; WHT Reporting</span>
-            <span className="inline-flex items-center gap-1"><Landmark className="h-3.5 w-3.5" aria-hidden="true" /> Paystack &amp; Bank Transfers</span>
-            <span className="inline-flex items-center gap-1"><Workflow className="h-3.5 w-3.5" aria-hidden="true" /> Automated Chasers</span>
-            <span className="inline-flex items-center gap-1"><ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" /> Isolated Data Storage</span>
-            <span className="inline-flex items-center gap-1"><Boxes className="h-3.5 w-3.5" aria-hidden="true" /> Modular Operations</span>
-            <span className="inline-flex items-center gap-1"><Clock className="h-3.5 w-3.5" aria-hidden="true" /> Recurring Retainers</span>
-            <span className="inline-flex items-center gap-1"><FileCheck2 className="h-3.5 w-3.5" aria-hidden="true" /> Verified PDF Receipts</span>
+        <div className="mx-auto mt-12 flex max-w-6xl flex-wrap items-center justify-between gap-4 border-t border-[#E5EAE7] px-4 pt-6 text-xs text-[#52635A] sm:px-6">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <span className="font-medium text-[#0F1F17]">
+              © {CURRENT_YEAR} TynBook Business OS. Built in Lekki Phase 1, Lagos.
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#F8FAF9] px-2.5 py-1 font-semibold text-[#0F1F17] ring-1 ring-[#E5EAE7]">
+              <FileText className="h-3.5 w-3.5 text-[#0B5D38]" aria-hidden="true" /> FIRS VAT &amp; WHT
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#F8FAF9] px-2.5 py-1 font-semibold text-[#0F1F17] ring-1 ring-[#E5EAE7]">
+              <Landmark className="h-3.5 w-3.5 text-[#0B5D38]" aria-hidden="true" /> Paystack &amp; NUBAN
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#F8FAF9] px-2.5 py-1 font-semibold text-[#0F1F17] ring-1 ring-[#E5EAE7]">
+              <ShieldCheck className="h-3.5 w-3.5 text-[#0B5D38]" aria-hidden="true" /> NDPA Isolated
+            </span>
           </div>
         </div>
       </footer>

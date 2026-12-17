@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import type { Business, OrganizationRole, OrganizationSummary, User } from '../types';
+import type { AuthMeResponse, Business, OrganizationRole, OrganizationSummary, User } from '../types';
 
 export interface CreateOrganizationPayload {
   name: string;
@@ -37,8 +37,10 @@ export interface AuthContextValue {
     phone?: string;
     bank_name?: string;
     account_number?: string;
-  }) => Promise<void>;
+  }) => Promise<{ requiresVerification: boolean }>;
   logout: () => Promise<void>;
+  completeAuthSession: (data: AuthMeResponse & { token: string }) => void;
+  completeTwoFactorLogin: (twoFactorToken: string, code: string) => Promise<void>;
   refreshMe: () => Promise<void>;
   setBusiness: (b: Business, nextOrgs?: OrganizationSummary[]) => void;
   switchOrganization: (organizationUuidOrId: string | number) => Promise<void>;

@@ -10,6 +10,9 @@ import { isWorkspaceUuid, orgPath } from './lib/workspaceRoute';
 const AppShell = lazy(() => import('./components/AppShell').then((m) => ({ default: m.AppShell })));
 const AuthPage = lazy(() => import('./pages/AuthPage').then((m) => ({ default: m.AuthPage })));
 const AuthCallbackPage = lazy(() => import('./pages/AuthCallbackPage').then((m) => ({ default: m.AuthCallbackPage })));
+const ForgotPasswordPage = lazy(() => import('./pages/ResetPasswordPage').then((m) => ({ default: m.ForgotPasswordPage })));
+const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage').then((m) => ({ default: m.ResetPasswordPage })));
+const VerifyEmailPage = lazy(() => import('./pages/VerifyEmailPage').then((m) => ({ default: m.VerifyEmailPage })));
 const AcceptInvitationPage = lazy(() => import('./pages/AcceptInvitationPage').then((m) => ({ default: m.AcceptInvitationPage })));
 const AccountPage = lazy(() => import('./pages/AccountPage').then((m) => ({ default: m.AccountPage })));
 const AdminConsolePage = lazy(() => import('./pages/admin/AdminConsolePage').then((m) => ({ default: m.AdminConsolePage })));
@@ -17,6 +20,7 @@ const ApprovalsPage = lazy(() => import('./pages/ApprovalsPage').then((m) => ({ 
 const AuditLogsPage = lazy(() => import('./pages/AuditLogsPage').then((m) => ({ default: m.AuditLogsPage })));
 const BillingPage = lazy(() => import('./pages/BillingPage').then((m) => ({ default: m.BillingPage })));
 const BillsPage = lazy(() => import('./pages/BillsPage').then((m) => ({ default: m.BillsPage })));
+const ChasersPage = lazy(() => import('./pages/ChasersPage').then((m) => ({ default: m.ChasersPage })));
 const BusinessIntelligencePage = lazy(() => import('./pages/BusinessIntelligencePage').then((m) => ({ default: m.BusinessIntelligencePage })));
 const CrmPipelinePage = lazy(() => import('./pages/CrmPipelinePage').then((m) => ({ default: m.CrmPipelinePage })));
 const CustomerCreatePage = lazy(() => import('./pages/CustomerCreatePage').then((m) => ({ default: m.CustomerCreatePage })));
@@ -46,6 +50,10 @@ const FeaturesPage = lazy(() => import('./pages/public/FeaturesPage').then((m) =
 const PricingPage = lazy(() => import('./pages/public/PricingPage').then((m) => ({ default: m.PricingPage })));
 const ProductPage = lazy(() => import('./pages/public/ProductPage').then((m) => ({ default: m.ProductPage })));
 const ResourcesPage = lazy(() => import('./pages/public/ResourcesPage').then((m) => ({ default: m.ResourcesPage })));
+const PrivacyPolicyPage = lazy(() => import('./pages/public/LegalPages').then((m) => ({ default: m.PrivacyPolicyPage })));
+const TermsPage = lazy(() => import('./pages/public/LegalPages').then((m) => ({ default: m.TermsPage })));
+const SecurityPage = lazy(() => import('./pages/public/LegalPages').then((m) => ({ default: m.SecurityPage })));
+const CookiePolicyPage = lazy(() => import('./pages/public/LegalPages').then((m) => ({ default: m.CookiePolicyPage })));
 const PublicInvoicePage = lazy(() => import('./pages/PublicInvoicePage').then((m) => ({ default: m.PublicInvoicePage })));
 const PublicReceiptPage = lazy(() => import('./pages/PublicReceiptPage').then((m) => ({ default: m.PublicReceiptPage })));
 const QuotesPage = lazy(() => import('./pages/QuotesPage').then((m) => ({ default: m.QuotesPage })));
@@ -56,7 +64,6 @@ const SalesOrdersPage = lazy(() => import('./pages/SalesOrdersPage').then((m) =>
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 const SupportTicketsPage = lazy(() => import('./pages/SupportTicketsPage').then((m) => ({ default: m.SupportTicketsPage })));
 const TeamPage = lazy(() => import('./pages/TeamPage').then((m) => ({ default: m.TeamPage })));
-const TemplatesPage = lazy(() => import('./pages/TemplatesPage').then((m) => ({ default: m.TemplatesPage })));
 const WorkflowsPage = lazy(() => import('./pages/WorkflowsPage').then((m) => ({ default: m.WorkflowsPage })));
 
 function PageRouteFallback() {
@@ -146,6 +153,10 @@ function WorkspaceProtectedRoutes() {
     return <Navigate to="/auth" replace />;
   }
 
+  if (!user.email_verified_at) {
+    return <Navigate to="/verify-email" replace />;
+  }
+
   if (!validUuid) {
     const fallback = getActiveOrganizationUuid() || business?.uuid;
     return <Navigate to={fallback ? `/org/${fallback}` : '/'} replace />;
@@ -190,6 +201,10 @@ function LegacyWorkspaceRedirect() {
     return <Navigate to="/auth" replace />;
   }
 
+  if (!user.email_verified_at) {
+    return <Navigate to="/verify-email" replace />;
+  }
+
   const targetOrg = getActiveOrganizationUuid() || business?.uuid;
   if (!targetOrg) {
     return <Navigate to="/" replace />;
@@ -220,12 +235,62 @@ function SuperAdminRoute() {
     return <Navigate to="/auth" replace />;
   }
 
+  if (!user.email_verified_at) {
+    return <Navigate to="/verify-email" replace />;
+  }
+
   if (!user.is_super_admin) {
     return <Navigate to="/" replace />;
   }
 
   return <AdminConsolePage />;
 }
+
+const LEGACY_WORKSPACE_PATHS = [
+  '/dashboard',
+  '/onboarding',
+  '/customers',
+  '/customers/new',
+  '/customers/:id',
+  '/debtors',
+  '/crm',
+  '/sales-orders',
+  '/invoices',
+  '/recurring',
+  '/invoices/new',
+  '/quotes/new',
+  '/proformas/new',
+  '/invoices/:id',
+  '/quotes',
+  '/receipts',
+  '/payments',
+  '/finance',
+  '/bills',
+  '/recurring-bills',
+  '/expenses',
+  '/bi',
+  '/reports',
+  '/inventory',
+  '/purchase-orders',
+  '/operations',
+  '/projects',
+  '/payroll',
+  '/approvals',
+  '/documents',
+  '/workflows',
+  '/support',
+  '/templates',
+  '/emails',
+  '/chasers',
+  '/team',
+  '/audit-logs',
+  '/data-ownership',
+  '/billing',
+  '/team-billing',
+  '/integrations',
+  '/settings',
+  '/account',
+] as const;
 
 export default function App() {
   return (
@@ -234,7 +299,7 @@ export default function App() {
         <ToastProvider>
           <Suspense fallback={<PageRouteFallback />}>
             <Routes>
-              <Route path="/welcome" element={<LandingPage />} />
+              <Route path="/welcome" element={<Navigate to="/" replace />} />
               <Route path="/product" element={<ProductPage />} />
               <Route path="/product/:slug" element={<ProductPage />} />
               <Route path="/features" element={<FeaturesPage />} />
@@ -243,8 +308,15 @@ export default function App() {
               <Route path="/about" element={<AboutPage />} />
               <Route path="/careers" element={<CareersPage />} />
               <Route path="/contact" element={<ContactPage />} />
+              <Route path="/privacy" element={<PrivacyPolicyPage />} />
+              <Route path="/terms" element={<TermsPage />} />
+              <Route path="/security" element={<SecurityPage />} />
+              <Route path="/cookies" element={<CookiePolicyPage />} />
               <Route path="/auth" element={<AuthPage />} />
               <Route path="/auth/callback" element={<AuthCallbackPage />} />
+              <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+              <Route path="/reset-password" element={<ResetPasswordPage />} />
+              <Route path="/verify-email" element={<VerifyEmailPage />} />
               <Route path="/invite/:token" element={<AcceptInvitationPage />} />
               <Route path="/i/:token" element={<PublicInvoicePage />} />
               <Route path="/r/:token" element={<PublicReceiptPage />} />
@@ -263,6 +335,7 @@ export default function App() {
                 <Route path="sales-orders" element={withWorkspaceSuspense(<SalesOrdersPage />, ['orders.view'])} />
                 <Route path="invoices" element={withWorkspaceSuspense(<InvoicesPage />, ['invoices.view'])} />
                 <Route path="recurring" element={withWorkspaceSuspense(<RecurringInvoicesPage />, ['invoices.view'])} />
+                <Route path="recurring-invoices" element={<Navigate to="../recurring" replace />} />
                 <Route path="invoices/new" element={withWorkspaceSuspense(<InvoiceCreatePage />, ['invoices.create'])} />
                 <Route path="quotes/new" element={withWorkspaceSuspense(<InvoiceCreatePage forcedMode="quotation" />, ['quotes.create', 'invoices.create'])} />
                 <Route path="proformas/new" element={withWorkspaceSuspense(<InvoiceCreatePage forcedMode="proforma" />, ['invoices.create'])} />
@@ -287,7 +360,7 @@ export default function App() {
                 <Route path="support" element={withWorkspaceSuspense(<SupportTicketsPage />)} />
                 <Route path="templates" element={withWorkspaceSuspense(<SettingsPage initialSection="templates" />, ['templates.view', 'settings.view', 'settings.manage'])} />
                 <Route path="emails" element={withWorkspaceSuspense(<EmailSystemPage />, ['templates.view', 'settings.view', 'settings.manage'])} />
-                <Route path="chasers" element={withWorkspaceSuspense(<TemplatesPage initialSection="chasers" />, ['templates.view'])} />
+                <Route path="chasers" element={withWorkspaceSuspense(<ChasersPage />, ['templates.view'])} />
                 <Route path="team" element={withWorkspaceSuspense(<TeamPage />, ['team.view', 'team.manage'])} />
                 <Route path="audit-logs" element={withWorkspaceSuspense(<AuditLogsPage />, ['settings.view', 'team.view', 'reports.view'])} />
                 <Route path="data-ownership" element={withWorkspaceSuspense(<DataOwnershipPage />, ['settings.view', 'reports.export', 'settings.manage'])} />
@@ -299,49 +372,9 @@ export default function App() {
               </Route>
 
               <Route element={<LegacyWorkspaceRedirect />}>
-                <Route path="/dashboard" element={null} />
-                <Route path="/onboarding" element={null} />
-                <Route path="/customers" element={null} />
-                <Route path="/customers/new" element={null} />
-                <Route path="/customers/:id" element={null} />
-                <Route path="/debtors" element={null} />
-                <Route path="/crm" element={null} />
-                <Route path="/sales-orders" element={null} />
-                <Route path="/invoices" element={null} />
-                <Route path="/recurring" element={null} />
-                <Route path="/invoices/new" element={null} />
-                <Route path="/quotes/new" element={null} />
-                <Route path="/proformas/new" element={null} />
-                <Route path="/invoices/:id" element={null} />
-                <Route path="/quotes" element={null} />
-                <Route path="/receipts" element={null} />
-                <Route path="/payments" element={null} />
-                <Route path="/finance" element={null} />
-                <Route path="/bills" element={null} />
-                <Route path="/recurring-bills" element={null} />
-                <Route path="/expenses" element={null} />
-                <Route path="/bi" element={null} />
-                <Route path="/reports" element={null} />
-                <Route path="/inventory" element={null} />
-                <Route path="/purchase-orders" element={null} />
-                <Route path="/operations" element={null} />
-                <Route path="/projects" element={null} />
-                <Route path="/payroll" element={null} />
-                <Route path="/approvals" element={null} />
-                <Route path="/documents" element={null} />
-                <Route path="/workflows" element={null} />
-                <Route path="/support" element={null} />
-                <Route path="/templates" element={null} />
-                <Route path="/emails" element={null} />
-                <Route path="/chasers" element={null} />
-                <Route path="/team" element={null} />
-                <Route path="/audit-logs" element={null} />
-                <Route path="/data-ownership" element={null} />
-                <Route path="/billing" element={null} />
-                <Route path="/team-billing" element={null} />
-                <Route path="/integrations" element={null} />
-                <Route path="/settings" element={null} />
-                <Route path="/account" element={null} />
+                {LEGACY_WORKSPACE_PATHS.map((path) => (
+                  <Route key={path} path={path} element={null} />
+                ))}
               </Route>
 
               <Route path="/:orgUuid/*" element={<LegacyOrgUuidRedirect />} />

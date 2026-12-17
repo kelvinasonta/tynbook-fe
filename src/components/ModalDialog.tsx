@@ -67,25 +67,25 @@ export function ModalDialog({
         }
         pressedOutsideRef.current = false;
       }}
-      className={`m-auto w-[calc(100%-1.5rem)] sm:w-[calc(100%-2rem)] ${maxWidthClass} rounded-2xl border border-[#EBECEE] bg-white p-0 text-[#1B212D] shadow-2xl`}
+      className={`m-auto w-[calc(100%-1.5rem)] sm:w-[calc(100%-2rem)] ${maxWidthClass} rounded-2xl border border-[#EAECF0] bg-white p-0 text-[#101828] shadow-2xl`}
     >
-      <div className="flex items-start justify-between gap-3 border-b border-[#EBECEE] px-4 py-3.5 sm:gap-4 sm:px-6 sm:py-4">
+      <div className="flex items-start justify-between gap-3 border-b border-[#EAECF0] px-4 py-3.5 sm:gap-4 sm:px-6 sm:py-4">
         <div className="min-w-0">
-          <h1 id={titleId} className="text-base font-bold text-[#1B212D]">
+          <h1 id={titleId} className="text-base font-bold text-[#101828]">
             {title}
           </h1>
-          {subtitle && <p className="mt-0.5 text-xs text-[#787D86]">{subtitle}</p>}
+          {subtitle && <p className="mt-0.5 text-xs text-[#667085]">{subtitle}</p>}
         </div>
         <button
           type="button"
           onClick={onClose}
           aria-label="Close dialog"
-          className="shrink-0 rounded-lg p-1.5 text-[#787D86] transition hover:bg-[#F8F9FA] hover:text-[#1B212D]"
+          className="shrink-0 rounded-lg p-1.5 text-[#667085] transition hover:bg-[#F9FAFB] hover:text-[#101828]"
         >
           <X className="h-4 w-4" />
         </button>
       </div>
-      <div className="max-h-[80dvh] overscroll-contain overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">{children}</div>
+      <div className="max-h-[82dvh] lg:max-h-[86dvh] overscroll-contain overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">{children}</div>
     </dialog>
   );
 }

@@ -39,7 +39,13 @@ let cachedFlags: FeatureFlags | null = null;
 let inflightRequest: Promise<FeatureFlags> | null = null;
 
 export function isRouteFeatureEnabled(path: string, flags: FeatureFlags): boolean {
-  if (path.startsWith('/finance') || path.startsWith('/bills') || path.startsWith('/reports')) {
+  if (
+    path.startsWith('/finance') ||
+    path.startsWith('/bills') ||
+    path.startsWith('/recurring-bills') ||
+    path.startsWith('/expenses') ||
+    path.startsWith('/reports')
+  ) {
     return flags.finance;
   }
   if (path.startsWith('/bi')) {
