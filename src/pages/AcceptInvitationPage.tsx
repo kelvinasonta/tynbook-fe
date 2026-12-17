@@ -3,6 +3,7 @@ import { useEffect, useId, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AuthSplitShell } from '../components/auth/AuthSplitShell';
 import { useAuth } from '../context/useAuth';
+import { useToast } from '../context/useToast';
 import {
   apiFetch,
   ApiError,
@@ -11,6 +12,7 @@ import {
   setToken,
 } from '../lib/api';
 import { formatDate } from '../lib/format';
+import { orgPath } from '../lib/workspaceRoute';
 import type { Business } from '../types';
 
 interface PublicInvitationPayload {
@@ -45,6 +47,7 @@ export function AcceptInvitationPage() {
   const { token } = useParams<{ token: string }>();
   const navigate = useNavigate();
   const { user, refreshMe } = useAuth();
+  const { pushToast } = useToast();
 
   const [invitation, setInvitation] = useState<PublicInvitationPayload | null>(null);
   const [loading, setLoading] = useState(true);
@@ -113,7 +116,7 @@ export function AcceptInvitationPage() {
         setActiveOrganizationUuid(null);
       }
 
-      const res = await apiFetch<{ token: string; business?: { uuid?: string } }>(
+      const res = await apiFetch<{ token: string; business?: { id?: string | number; uuid?: string } }>(
         `/public/invitations/${token}/accept`,
         {
           method: 'POST',
@@ -125,13 +128,18 @@ export function AcceptInvitationPage() {
         }
       );
       setToken(res.token);
-      if (res.business?.uuid) {
-        setActiveOrganizationUuid(res.business.uuid);
+      const resolvedOrgUuid =
+        res.business?.uuid ?? (typeof res.business?.id === 'string' ? res.business.id : undefined);
+      if (resolvedOrgUuid) {
+        setActiveOrganizationUuid(resolvedOrgUuid);
       }
       await refreshMe();
-      navigate(res.business?.uuid ? `/${res.business.uuid}/dashboard` : '/', { replace: true });
+      pushToast({ title: 'Welcome to the workspace!', severity: 'success' });
+      navigate(resolvedOrgUuid ? orgPath(resolvedOrgUuid, '/') : '/dashboard', { replace: true });
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Unable to accept invitation.');
+      const msg = err instanceof ApiError ? err.message : 'Unable to accept invitation.';
+      setError(msg);
+      pushToast({ title: msg, severity: 'error' });
     } finally {
       setSubmitting(false);
     }

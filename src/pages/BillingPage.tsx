@@ -87,8 +87,8 @@ function statusBadgeMeta(status: string, inGracePeriod?: boolean): {
   }
   return {
     label: 'Active',
-    badgeClass: 'border-[#CDEFD2] bg-[#F1FBEF] text-[#1E7E45]',
-    textClass: 'text-[#1E7E45]',
+    badgeClass: 'border-[#ABEFC6] bg-[#F4FBF7] text-[#067647]',
+    textClass: 'text-[#067647]',
   };
 }
 
@@ -100,6 +100,10 @@ export function BillingPage() {
   const [plans, setPlans] = useState<ExtendedPlan[]>([]);
   const [usage, setUsage] = useState<ExtendedBillingUsage | null>(null);
   const [paystackConfigured, setPaystackConfigured] = useState(false);
+  const [activeProvider, setActiveProvider] = useState<'paystack' | 'bachs' | 'flutterwave'>('paystack');
+  const [paymentProviders, setPaymentProviders] = useState<
+    Array<{ key: 'paystack' | 'bachs' | 'flutterwave'; label: string; configured: boolean; active: boolean }>
+  >([]);
   const [subPayments, setSubPayments] = useState<ExtendedSubPayment[]>([]);
   const [busyPlan, setBusyPlan] = useState<SaasPlan['id'] | null>(null);
   const [verifyingRef, setVerifyingRef] = useState<string | null>(null);
@@ -116,13 +120,20 @@ export function BillingPage() {
       plans: ExtendedPlan[];
       usage: ExtendedBillingUsage;
       paystack_configured?: boolean;
+      active_payment_provider?: 'paystack' | 'bachs' | 'flutterwave';
+      payment_providers?: Array<{ key: 'paystack' | 'bachs' | 'flutterwave'; label: string; configured: boolean; active: boolean }>;
       subscription_payments?: ExtendedSubPayment[];
     }>('/billing')
       .then((billingRes) => {
         if (!active) return;
         setPlans(billingRes.plans);
         setUsage(billingRes.usage);
-        setPaystackConfigured(Boolean(billingRes.paystack_configured));
+        const providers = billingRes.payment_providers ?? [];
+        setPaymentProviders(providers);
+        const activeKey = billingRes.active_payment_provider ?? 'paystack';
+        setActiveProvider(activeKey);
+        const activeInfo = providers.find((p) => p.key === activeKey);
+        setPaystackConfigured(activeInfo ? activeInfo.configured : Boolean(billingRes.paystack_configured));
         setSubPayments(billingRes.subscription_payments ?? []);
       })
       .catch((err) => {
@@ -139,7 +150,7 @@ export function BillingPage() {
   }, [reloadTick, pushToast]);
 
   useEffect(() => {
-    const ref = searchParams.get('reference') || searchParams.get('trxref');
+    const ref = searchParams.get('reference') || searchParams.get('tx_ref') || searchParams.get('trxref');
     if (!ref || verifiedCallbackRef.current === ref) return;
     verifiedCallbackRef.current = ref;
 
@@ -183,7 +194,8 @@ export function BillingPage() {
     setBusyPlan(planId);
     try {
       const res = await apiFetch<{
-        mode: 'paystack' | 'sandbox' | 'immediate' | 'scheduled';
+        mode: 'paystack' | 'bachs' | 'flutterwave' | 'sandbox' | 'immediate' | 'scheduled';
+        provider?: string;
         authorization_url?: string;
         business?: Business;
         usage?: ExtendedBillingUsage;
@@ -192,11 +204,12 @@ export function BillingPage() {
         body: JSON.stringify({
           plan: planId,
           billing_cycle: billingCycle,
+          provider: activeProvider,
           callback_url: `${window.location.origin}${orgPath(business?.uuid, '/billing')}`,
         }),
       });
 
-      if (res.mode === 'paystack' && res.authorization_url) {
+      if (res.authorization_url && ['paystack', 'bachs', 'flutterwave'].includes(res.mode)) {
         window.location.assign(res.authorization_url);
         return;
       }
@@ -303,19 +316,21 @@ export function BillingPage() {
           <span
             className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold ${
               paystackConfigured
-                ? 'border-[#CDEFD2] bg-[#F1FBEF] text-[#1E7E45]'
+                ? 'border-[#ABEFC6] bg-[#F4FBF7] text-[#067647]'
                 : 'border-amber-200 bg-amber-50 text-amber-800'
             }`}
           >
             <CreditCard className="h-3.5 w-3.5" />
-            {paystackConfigured ? 'Paystack Live Checkout Ready' : 'Sandbox Billing Mode'}
+            {paystackConfigured
+              ? `${paymentProviders.find((p) => p.key === activeProvider)?.label ?? 'Paystack'} Live Checkout Ready`
+              : `Sandbox Billing Mode (${paymentProviders.find((p) => p.key === activeProvider)?.label ?? 'Paystack'})`}
           </span>
         }
       />
 
       {verifyingRef && (
         <div className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm font-medium text-sky-800">
-          Verifying Paystack payment reference <span className="font-mono">{verifyingRef}</span>...
+          Verifying payment reference <span className="font-mono">{verifyingRef}</span>...
         </div>
       )}
       {/* Grace Period Alert Banner */}
@@ -389,13 +404,13 @@ export function BillingPage() {
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <div className={`${CARD_CLASS} p-5`}>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs text-[#787D86]">Current Plan</span>
+                  <span className="text-xs text-[#667085]">Current Plan</span>
                   <span className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold ${statusMeta.badgeClass}`}>
                     {statusMeta.label}
                   </span>
                 </div>
-                <div className="mt-1.5 text-lg font-bold text-[#1B212D]">{usage.plan.name}</div>
-                <div className="mt-1 text-xs text-[#787D86]">
+                <div className="mt-1.5 text-lg font-bold text-[#101828]">{usage.plan.name}</div>
+                <div className="mt-1 text-xs text-[#667085]">
                   {usage.plan.id === 'starter'
                     ? 'Free forever tier'
                     : usage.plan_renews_at
@@ -404,20 +419,20 @@ export function BillingPage() {
                 </div>
               </div>
               <div className={`${CARD_CLASS} p-5`}>
-                <div className="text-xs text-[#787D86]">Invoices This Month</div>
-                <div className="mt-1.5 text-lg font-bold text-[#1B212D] tabular-nums">
+                <div className="text-xs text-[#667085]">Invoices This Month</div>
+                <div className="mt-1.5 text-lg font-bold text-[#101828] tabular-nums">
                   {usage.invoices_this_month} / {usage.plan.monthly_invoices_limit ?? 'Unlimited'}
                 </div>
               </div>
               <div className={`${CARD_CLASS} p-5`}>
-                <div className="text-xs text-[#787D86]">Team Seats Used</div>
-                <div className="mt-1.5 text-lg font-bold text-[#1B212D] tabular-nums">
+                <div className="text-xs text-[#667085]">Team Seats Used</div>
+                <div className="mt-1.5 text-lg font-bold text-[#101828] tabular-nums">
                   {usage.team_members_count} / {usage.plan.team_members_limit ?? 'Unlimited'}
                 </div>
               </div>
               <div className={`${CARD_CLASS} p-5`}>
-                <div className="text-xs text-[#787D86]">Workspaces</div>
-                <div className="mt-1.5 text-lg font-bold text-[#1B212D] tabular-nums">
+                <div className="text-xs text-[#667085]">Workspaces</div>
+                <div className="mt-1.5 text-lg font-bold text-[#101828] tabular-nums">
                   {usage.workspaces_count ?? 1} / {usage.plan.workspaces_limit ?? 'Unlimited'}
                 </div>
               </div>
@@ -496,7 +511,7 @@ export function BillingPage() {
                       isPopular
                         ? 'border-[#0B5D38]/50 shadow-sm ring-1 ring-[#0B5D38]/15'
                         : isCurrent
-                          ? 'border-[#1B212D]'
+                          ? 'border-[#101828]'
                           : 'border-[#EAECF0]'
                     }`}
                   >
@@ -510,13 +525,13 @@ export function BillingPage() {
                     {/* Tinted Header Block with Price + CTA */}
                     <div
                       className={`rounded-xl p-4 ${
-                        isPopular ? 'bg-[#ECFDF3]' : 'bg-[#F4F6F8]'
+                        isPopular ? 'bg-[#F4FBF7]' : 'bg-[#F9FAFB]'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <h2 className="text-sm font-bold text-[#101828]">{p.name}</h2>
                         {isCurrent && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-[#C8EE44] px-2.5 py-0.5 text-[11px] font-semibold text-[#1B212D]">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-[#0B5D38] px-2.5 py-0.5 text-[11px] font-semibold text-white">
                             <Check className="h-3 w-3" /> Current
                           </span>
                         )}
@@ -613,12 +628,12 @@ export function BillingPage() {
             {/* Subscription Billing History */}
             {subPayments.length > 0 && (
               <div className={`${CARD_CLASS} overflow-hidden`}>
-                <div className="border-b border-[#EBECEE] px-5 py-4">
-                  <h2 className="text-sm font-bold text-[#1B212D]">Subscription Billing History</h2>
+                <div className="border-b border-[#EAECF0] px-5 py-4">
+                  <h2 className="text-sm font-bold text-[#101828]">Subscription Billing History</h2>
                 </div>
                 <div tabIndex={0} role="region" aria-label="Subscription billing history" className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
-                    <thead className="border-b border-[#EBECEE] bg-[#F8F9FA] uppercase text-[#787D86]">
+                    <thead className="border-b border-[#EAECF0] bg-[#F9FAFB] text-[11px] font-medium uppercase tracking-wider text-[#667085]">
                       <tr>
                         <th className="px-5 py-3">Date</th>
                         <th className="px-4 py-3">Reference</th>
@@ -628,23 +643,23 @@ export function BillingPage() {
                         <th className="px-5 py-3 text-right">Amount</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#F1F2F4]">
+                    <tbody className="divide-y divide-[#EAECF0]">
                       {subPayments.map((sp) => (
                         <tr key={sp.id}>
                           <td className="px-5 py-3 text-[#4B5563] tabular-nums">{formatDate(sp.created_at)}</td>
                           <td className="px-4 py-3">
-                            <div className="font-mono text-[#1B212D]">{sp.reference}</div>
+                            <div className="font-mono text-[#101828]">{sp.reference}</div>
                             {sp.invoice_code && (
-                              <div className="text-[11px] text-[#787D86]">Invoice: {sp.invoice_code}</div>
+                              <div className="text-[11px] text-[#667085]">Invoice: {sp.invoice_code}</div>
                             )}
                           </td>
-                          <td className="px-4 py-3 font-semibold capitalize text-[#1B212D]">{sp.plan}</td>
+                          <td className="px-4 py-3 font-semibold capitalize text-[#101828]">{sp.plan}</td>
                           <td className="px-4 py-3 capitalize text-[#4B5563]">{sp.provider}</td>
                           <td className="px-4 py-3">
                             <span
                               className={`inline-flex rounded-full px-2.5 py-0.5 font-semibold capitalize ${
                                 sp.status === 'confirmed'
-                                  ? 'bg-[#F1FBEF] text-[#1E7E45]'
+                                  ? 'bg-[#F4FBF7] text-[#067647]'
                                   : sp.status === 'failed'
                                     ? 'bg-rose-50 text-rose-700'
                                     : 'bg-amber-50 text-amber-800'
@@ -658,7 +673,7 @@ export function BillingPage() {
                               </div>
                             )}
                           </td>
-                          <td className="px-5 py-3 text-right font-bold text-[#1B212D] tabular-nums">
+                          <td className="px-5 py-3 text-right font-bold text-[#101828] tabular-nums">
                             {formatNaira(sp.amount_kobo)}
                           </td>
                         </tr>
@@ -674,44 +689,44 @@ export function BillingPage() {
           <aside className="space-y-4">
             <div className={`${CARD_CLASS} space-y-4 p-5`}>
               <div className="flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-[#29A073]" />
-                <h2 className="text-sm font-bold text-[#1B212D]">Subscription & Entitlements</h2>
+                <ShieldCheck className="h-4 w-4 text-[#0B5D38]" />
+                <h2 className="text-sm font-bold text-[#101828]">Subscription & Entitlements</h2>
               </div>
 
               <div className={`${SUBTLE_PANEL_CLASS} space-y-2.5 p-4 text-xs`}>
                 <div className="flex justify-between gap-2">
-                  <span className="text-[#787D86]">Billing Status</span>
+                  <span className="text-[#667085]">Billing Status</span>
                   <span className={`font-semibold ${statusMeta.textClass}`}>{statusMeta.label}</span>
                 </div>
                 {usage.plan_started_at && (
                   <div className="flex justify-between gap-2">
-                    <span className="text-[#787D86]">Plan Started</span>
-                    <span className="font-semibold text-[#1B212D]">{formatDate(usage.plan_started_at)}</span>
+                    <span className="text-[#667085]">Plan Started</span>
+                    <span className="font-semibold text-[#101828]">{formatDate(usage.plan_started_at)}</span>
                   </div>
                 )}
                 {usage.plan_renews_at && (
                   <div className="flex justify-between gap-2">
-                    <span className="text-[#787D86]">
+                    <span className="text-[#667085]">
                       {usage.subscription_status === 'cancelled' ? 'Access Ends' : 'Next Renewal'}
                     </span>
-                    <span className="font-semibold text-[#1B212D]">{formatDate(usage.plan_renews_at)}</span>
+                    <span className="font-semibold text-[#101828]">{formatDate(usage.plan_renews_at)}</span>
                   </div>
                 )}
                 {usage.in_grace_period && usage.grace_ends_at && (
                   <div className="flex justify-between gap-2">
-                    <span className="text-[#787D86]">Grace Period Ends</span>
+                    <span className="text-[#667085]">Grace Period Ends</span>
                     <span className="font-semibold text-rose-700">{formatDate(usage.grace_ends_at)}</span>
                   </div>
                 )}
                 {failedAttempts > 0 && (
                   <div className="flex justify-between gap-2">
-                    <span className="text-[#787D86]">Failed Renewal Attempts</span>
+                    <span className="text-[#667085]">Failed Renewal Attempts</span>
                     <span className="font-semibold text-rose-700">{failedAttempts}</span>
                   </div>
                 )}
                 {usage.pending_downgrade_plan && (
                   <div className="flex justify-between gap-2">
-                    <span className="text-[#787D86]">Pending Downgrade</span>
+                    <span className="text-[#667085]">Pending Downgrade</span>
                     <span className="font-semibold capitalize text-amber-700">
                       {usage.pending_downgrade_plan}
                     </span>
@@ -719,8 +734,8 @@ export function BillingPage() {
                 )}
                 {usage.paystack_subscription_code && (
                   <div className="flex justify-between gap-2">
-                    <span className="text-[#787D86]">Paystack Sub ID</span>
-                    <span className="font-mono font-semibold text-[#1B212D]">
+                    <span className="text-[#667085]">Paystack Sub ID</span>
+                    <span className="font-mono font-semibold text-[#101828]">
                       {usage.paystack_subscription_code}
                     </span>
                   </div>
@@ -729,26 +744,26 @@ export function BillingPage() {
 
               <div className={`${SUBTLE_PANEL_CLASS} space-y-2.5 p-4 text-xs`}>
                 <div className="flex justify-between">
-                  <span className="text-[#787D86]">Automated Chasers</span>
-                  <span className="font-semibold text-[#1B212D]">
+                  <span className="text-[#667085]">Automated Chasers</span>
+                  <span className="font-semibold text-[#101828]">
                     {usage.plan.auto_chasers ? 'Enabled' : 'Upgrade needed'}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[#787D86]">Recurring Invoices</span>
-                  <span className="font-semibold text-[#1B212D]">
+                  <span className="text-[#667085]">Recurring Invoices</span>
+                  <span className="font-semibold text-[#101828]">
                     {usage.plan.recurring_invoices ? 'Enabled' : 'Upgrade needed'}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[#787D86]">CSV Export</span>
-                  <span className="font-semibold text-[#1B212D]">
+                  <span className="text-[#667085]">CSV Export</span>
+                  <span className="font-semibold text-[#101828]">
                     {usage.plan.csv_export ? 'Enabled' : 'Upgrade needed'}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[#787D86]">Paystack Webhook</span>
-                  <span className="font-semibold text-[#1B212D]">
+                  <span className="text-[#667085]">Paystack Webhook</span>
+                  <span className="font-semibold text-[#101828]">
                     {usage.plan.paystack_webhook ? 'Enabled' : 'Manual only'}
                   </span>
                 </div>
@@ -777,15 +792,15 @@ export function BillingPage() {
           aria-modal="true"
           aria-labelledby="billing-confirm-title"
         >
-          <div className="w-full max-w-md rounded-2xl border border-[#EBECEE] bg-white p-6 shadow-xl">
+          <div className="w-full max-w-md rounded-2xl border border-[#EAECF0] bg-white p-6 shadow-xl">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h3 id="billing-confirm-title" className="text-base font-bold text-[#1B212D]">
+                <h3 id="billing-confirm-title" className="text-base font-bold text-[#101828]">
                   {confirmAction.kind === 'cancel'
                     ? `Cancel ${usage.plan.name} Subscription`
                     : `Downgrade to ${confirmAction.targetPlan.name}`}
                 </h3>
-                <p className="mt-1 text-xs text-[#787D86]">
+                <p className="mt-1 text-xs text-[#667085]">
                   {confirmAction.kind === 'cancel'
                     ? 'Your workspace will return to the free Starter tier (15 invoices/mo, 1 team seat).'
                     : `Your workspace will transition from ${usage.plan.name} to ${confirmAction.targetPlan.name}.`}
@@ -795,22 +810,22 @@ export function BillingPage() {
                 type="button"
                 aria-label="Close modal"
                 onClick={() => setConfirmAction(null)}
-                className="rounded-lg p-1 text-[#787D86] hover:bg-[#F8F9FA] hover:text-[#1B212D]"
+                className="rounded-lg p-1 text-[#667085] hover:bg-[#F9FAFB] hover:text-[#101828]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             <div className="mt-4 space-y-3">
-              <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[#EBECEE] bg-[#F8F9FA] p-3 text-xs">
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[#EAECF0] bg-[#F9FAFB] p-3 text-xs">
                 <input
                   type="checkbox"
                   checked={immediateChange}
                   onChange={(e) => setImmediateChange(e.target.checked)}
-                  className="mt-0.5 rounded border-[#D1D5DB]"
+                  className="mt-0.5 h-4 w-4 rounded border-[#D0D5DD] accent-[#0B5D38]"
                 />
                 <span className="text-[#4B5563]">
-                  <strong className="block text-[#1B212D]">Apply immediately</strong>
+                  <strong className="block text-[#101828]">Apply immediately</strong>
                   {immediateChange
                     ? 'Paid entitlements will be adjusted right away.'
                     : `Keep ${usage.plan.name} access until ${formatDate(usage.plan_renews_at ?? undefined)} before switching.`}

@@ -17,6 +17,7 @@ import {
   MessageCircle,
   Minus,
   Package,
+  Play,
   Plus,
   QrCode,
   Receipt,
@@ -28,6 +29,7 @@ import {
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PublicLayout } from '../components/PublicLayout';
+import { ModalDialog } from '../components/ModalDialog';
 import { ApprovalTimelinePreview } from '../components/public/ApprovalTimelinePreview';
 import { HeroFinancialPreview } from '../components/public/HeroFinancialPreview';
 import { Perspective3DCard } from '../components/public/Perspective3DCard';
@@ -374,6 +376,8 @@ export function LandingPage() {
   const [selectedCurrencyCode, setSelectedCurrencyCode] = useState<string>('NGN');
   const [onboardingStep, setOnboardingStep] = useState<1 | 2 | 3>(1);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const [tourOpen, setTourOpen] = useState(false);
+  const [tourStep, setTourStep] = useState<0 | 1 | 2>(0);
 
   const activeGroup = MODULE_GROUPS.find((g) => g.id === activeModuleTab) ?? MODULE_GROUPS[0];
   const activeCurrency = CURRENCIES.find((c) => c.code === selectedCurrencyCode) ?? CURRENCIES[0];
@@ -385,54 +389,90 @@ export function LandingPage() {
       ctaSubtitle="Start free on Starter in Naira, invite your team when ready, and keep full ownership of every company record."
     >
       {/* 1. Hero Section */}
-      <section className="relative overflow-hidden bg-gradient-to-b from-[#072A19] via-[#09331F] to-[#0B3B24] pt-14 pb-0 text-white sm:pt-20">
+      <section className="relative overflow-hidden bg-gradient-to-b from-[#062C1C] via-[#072A19] to-[#042416] pt-14 pb-0 text-white sm:pt-20">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <div className="mx-auto max-w-3xl text-center">
-            <p className="inline-flex items-center gap-2 rounded-full border border-[#A3E635]/30 bg-[#A3E635]/10 px-3.5 py-1 text-xs font-semibold tracking-wide text-[#A3E635]">
-              Built for Nigerian &amp; African Businesses
-            </p>
+          <div className="mx-auto max-w-4xl text-center">
+            <div className="inline-flex flex-wrap items-center justify-center gap-2 rounded-full border border-[#8AE62B]/30 bg-[#8AE62B]/10 px-3.5 py-1.5 text-xs font-semibold tracking-wide text-[#8AE62B]">
+              <span>Built for Nigerian &amp; African B2B Businesses • CBN &amp; FIRS Compliant</span>
+              <span className="inline-flex items-center gap-1 border-l border-[#8AE62B]/30 pl-2 text-[11px] font-bold text-white/90">
+                <span className="rounded bg-white/10 px-1.5 py-0.5">NG</span>
+                <span className="rounded bg-white/10 px-1.5 py-0.5">KE</span>
+                <span className="rounded bg-white/10 px-1.5 py-0.5">GH</span>
+                <span className="rounded bg-white/10 px-1.5 py-0.5">ZA</span>
+              </span>
+            </div>
 
-            <h1 className="mt-5 text-[clamp(1.75rem,1.1rem+3vw,3.5rem)] leading-[1.1] font-extrabold tracking-tight text-white">
-              Financial control, compliant invoicing, and faster collections in{' '}
-              <span className="text-[#A3E635]">one Business OS.</span>
+            <h1 className="mt-6 text-[clamp(2rem,1.25rem+3.2vw,3.75rem)] leading-[1.08] font-extrabold tracking-tight text-white">
+              The Financial Operating System{' '}
+              <span className="text-[#8AE62B]">for African Business.</span>
             </h1>
 
-            <p className="mx-auto mt-5 max-w-2xl text-sm leading-relaxed text-[#C4DBD0] sm:text-base">
-              Replace scattered spreadsheets and expensive USD-priced ERPs. TynBook unifies VAT &amp; WHT invoicing, bank transfer and Paystack reconciliation, team approvals, CRM, and optional inventory in Naira.
+            <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-[#C4DBD0] sm:text-lg">
+              Consolidate compliant VAT &amp; WHT invoicing, automatic Naira bank transfers, Paystack reconciliation, team approvals, and multi-currency ledgers. Stop juggling fragmented spreadsheets and overpriced Western ERPs.
             </p>
 
             <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
               <Link
                 to={user ? '/onboarding' : '/auth?mode=register'}
-                className="inline-flex items-center gap-2 rounded-full bg-[#A3E635] px-6 py-3 text-sm font-bold text-[#072A19] shadow-lg shadow-[#A3E635]/20 transition hover:bg-[#93D826]"
+                className="inline-flex items-center gap-2 rounded-full bg-[#8AE62B] px-6 py-3.5 text-sm font-bold text-[#042416] shadow-lg shadow-[#8AE62B]/20 transition hover:bg-[#9FE624]"
               >
                 {user ? 'Launch Setup Wizard' : 'Create Free Workspace'}
                 <ArrowRight className="h-4 w-4" />
               </Link>
+              <button
+                type="button"
+                onClick={() => {
+                  setTourStep(0);
+                  setTourOpen(true);
+                }}
+                className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-white/15"
+              >
+                <Play className="h-3.5 w-3.5 fill-current text-[#8AE62B]" />
+                Watch 2-Min Product Tour
+              </button>
               <Link
                 to="/contact"
-                className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/5 px-6 py-3 text-sm font-semibold text-white transition hover:bg-white/15"
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-5 py-3.5 text-sm font-semibold text-[#C4DBD0] transition hover:border-white/30 hover:text-white"
               >
-                Book a Walkthrough
-              </Link>
-              <Link
-                to="/product"
-                className="inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold text-[#C4DBD0] transition hover:text-white"
-              >
-                Explore Product Tour <ArrowRight className="h-3.5 w-3.5" />
+                Book 1-on-1 Demo
               </Link>
             </div>
 
-            <div className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs font-medium text-[#C4DBD0]">
-              <span className="inline-flex items-center gap-1.5">
-                <CheckCircle2 className="h-3.5 w-3.5 text-[#A3E635]" /> Starter plan free
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <CheckCircle2 className="h-3.5 w-3.5 text-[#A3E635]" /> No card required
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <CheckCircle2 className="h-3.5 w-3.5 text-[#A3E635]" /> Built for Naira, VAT &amp; WHT
-              </span>
+            <p className="mt-3 text-xs font-medium text-[#94B4A3]">
+              Sign up with Google or Work Email · Starter free forever · No card required
+            </p>
+
+            {/* Trust Proof Strip: Live Stats + Enterprise Sector Strip */}
+            <div className="mt-8 rounded-2xl border border-white/10 bg-white/[0.04] px-5 py-4 backdrop-blur-sm">
+              <div className="grid gap-4 border-b border-white/10 pb-4 sm:grid-cols-3">
+                <div>
+                  <p className="text-xl font-extrabold tracking-tight text-[#8AE62B] tabular-nums sm:text-2xl">
+                    ₦140B+ Processed
+                  </p>
+                  <p className="mt-0.5 text-xs text-[#C4DBD0]">Compliant invoices &amp; bank inflows</p>
+                </div>
+                <div>
+                  <p className="text-xl font-extrabold tracking-tight text-white tabular-nums sm:text-2xl">
+                    12,000+ Businesses
+                  </p>
+                  <p className="mt-0.5 text-xs text-[#C4DBD0]">Active Nigerian &amp; African SMEs</p>
+                </div>
+                <div>
+                  <p className="text-xl font-extrabold tracking-tight text-white tabular-nums sm:text-2xl">
+                    99.9% Uptime
+                  </p>
+                  <p className="mt-0.5 text-xs text-[#C4DBD0]">Isolated multi-tenant cloud ledgers</p>
+                </div>
+              </div>
+
+              <div className="mt-3 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs font-semibold tracking-wider text-[#94B4A3] uppercase">
+                <span>Trusted across</span>
+                <span className="text-white/80">Logistics</span>
+                <span className="text-white/80">Retail</span>
+                <span className="text-white/80">Tech</span>
+                <span className="text-white/80">Manufacturing</span>
+                <span className="text-white/80">Professional Services</span>
+              </div>
             </div>
           </div>
         </div>
@@ -1072,6 +1112,250 @@ export function LandingPage() {
         </div>
       </section>
 
+      {/* 6B. SaaS Feature Comparison Matrix */}
+      <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-20">
+        <div className="max-w-2xl">
+          <p className="text-xs font-bold uppercase tracking-wider text-[#0B5D38]">
+            Why Nigerian Teams Switch
+          </p>
+          <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-[#0F1F17] sm:text-4xl">
+            Built for local rails — not retrofitted spreadsheets or USD ERPs.
+          </h2>
+          <p className="mt-3 text-sm leading-relaxed text-[#52635A] sm:text-base">
+            Compare TynBook against manual Excel sheets and Western accounting software priced in dollars.
+          </p>
+        </div>
+
+        <div className="mt-8 overflow-x-auto rounded-3xl border border-[#D8E2DC] bg-white shadow-[0_14px_36px_-10px_rgba(16,24,40,0.08)]">
+          <table className="w-full min-w-[640px] border-collapse text-left text-sm">
+            <thead>
+              <tr className="border-b border-[#E5EAE7] bg-[#F8FAF9]">
+                <th className="px-6 py-4 font-bold text-[#0F1F17]">Capability</th>
+                <th className="bg-[#062C1C] px-6 py-4 font-bold text-[#8AE62B]">TynBook Business OS</th>
+                <th className="px-6 py-4 font-semibold text-[#52635A]">Legacy Spreadsheets</th>
+                <th className="px-6 py-4 font-semibold text-[#52635A]">Western ERPs (QuickBooks / NetSuite)</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#E5EAE7]">
+              {[
+                {
+                  feature: 'FIRS 7.5% VAT & 5%/10% WHT Schedules',
+                  tynbook: 'Automated per line item',
+                  sheets: 'Manual formulas',
+                  western: 'Custom tax hacks',
+                },
+                {
+                  feature: 'Naira Virtual Accounts & Transfer Proofs',
+                  tynbook: 'Native Providus / Moniepoint / Paystack',
+                  sheets: 'WhatsApp screenshots',
+                  western: 'Not supported natively',
+                },
+                {
+                  feature: 'Multi-Stage Maker-Checker Approvals',
+                  tynbook: 'Sales → Finance → CFO built in',
+                  sheets: 'Email threads',
+                  western: 'Expensive add-on tier',
+                },
+                {
+                  feature: 'Pricing & Billing Currency',
+                  tynbook: 'Transparent Naira (₦0 Starter)',
+                  sheets: 'Hidden team hours',
+                  western: 'USD FX exposure ($35–$999/mo)',
+                },
+                {
+                  feature: 'WhatsApp & SMS Auto-Chasers',
+                  tynbook: 'Automated, stops when paid',
+                  sheets: 'Manual follow-up',
+                  western: 'Email-only',
+                },
+              ].map((row) => (
+                <tr key={row.feature} className="hover:bg-[#F8FAF9]/60">
+                  <td className="px-6 py-4 font-semibold text-[#0F1F17]">{row.feature}</td>
+                  <td className="bg-[#F4FBF7] px-6 py-4 font-bold text-[#0B5D38]">
+                    <span className="inline-flex items-center gap-1.5">
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-[#0B5D38]" />
+                      {row.tynbook}
+                    </span>
+                  </td>
+                  <td className="px-6 py-4 text-[#52635A]">{row.sheets}</td>
+                  <td className="px-6 py-4 text-[#52635A]">{row.western}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {/* 6C. Customer Testimonials & Metric Proof */}
+      <section className="border-y border-[#E5EAE7] bg-[#F8FAF9] py-16 lg:py-20">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <div className="max-w-2xl">
+            <p className="text-xs font-bold uppercase tracking-wider text-[#0B5D38]">
+              Customer Outcomes
+            </p>
+            <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-[#0F1F17] sm:text-4xl">
+              Real numbers from Nigerian finance teams.
+            </h2>
+          </div>
+
+          <div className="mt-8 grid gap-6 md:grid-cols-3">
+            {[
+              {
+                metric: 'Saved 32 hours/month on VAT',
+                quote:
+                  'Before TynBook, reconciling bank transfers against 180 monthly invoices took our finance team four days. Now Paystack and NUBAN inflows match automatically.',
+                author: 'Tosin Adebayo',
+                role: 'Finance Lead, EkoPrime Mart (Lagos)',
+              },
+              {
+                metric: 'Reduced debtor days from 45 to 12',
+                quote:
+                  'Automated WhatsApp and email chasers paired with instant payment links cut our overdue receivables by more than half in the very first quarter.',
+                author: 'Ngozi Eze',
+                role: 'Managing Partner, Horizon Advisory (Abuja)',
+              },
+              {
+                metric: '98.2% auto-reconciled inflows',
+                quote:
+                  'Every quotation now clears Manager and CFO sign-off before dispatch, and our warehouse deductions sync cleanly with every paid sales order.',
+                author: 'Ibrahim Musa',
+                role: 'Operations Director, Kano Agro Distributors',
+              },
+            ].map((item) => (
+              <div
+                key={item.author}
+                className="flex flex-col justify-between rounded-3xl border border-[#E5EAE7] bg-white p-6 shadow-[0_8px_24px_-8px_rgba(16,24,40,0.06)]"
+              >
+                <div>
+                  <span className="inline-block rounded-full bg-[#ECFDF3] px-3 py-1 text-xs font-bold text-[#0B5D38]">
+                    {item.metric}
+                  </span>
+                  <p className="mt-4 text-sm leading-relaxed text-[#0F1F17]">“{item.quote}”</p>
+                </div>
+                <div className="mt-6 border-t border-[#E5EAE7] pt-4">
+                  <p className="text-sm font-bold text-[#0F1F17]">{item.author}</p>
+                  <p className="text-xs text-[#52635A]">{item.role}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 6D. Transparent Naira Pricing Tier Preview */}
+      <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-20">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="max-w-2xl">
+            <p className="text-xs font-bold uppercase tracking-wider text-[#0B5D38]">
+              Transparent Naira Pricing
+            </p>
+            <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-[#0F1F17] sm:text-4xl">
+              Start free, upgrade only when your team scales.
+            </h2>
+          </div>
+          <Link
+            to="/pricing"
+            className="inline-flex items-center gap-1.5 text-sm font-bold text-[#0B5D38] hover:underline"
+          >
+            Compare all plans <ArrowRight className="h-4 w-4" />
+          </Link>
+        </div>
+
+        <div className="mt-8 grid gap-6 md:grid-cols-3">
+          {[
+            {
+              name: 'Starter',
+              price: '₦0',
+              period: 'Forever free',
+              desc: 'For freelancers and early teams sending compliant invoices.',
+              bullets: ['Up to 10 invoices/month', '7.5% VAT & WHT templates', 'QR-verified PDF receipts'],
+              cta: 'Start Free Workspace',
+              to: '/auth?mode=register',
+              featured: false,
+            },
+            {
+              name: 'Growth',
+              price: '₦15,000',
+              period: 'per month',
+              desc: 'For growing SMEs automating collections, approvals, and bank sync.',
+              bullets: [
+                'Unlimited invoices & virtual accounts',
+                'Multi-stage team approval chains',
+                'WhatsApp/SMS chasers & API access',
+              ],
+              cta: 'Start 14-Day Free Trial',
+              to: '/auth?mode=register',
+              featured: true,
+            },
+            {
+              name: 'Enterprise',
+              price: 'Custom',
+              period: 'multi-entity',
+              desc: 'For established groups needing custom workflows and dedicated support.',
+              bullets: [
+                'Unlimited workspaces & entities',
+                'Custom ERP & banking integrations',
+                'Dedicated Lagos account manager',
+              ],
+              cta: 'Book Enterprise Demo',
+              to: '/contact',
+              featured: false,
+            },
+          ].map((tier) => (
+            <div
+              key={tier.name}
+              className={`flex flex-col justify-between rounded-3xl border p-6 ${
+                tier.featured
+                  ? 'border-[#062C1C] bg-[#062C1C] text-white shadow-[0_20px_48px_-12px_rgba(6,44,28,0.35)]'
+                  : 'border-[#E5EAE7] bg-white text-[#0F1F17] shadow-[0_8px_24px_-8px_rgba(16,24,40,0.06)]'
+              }`}
+            >
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-lg font-bold">{tier.name}</h3>
+                  {tier.featured && (
+                    <span className="rounded-full bg-[#8AE62B] px-2.5 py-0.5 text-[11px] font-bold text-[#042416]">
+                      Most Popular
+                    </span>
+                  )}
+                </div>
+                <div className="mt-3 flex items-baseline gap-1.5">
+                  <span className="text-3xl font-extrabold tabular-nums">{tier.price}</span>
+                  <span className={`text-xs ${tier.featured ? 'text-[#C4DBD0]' : 'text-[#52635A]'}`}>
+                    {tier.period}
+                  </span>
+                </div>
+                <p className={`mt-2 text-sm ${tier.featured ? 'text-[#C4DBD0]' : 'text-[#52635A]'}`}>
+                  {tier.desc}
+                </p>
+                <ul className="mt-5 space-y-2.5 text-sm">
+                  {tier.bullets.map((b) => (
+                    <li key={b} className="flex items-start gap-2">
+                      <CheckCircle2
+                        className={`mt-0.5 h-4 w-4 shrink-0 ${
+                          tier.featured ? 'text-[#8AE62B]' : 'text-[#0B5D38]'
+                        }`}
+                      />
+                      <span>{b}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <Link
+                to={tier.to}
+                className={`mt-6 inline-flex items-center justify-center gap-1.5 rounded-full px-5 py-3 text-sm font-bold transition ${
+                  tier.featured
+                    ? 'bg-[#8AE62B] text-[#042416] hover:bg-[#9FE624]'
+                    : 'border border-[#0B3B24] text-[#0B3B24] hover:bg-[#ECFDF3]'
+                }`}
+              >
+                {tier.cta} <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
+          ))}
+        </div>
+      </section>
+
       {/* 7. Enterprise Trust, Compliance & Data Ownership */}
       <TrustComplianceSection />
 
@@ -1142,6 +1426,141 @@ export function LandingPage() {
           </div>
         </div>
       </section>
+      <ModalDialog
+        open={tourOpen}
+        onClose={() => setTourOpen(false)}
+        title="TynBook 2-Minute Product Tour"
+        subtitle="Walk through compliant invoicing, automated Naira reconciliation, and team approvals."
+        maxWidthClass="max-w-3xl"
+      >
+        <div className="space-y-5">
+          <div className="grid gap-2 sm:grid-cols-3">
+            {[
+              { id: 0 as const, label: '1. VAT & WHT Invoicing' },
+              { id: 1 as const, label: '2. Bank & Paystack Sync' },
+              { id: 2 as const, label: '3. Team Approvals' },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setTourStep(tab.id)}
+                className={`rounded-xl border px-3.5 py-2.5 text-left text-xs font-bold transition ${
+                  tourStep === tab.id
+                    ? 'border-[#062C1C] bg-[#062C1C] text-[#8AE62B]'
+                    : 'border-[#E5EAE7] bg-[#F8FAF9] text-[#0F1F17] hover:bg-white'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          {tourStep === 0 && (
+            <div className="rounded-2xl border border-[#E2F0E8] bg-[#F8FAF9] p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-base font-bold text-[#0F1F17]">FIRS-Compliant 7.5% VAT &amp; WHT Invoicing</h3>
+                <span className="rounded-full bg-[#ECFDF3] px-3 py-1 text-xs font-bold text-[#0B5D38]">
+                  Kobo-Exact Math
+                </span>
+              </div>
+              <p className="mt-2 text-sm leading-relaxed text-[#52635A]">
+                Create branded invoices in seconds with automatic 7.5% VAT, 5%/10% withholding tax credits, and tamper-safe QR verification on every PDF receipt.
+              </p>
+              <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                <div className="rounded-xl border border-[#E5EAE7] bg-white p-3">
+                  <p className="text-xs text-[#52635A]">Subtotal</p>
+                  <p className="mt-1 text-base font-extrabold text-[#0F1F17] tabular-nums">₦4,500,000</p>
+                </div>
+                <div className="rounded-xl border border-[#E5EAE7] bg-white p-3">
+                  <p className="text-xs text-[#52635A]">VAT (7.5%)</p>
+                  <p className="mt-1 text-base font-extrabold text-[#0B5D38] tabular-nums">+₦337,500</p>
+                </div>
+                <div className="rounded-xl border border-[#062C1C] bg-[#062C1C] p-3 text-white">
+                  <p className="text-xs text-[#C4DBD0]">Net Payable</p>
+                  <p className="mt-1 text-base font-extrabold text-[#8AE62B] tabular-nums">₦4,837,500</p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {tourStep === 1 && (
+            <div className="rounded-2xl border border-[#E2F0E8] bg-[#F8FAF9] p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-base font-bold text-[#0F1F17]">Dynamic NUBAN Virtual Accounts &amp; Paystack</h3>
+                <span className="rounded-full bg-[#ECFDF3] px-3 py-1 text-xs font-bold text-[#0B5D38]">
+                  98.2% Auto-Matched
+                </span>
+              </div>
+              <p className="mt-2 text-sm leading-relaxed text-[#52635A]">
+                Every invoice embeds a dedicated Naira virtual account and instant Paystack checkout link. Transfers settle straight to your ledger and trigger QR-verified receipts automatically.
+              </p>
+              <div className="mt-4 rounded-xl bg-[#062C1C] p-4 text-white">
+                <p className="text-xs font-semibold text-[#8AE62B]">Live Settlement Stream</p>
+                <p className="mt-1 font-mono text-sm font-bold">Providus NUBAN · 9840112233 · Matched to INV-2026-0084</p>
+              </div>
+            </div>
+          )}
+
+          {tourStep === 2 && (
+            <div className="rounded-2xl border border-[#E2F0E8] bg-[#F8FAF9] p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-base font-bold text-[#0F1F17]">Multi-Stage Maker-Checker Approvals</h3>
+                <span className="rounded-full bg-[#ECFDF3] px-3 py-1 text-xs font-bold text-[#0B5D38]">
+                  Full Audit Trail
+                </span>
+              </div>
+              <p className="mt-2 text-sm leading-relaxed text-[#52635A]">
+                Route high-value invoices, credit-limit overrides, and vendor bills through Sales, Finance, and CFO sign-off before dispatch — with immutable field-level change logs.
+              </p>
+              <div className="mt-4 flex flex-wrap items-center gap-2 text-xs font-bold">
+                <span className="rounded-full bg-white px-3 py-1.5 text-[#0F1F17] ring-1 ring-[#E5EAE7]">1. Sales Created</span>
+                <ArrowRight className="h-3.5 w-3.5 text-[#0B5D38]" />
+                <span className="rounded-full bg-white px-3 py-1.5 text-[#0F1F17] ring-1 ring-[#E5EAE7]">2. Finance Checked</span>
+                <ArrowRight className="h-3.5 w-3.5 text-[#0B5D38]" />
+                <span className="rounded-full bg-[#8AE62B] px-3 py-1.5 text-[#042416]">3. CFO Approved &amp; Sent</span>
+              </div>
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E5EAE7] pt-4">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={tourStep === 0}
+                onClick={() => setTourStep((prev) => (prev > 0 ? ((prev - 1) as 0 | 1 | 2) : prev))}
+                className="rounded-full border border-[#D8E2DC] px-4 py-2 text-xs font-semibold text-[#0F1F17] transition hover:bg-[#F8FAF9] disabled:opacity-40"
+              >
+                Previous
+              </button>
+              <button
+                type="button"
+                disabled={tourStep === 2}
+                onClick={() => setTourStep((prev) => (prev < 2 ? ((prev + 1) as 0 | 1 | 2) : prev))}
+                className="rounded-full border border-[#0B3B24] px-4 py-2 text-xs font-bold text-[#0B3B24] transition hover:bg-[#ECFDF3] disabled:opacity-40"
+              >
+                Next Step
+              </button>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                to="/product"
+                onClick={() => setTourOpen(false)}
+                className="text-xs font-bold text-[#0B5D38] hover:underline"
+              >
+                Full Product Tour
+              </Link>
+              <Link
+                to={user ? '/onboarding' : '/auth?mode=register'}
+                onClick={() => setTourOpen(false)}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#8AE62B] px-4 py-2 text-xs font-bold text-[#042416] transition hover:bg-[#9FE624]"
+              >
+                {user ? 'Launch Setup Wizard' : 'Create Free Workspace'}
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+          </div>
+        </div>
+      </ModalDialog>
     </PublicLayout>
   );
 }

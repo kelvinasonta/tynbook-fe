@@ -9,6 +9,7 @@ import {
   UploadCloud,
 } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
+import { EmptyState } from '../components/EmptyState';
 import { ModalDialog } from '../components/ModalDialog';
 import { PageHeader } from '../components/PageHeader';
 import {
@@ -210,38 +211,38 @@ export function DocumentVaultPage() {
       {/* KPI Row */}
       <div className="grid gap-4 sm:grid-cols-3">
         <div className={`${CARD_CLASS} p-5`}>
-          <div className="flex items-center justify-between text-xs font-medium text-[#787D86]">
+          <div className="flex items-center justify-between text-xs font-medium text-[#667085]">
             <span>Files in View</span>
-            <FileArchive className="h-4 w-4 text-[#787D86]" />
+            <FileArchive className="h-4 w-4 text-[#667085]" />
           </div>
-          <div className="mt-2.5 text-2xl font-bold text-[#1B212D] tabular-nums">
+          <div className="mt-2.5 text-2xl font-bold text-[#101828] tabular-nums">
             {documents.length}
           </div>
-          <div className="mt-1 text-xs text-[#787D86] capitalize">
+          <div className="mt-1 text-xs text-[#667085] capitalize">
             Folder: {activeFolder}
           </div>
         </div>
 
         <div className={`${CARD_CLASS} p-5`}>
-          <div className="flex items-center justify-between text-xs font-medium text-[#787D86]">
+          <div className="flex items-center justify-between text-xs font-medium text-[#667085]">
             <span>Vault Footprint</span>
-            <HardDrive className="h-4 w-4 text-[#787D86]" />
+            <HardDrive className="h-4 w-4 text-[#667085]" />
           </div>
-          <div className="mt-2.5 text-2xl font-bold text-[#1B212D] tabular-nums">
+          <div className="mt-2.5 text-2xl font-bold text-[#101828] tabular-nums">
             {formatBytes(totalBytes)}
           </div>
-          <div className="mt-1 text-xs text-[#787D86]">Private authenticated downloads</div>
+          <div className="mt-1 text-xs text-[#667085]">Private authenticated downloads</div>
         </div>
 
         <div className={`${CARD_CLASS} p-5`}>
-          <div className="flex items-center justify-between text-xs font-medium text-[#787D86]">
+          <div className="flex items-center justify-between text-xs font-medium text-[#667085]">
             <span>Active Folders</span>
-            <FolderOpen className="h-4 w-4 text-[#787D86]" />
+            <FolderOpen className="h-4 w-4 text-[#667085]" />
           </div>
-          <div className="mt-2.5 text-2xl font-bold text-[#1B212D] tabular-nums">
+          <div className="mt-2.5 text-2xl font-bold text-[#101828] tabular-nums">
             {Math.max(availableFolders.length, 5)}
           </div>
-          <div className="mt-1 text-xs text-[#787D86]">
+          <div className="mt-1 text-xs text-[#667085]">
             Contracts, invoices, compliance &amp; HR
           </div>
         </div>
@@ -258,8 +259,8 @@ export function DocumentVaultPage() {
                 onClick={() => setActiveFolder(folder)}
                 className={`rounded-lg px-3 py-1.5 text-xs font-semibold capitalize transition ${
                   activeFolder === folder
-                    ? 'bg-[#C8EE44] text-[#1B212D]'
-                    : 'bg-[#F8F9FA] text-[#6B7280] hover:bg-[#EFF0F2] hover:text-[#1B212D]'
+                    ? 'bg-[#0B5D38] text-white'
+                    : 'bg-[#F9FAFB] text-[#667085] hover:bg-[#EAECF0] hover:text-[#101828]'
                 }`}
               >
                 {folder}
@@ -287,10 +288,10 @@ export function DocumentVaultPage() {
       </div>
 
       {/* Documents Table */}
-      <div className="overflow-hidden rounded-xl border border-[#EBECEE] bg-white">
+      <div className="overflow-hidden rounded-xl border border-[#EAECF0] bg-white">
         <div tabIndex={0} role="region" aria-label="Vault documents" className="overflow-x-auto">
           <table className="w-full min-w-[740px] text-left text-sm">
-            <thead className="border-b border-[#EBECEE] bg-[#F8F9FA] text-xs font-semibold uppercase tracking-wide text-[#787D86]">
+            <thead className="border-b border-[#EAECF0] bg-[#F9FAFB] text-[11px] font-medium uppercase tracking-wider text-[#667085]">
               <tr>
                 <th className="px-4 py-3">Document</th>
                 <th className="px-4 py-3">Folder</th>
@@ -300,37 +301,76 @@ export function DocumentVaultPage() {
                 <th className="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#EBECEE]">
+            <tbody className="divide-y divide-[#EAECF0]">
               {loading ? (
-                <tr>
-                  <td colSpan={6} className="px-4 py-12 text-center text-sm text-[#787D86]">
-                    Loading vault files...
-                  </td>
-                </tr>
+                Array.from({ length: 5 }).map((_, idx) => (
+                  <tr key={idx}>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-3">
+                        <div className="h-9 w-9 shrink-0 animate-pulse rounded-lg bg-[#F2F4F7]" />
+                        <div className="space-y-1.5">
+                          <div className="h-3.5 w-44 animate-pulse rounded bg-[#F2F4F7]" />
+                          <div className="h-3 w-32 animate-pulse rounded bg-[#F2F4F7]" />
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="h-5 w-20 animate-pulse rounded-full bg-[#F2F4F7]" />
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <div className="ml-auto h-3.5 w-14 animate-pulse rounded bg-[#F2F4F7]" />
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="h-3.5 w-24 animate-pulse rounded bg-[#F2F4F7]" />
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="h-3.5 w-20 animate-pulse rounded bg-[#F2F4F7]" />
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <div className="ml-auto inline-flex items-center gap-1.5">
+                        <div className="h-7 w-24 animate-pulse rounded-lg bg-[#F2F4F7]" />
+                        <div className="h-7 w-7 animate-pulse rounded-lg bg-[#F2F4F7]" />
+                      </div>
+                    </td>
+                  </tr>
+                ))
               ) : documents.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-12 text-center text-sm text-[#787D86]">
-                    No documents in this folder yet. Upload a PDF, spreadsheet, or image to get started.
+                  <td colSpan={6}>
+                    <EmptyState
+                      icon={FolderOpen}
+                      title="No documents in this folder yet"
+                      description="Upload contracts, tax filings, receipts, or spreadsheets to keep your workspace records organized."
+                      action={
+                        <button
+                          type="button"
+                          onClick={() => setShowUploadModal(true)}
+                          className={BTN_PRIMARY}
+                        >
+                          <UploadCloud className="h-4 w-4" /> Upload Document
+                        </button>
+                      }
+                    />
                   </td>
                 </tr>
               ) : (
                 documents.map((doc) => (
-                  <tr key={doc.id} className="hover:bg-[#FAFAFA]">
+                  <tr key={doc.id} className="hover:bg-[#F9FAFB]">
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-3">
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#EBECEE] bg-[#F8F9FA] text-[#1B212D]">
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#EAECF0] bg-[#F9FAFB] text-[#101828]">
                           <FileText className="h-4 w-4" />
                         </div>
                         <div className="min-w-0">
-                          <div className="truncate font-semibold text-[#1B212D]">{doc.title}</div>
-                          <div className="truncate font-mono text-xs text-[#787D86]">
+                          <div className="truncate font-semibold text-[#101828]">{doc.title}</div>
+                          <div className="truncate font-mono text-xs text-[#667085]">
                             {doc.original_name}
                           </div>
                         </div>
                       </div>
                     </td>
                     <td className="px-4 py-3">
-                      <span className="inline-flex rounded-full border border-[#EBECEE] bg-[#F8F9FA] px-2.5 py-0.5 text-[11px] font-semibold capitalize text-[#4B5563]">
+                      <span className="inline-flex rounded-full border border-[#EAECF0] bg-[#F9FAFB] px-2.5 py-0.5 text-[11px] font-semibold capitalize text-[#4B5563]">
                         {doc.folder}
                       </span>
                     </td>
@@ -340,7 +380,7 @@ export function DocumentVaultPage() {
                     <td className="px-4 py-3 text-xs text-[#4B5563]">
                       {doc.uploader?.name ?? 'Team Member'}
                     </td>
-                    <td className="px-4 py-3 text-xs text-[#6B7280] tabular-nums">
+                    <td className="px-4 py-3 text-xs text-[#667085] tabular-nums">
                       {formatDate(doc.created_at)}
                     </td>
                     <td className="px-4 py-3 text-right">
@@ -351,9 +391,9 @@ export function DocumentVaultPage() {
                           onClick={() => handleDownload(doc)}
                           aria-label={`Download ${doc.title}`}
                           title="Download file"
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E7EB] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#1B212D] hover:bg-[#F8F9FA] disabled:opacity-50"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-[#D0D5DD] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#101828] hover:bg-[#F9FAFB] disabled:opacity-50"
                         >
-                          <Download className="h-3.5 w-3.5 text-[#787D86]" />
+                          <Download className="h-3.5 w-3.5 text-[#667085]" />
                           {downloadingId === doc.id ? 'Fetching...' : 'Download'}
                         </button>
                         <button
@@ -393,7 +433,7 @@ export function DocumentVaultPage() {
               required
               accept=".pdf,.png,.jpg,.jpeg,.webp,.csv,.xlsx,.docx,.txt"
               onChange={(e) => setUploadFile(e.target.files?.[0] ?? null)}
-              className="block w-full rounded-lg border border-[#E5E7EB] bg-[#F8F9FA] px-3 py-2 text-sm text-[#1B212D] file:mr-3 file:rounded-md file:border-0 file:bg-[#1B212D] file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white"
+              className="block w-full rounded-lg border border-[#D0D5DD] bg-[#F9FAFB] px-3 py-2 text-sm text-[#101828] file:mr-3 file:rounded-md file:border-0 file:bg-[#0B5D38] file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white"
             />
           </div>
 
@@ -453,7 +493,7 @@ export function DocumentVaultPage() {
         subtitle="This permanently removes the file from your tenant storage."
       >
         <div className="space-y-4">
-          <div className={`${SUBTLE_PANEL_CLASS} p-3 text-sm text-[#1B212D]`}>
+          <div className={`${SUBTLE_PANEL_CLASS} p-3 text-sm text-[#101828]`}>
             Delete <span className="font-semibold">{deleteTarget?.title}</span> (
             <span className="font-mono text-xs">{deleteTarget?.original_name}</span>)?
           </div>

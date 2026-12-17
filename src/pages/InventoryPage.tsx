@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { EmptyState } from '../components/EmptyState';
 import { ModalDialog } from '../components/ModalDialog';
 import { PageHeader } from '../components/PageHeader';
 import {
@@ -139,7 +140,7 @@ interface PoDraftLine {
 }
 
 const PO_STATUS_STYLES: Record<string, string> = {
-  draft: 'bg-[#F8F9FA] text-[#4B5563] border-[#EBECEE]',
+  draft: 'bg-[#F9FAFB] text-[#4B5563] border-[#EAECF0]',
   ordered: 'bg-sky-50 text-sky-700 border-sky-200',
   sent: 'bg-sky-50 text-sky-700 border-sky-200',
   approved: 'bg-indigo-50 text-indigo-700 border-indigo-200',
@@ -676,9 +677,67 @@ export function InventoryPage({
   };
 
   if (loading) {
+    const kpiCount = standalonePurchaseOrders ? 3 : 4;
     return (
-      <div className="py-16 text-center text-sm text-[#787D86]">
-        Loading inventory and procurement workspace...
+      <div className="space-y-6 animate-pulse" aria-busy="true" aria-label="Loading inventory workspace">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-2">
+            <div className="h-7 w-56 rounded-lg bg-[#EAECF0]" />
+            <div className="h-4 w-80 max-w-full rounded bg-[#F2F4F7]" />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <div className="h-9 w-28 rounded-lg bg-[#EAECF0]" />
+            <div className="h-9 w-32 rounded-lg bg-[#EAECF0]" />
+          </div>
+        </div>
+
+        <div className={`grid gap-4 ${standalonePurchaseOrders ? 'sm:grid-cols-3' : 'sm:grid-cols-2 lg:grid-cols-4'}`}>
+          {Array.from({ length: kpiCount }).map((_, idx) => (
+            <div key={idx} className={`${CARD_CLASS} p-5 space-y-3`}>
+              <div className="flex items-center justify-between">
+                <div className="h-3.5 w-28 rounded bg-[#EAECF0]" />
+                <div className="h-4 w-4 rounded bg-[#F2F4F7]" />
+              </div>
+              <div className="h-7 w-24 rounded-md bg-[#EAECF0]" />
+              <div className="h-3 w-36 rounded bg-[#F2F4F7]" />
+            </div>
+          ))}
+        </div>
+
+        {!standalonePurchaseOrders && (
+          <div className="flex flex-wrap gap-2 border-b border-[#EAECF0] pb-3">
+            {Array.from({ length: 6 }).map((_, idx) => (
+              <div key={idx} className="h-8 w-28 rounded-lg bg-[#F2F4F7]" />
+            ))}
+          </div>
+        )}
+
+        <div className={`${CARD_CLASS} p-4`}>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="h-10 rounded-lg bg-[#F2F4F7]" />
+            <div className="h-10 rounded-lg bg-[#F2F4F7]" />
+            <div className="h-10 rounded-lg bg-[#F2F4F7]" />
+          </div>
+        </div>
+
+        <div className="overflow-hidden rounded-xl border border-[#EAECF0] bg-white">
+          <div className="border-b border-[#EAECF0] bg-[#F9FAFB] px-4 py-3">
+            <div className="h-3.5 w-48 rounded bg-[#EAECF0]" />
+          </div>
+          <div className="divide-y divide-[#EAECF0]">
+            {Array.from({ length: 5 }).map((_, idx) => (
+              <div key={idx} className="flex items-center justify-between gap-4 px-4 py-3.5">
+                <div className="space-y-1.5">
+                  <div className="h-4 w-44 rounded bg-[#EAECF0]" />
+                  <div className="h-3 w-24 rounded bg-[#F2F4F7]" />
+                </div>
+                <div className="hidden h-4 w-28 rounded bg-[#F2F4F7] sm:block" />
+                <div className="h-4 w-20 rounded bg-[#EAECF0]" />
+                <div className="h-6 w-20 rounded-full bg-[#F2F4F7]" />
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     );
   }
@@ -693,17 +752,17 @@ export function InventoryPage({
 
         <div className={`${CARD_CLASS} mx-auto max-w-2xl p-8`}>
           <div className="flex flex-col items-start gap-4 sm:flex-row">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#F8F9FA] text-[#1B212D] border border-[#EBECEE]">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#F9FAFB] text-[#101828] border border-[#EAECF0]">
               <Boxes className="h-6 w-6" />
             </div>
             <div className="space-y-2">
               <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">
                 <ShieldAlert className="h-3.5 w-3.5" /> Module Disabled
               </div>
-              <h2 className="text-lg font-bold text-[#1B212D]">
+              <h2 className="text-lg font-bold text-[#101828]">
                 Inventory &amp; Procurement is turned off for this organization
               </h2>
-              <p className="text-sm text-[#6B7280]">
+              <p className="text-sm text-[#667085]">
                 Enable the optional Inventory &amp; Procurement module to track multi-warehouse SKU
                 quantities, low-stock reorder alerts, supplier directories, and purchase order
                 receipts linked directly to your expenses ledger.
@@ -719,7 +778,7 @@ export function InventoryPage({
                   {enablingModule ? 'Enabling Module...' : 'Enable Inventory & Procurement Module'}
                 </button>
                 <Link to={orgPath(business?.uuid, '/settings')} className={BTN_SECONDARY}>
-                  <Settings className="h-4 w-4 text-[#787D86]" /> Configure in Settings
+                  <Settings className="h-4 w-4 text-[#667085]" /> Configure in Settings
                 </Link>
               </div>
             </div>
@@ -756,7 +815,7 @@ export function InventoryPage({
                 }}
                 className={BTN_SECONDARY}
               >
-                <Building2 className="h-4 w-4 text-[#787D86]" /> New Supplier
+                <Building2 className="h-4 w-4 text-[#667085]" /> New Supplier
               </button>
               <button type="button" onClick={openNewPoModal} className={BTN_PRIMARY}>
                 <ClipboardList className="h-4 w-4" /> New Purchase Order
@@ -771,7 +830,7 @@ export function InventoryPage({
                 }}
                 className={BTN_SECONDARY}
               >
-                <WarehouseIcon className="h-4 w-4 text-[#787D86]" /> New Warehouse
+                <WarehouseIcon className="h-4 w-4 text-[#667085]" /> New Warehouse
               </button>
               <button
                 type="button"
@@ -780,7 +839,7 @@ export function InventoryPage({
                 }}
                 className={BTN_SECONDARY}
               >
-                <Building2 className="h-4 w-4 text-[#787D86]" /> New Supplier
+                <Building2 className="h-4 w-4 text-[#667085]" /> New Supplier
               </button>
               <button type="button" onClick={openNewPoModal} className={BTN_MINT}>
                 <ClipboardList className="h-4 w-4" /> New Purchase Order
@@ -797,27 +856,27 @@ export function InventoryPage({
       {standalonePurchaseOrders ? (
         <div className="grid gap-4 sm:grid-cols-3">
           <div className={`${CARD_CLASS} p-5`}>
-            <div className="flex items-center justify-between text-xs font-medium text-[#787D86]">
+            <div className="flex items-center justify-between text-xs font-medium text-[#667085]">
               <span>Open Purchase Orders</span>
-              <Truck className="h-4 w-4 text-[#787D86]" />
+              <Truck className="h-4 w-4 text-[#667085]" />
             </div>
-            <div className="mt-2.5 text-2xl font-bold text-[#1B212D] tabular-nums">
+            <div className="mt-2.5 text-2xl font-bold text-[#101828] tabular-nums">
               {summary?.open_purchase_orders_count ?? 0}
             </div>
-            <div className="mt-1 text-xs text-[#787D86] tabular-nums">
+            <div className="mt-1 text-xs text-[#667085] tabular-nums">
               {summary?.suppliers_count ?? 0} active supplier(s)
             </div>
           </div>
 
           <div className={`${CARD_CLASS} p-5`}>
-            <div className="flex items-center justify-between text-xs font-medium text-[#787D86]">
+            <div className="flex items-center justify-between text-xs font-medium text-[#667085]">
               <span>Total PO Value</span>
-              <PackageCheck className="h-4 w-4 text-[#787D86]" />
+              <PackageCheck className="h-4 w-4 text-[#667085]" />
             </div>
-            <div className="mt-2.5 text-2xl font-bold text-[#1B212D] tabular-nums">
+            <div className="mt-2.5 text-2xl font-bold text-[#101828] tabular-nums">
               {formatNaira(totalPoValueKobo)}
             </div>
-            <div className="mt-1 text-xs text-[#787D86] tabular-nums">
+            <div className="mt-1 text-xs text-[#667085] tabular-nums">
               Across {purchaseOrders.length} purchase order(s)
             </div>
           </div>
@@ -830,7 +889,7 @@ export function InventoryPage({
             <div className="mt-2.5 text-2xl font-bold text-amber-700 tabular-nums">
               {unbilledPoCount}
             </div>
-            <div className="mt-1 text-xs text-[#787D86]">
+            <div className="mt-1 text-xs text-[#667085]">
               Ready to convert into vendor bills
             </div>
           </div>
@@ -838,28 +897,28 @@ export function InventoryPage({
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className={`${CARD_CLASS} p-5`}>
-            <div className="flex items-center justify-between text-xs font-medium text-[#787D86]">
+            <div className="flex items-center justify-between text-xs font-medium text-[#667085]">
               <span>Active SKUs &amp; Units</span>
-              <Boxes className="h-4 w-4 text-[#787D86]" />
+              <Boxes className="h-4 w-4 text-[#667085]" />
             </div>
-            <div className="mt-2.5 text-2xl font-bold text-[#1B212D] tabular-nums">
+            <div className="mt-2.5 text-2xl font-bold text-[#101828] tabular-nums">
               {summary?.total_skus ?? 0}
             </div>
-            <div className="mt-1 text-xs text-[#787D86] tabular-nums">
+            <div className="mt-1 text-xs text-[#667085] tabular-nums">
               {summary?.total_stock_units ?? 0} total units across {summary?.warehouses_count ?? 0}{' '}
               warehouse(s)
             </div>
           </div>
 
           <div className={`${CARD_CLASS} p-5`}>
-            <div className="flex items-center justify-between text-xs font-medium text-[#787D86]">
+            <div className="flex items-center justify-between text-xs font-medium text-[#667085]">
               <span>Cost Valuation</span>
-              <PackageCheck className="h-4 w-4 text-[#787D86]" />
+              <PackageCheck className="h-4 w-4 text-[#667085]" />
             </div>
-            <div className="mt-2.5 text-2xl font-bold text-[#1B212D] tabular-nums">
+            <div className="mt-2.5 text-2xl font-bold text-[#101828] tabular-nums">
               {formatNaira(summary?.total_cost_valuation_kobo ?? 0)}
             </div>
-            <div className="mt-1 text-xs text-[#787D86] tabular-nums">
+            <div className="mt-1 text-xs text-[#667085] tabular-nums">
               Retail value: {formatNaira(summary?.total_retail_valuation_kobo ?? 0)}
             </div>
           </div>
@@ -872,20 +931,20 @@ export function InventoryPage({
             <div className="mt-2.5 text-2xl font-bold text-amber-700 tabular-nums">
               {summary?.low_stock_count ?? 0}
             </div>
-            <div className="mt-1 text-xs text-[#787D86]">
+            <div className="mt-1 text-xs text-[#667085]">
               SKUs at or below reorder threshold
             </div>
           </div>
 
           <div className={`${CARD_CLASS} p-5`}>
-            <div className="flex items-center justify-between text-xs font-medium text-[#787D86]">
+            <div className="flex items-center justify-between text-xs font-medium text-[#667085]">
               <span>Open Purchase Orders</span>
-              <Truck className="h-4 w-4 text-[#787D86]" />
+              <Truck className="h-4 w-4 text-[#667085]" />
             </div>
-            <div className="mt-2.5 text-2xl font-bold text-[#1B212D] tabular-nums">
+            <div className="mt-2.5 text-2xl font-bold text-[#101828] tabular-nums">
               {summary?.open_purchase_orders_count ?? 0}
             </div>
-            <div className="mt-1 text-xs text-[#787D86] tabular-nums">
+            <div className="mt-1 text-xs text-[#667085] tabular-nums">
               {summary?.suppliers_count ?? 0} active supplier(s)
             </div>
           </div>
@@ -894,7 +953,7 @@ export function InventoryPage({
 
       {/* Tab Bar */}
       {!standalonePurchaseOrders && (
-        <div className="flex flex-wrap gap-2 border-b border-[#EBECEE] pb-3">
+        <div className="flex flex-wrap gap-2 border-b border-[#EAECF0] pb-3">
           {(
             [
               { id: 'stock', label: 'Stock & Low-Stock Alerts' },
@@ -912,10 +971,10 @@ export function InventoryPage({
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+              className={`rounded-lg px-3.5 py-2 text-xs font-semibold tabular-nums transition ${
                 activeTab === tab.id
-                  ? 'bg-[#C8EE44] text-[#1B212D]'
-                  : 'bg-[#F8F9FA] text-[#6B7280] hover:bg-[#EFF0F2] hover:text-[#1B212D]'
+                  ? 'bg-[#0B5D38] text-white'
+                  : 'bg-[#F9FAFB] text-[#667085] hover:bg-[#EAECF0] hover:text-[#101828]'
               }`}
             >
               {tab.label}
@@ -930,7 +989,7 @@ export function InventoryPage({
           {lowStockItems.length > 0 && (
             <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-sm font-semibold text-amber-900">
+                <div className="flex items-center gap-2 text-sm font-semibold text-amber-900 tabular-nums">
                   <AlertTriangle className="h-4 w-4 text-amber-600" />
                   <span>
                     {lowStockItems.length} item(s) at or below reorder threshold
@@ -951,15 +1010,15 @@ export function InventoryPage({
                     className="flex items-center justify-between rounded-lg border border-amber-200 bg-white px-3 py-2 text-xs"
                   >
                     <div className="min-w-0">
-                      <div className="truncate font-semibold text-[#1B212D]">{item.name}</div>
-                      <div className="font-mono text-[11px] text-[#787D86]">
+                      <div className="truncate font-semibold text-[#101828]">{item.name}</div>
+                      <div className="font-mono text-[11px] text-[#667085] tabular-nums">
                         {item.sku} · {item.quantity_on_hand} / {item.reorder_level} {item.unit}
                       </div>
                     </div>
                     <button
                       type="button"
                       onClick={() => openAdjustModal(item)}
-                      className="ml-2 shrink-0 rounded-md bg-[#F1FBEF] px-2 py-1 text-[11px] font-semibold text-[#1E7E45] hover:bg-[#E2F6DE]"
+                      className="ml-2 shrink-0 rounded-md bg-[#F4FBF7] px-2 py-1 text-[11px] font-semibold text-[#0B5D38] hover:bg-[#E7F5ED]"
                     >
                       Restock
                     </button>
@@ -1015,7 +1074,7 @@ export function InventoryPage({
                   className={`w-full rounded-lg border px-3 py-2.5 text-sm font-semibold transition ${
                     lowStockOnly
                       ? 'border-amber-300 bg-amber-50 text-amber-800'
-                      : 'border-[#E5E7EB] bg-white text-[#1B212D] hover:bg-[#F8F9FA]'
+                      : 'border-[#D0D5DD] bg-white text-[#101828] hover:bg-[#F9FAFB]'
                   }`}
                 >
                   {lowStockOnly ? 'Showing Low-Stock Only' : 'Show Low-Stock Alerts Only'}
@@ -1025,10 +1084,10 @@ export function InventoryPage({
           </div>
 
           {/* Items Table */}
-          <div className="overflow-hidden rounded-xl border border-[#EBECEE] bg-white">
+          <div className="overflow-hidden rounded-xl border border-[#EAECF0] bg-white">
             <div tabIndex={0} role="region" aria-label="Inventory stock items" className="overflow-x-auto">
               <table className="w-full min-w-[780px] text-left text-sm">
-                <thead className="border-b border-[#EBECEE] bg-[#F8F9FA] text-xs font-semibold uppercase tracking-wide text-[#787D86]">
+                <thead className="border-b border-[#EAECF0] bg-[#F9FAFB] text-[11px] font-medium uppercase tracking-wider text-[#667085]">
                   <tr>
                     <th className="px-4 py-3">SKU &amp; Item</th>
                     <th className="px-4 py-3">Warehouse</th>
@@ -1040,11 +1099,43 @@ export function InventoryPage({
                     <th className="px-4 py-3 text-right">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#EBECEE]">
+                <tbody className="divide-y divide-[#EAECF0]">
                   {items.length === 0 ? (
                     <tr>
-                      <td colSpan={8} className="px-4 py-10 text-center text-sm text-[#787D86]">
-                        No inventory items match your filters. Click &ldquo;Add SKU&rdquo; to create your first item.
+                      <td colSpan={8} className="p-0">
+                        <EmptyState
+                          icon={Boxes}
+                          title={
+                            itemSearch || warehouseFilter || lowStockOnly
+                              ? 'No inventory items match your filters'
+                              : 'No inventory SKUs yet'
+                          }
+                          description={
+                            itemSearch || warehouseFilter || lowStockOnly
+                              ? 'Try clearing or broadening your search, warehouse, or low-stock filters.'
+                              : 'Add your first tracked product or material to monitor stock levels and reorder alerts.'
+                          }
+                          action={
+                            <button type="button" onClick={openNewItemModal} className={BTN_PRIMARY}>
+                              <Plus className="h-4 w-4" /> Add SKU
+                            </button>
+                          }
+                          secondaryAction={
+                            itemSearch || warehouseFilter || lowStockOnly ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setItemSearch('');
+                                  setWarehouseFilter('');
+                                  setLowStockOnly(false);
+                                }}
+                                className={BTN_SECONDARY}
+                              >
+                                Clear Filters
+                              </button>
+                            ) : undefined
+                          }
+                        />
                       </td>
                     </tr>
                   ) : (
@@ -1052,24 +1143,24 @@ export function InventoryPage({
                       const isOut = item.quantity_on_hand <= 0;
                       const isLow = item.quantity_on_hand <= item.reorder_level;
                       return (
-                        <tr key={item.id} className="hover:bg-[#FAFAFA]">
+                        <tr key={item.id} className="hover:bg-[#F9FAFB]">
                           <td className="px-4 py-3">
-                            <div className="font-semibold text-[#1B212D]">{item.name}</div>
-                            <div className="font-mono text-xs text-[#787D86]">{item.sku}</div>
+                            <div className="font-semibold text-[#101828]">{item.name}</div>
+                            <div className="font-mono text-xs text-[#667085]">{item.sku}</div>
                           </td>
                           <td className="px-4 py-3 text-[#4B5563]">
                             {item.warehouse ? `${item.warehouse.name} (${item.warehouse.code})` : '—'}
                           </td>
-                          <td className="px-4 py-3 text-right font-semibold text-[#1B212D] tabular-nums">
+                          <td className="px-4 py-3 text-right font-semibold text-[#101828] tabular-nums">
                             {item.quantity_on_hand} {item.unit}
                           </td>
-                          <td className="px-4 py-3 text-right text-[#6B7280] tabular-nums">
+                          <td className="px-4 py-3 text-right text-[#667085] tabular-nums">
                             {item.reorder_level} {item.unit}
                           </td>
-                          <td className="px-4 py-3 text-right text-[#1B212D] tabular-nums">
+                          <td className="px-4 py-3 text-right text-[#101828] tabular-nums">
                             {formatNaira(item.unit_cost_kobo)}
                           </td>
-                          <td className="px-4 py-3 text-right text-[#1B212D] tabular-nums">
+                          <td className="px-4 py-3 text-right text-[#101828] tabular-nums">
                             {formatNaira(item.selling_price_kobo)}
                           </td>
                           <td className="px-4 py-3">
@@ -1091,9 +1182,9 @@ export function InventoryPage({
                             <button
                               type="button"
                               onClick={() => openAdjustModal(item)}
-                              className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E7EB] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#1B212D] hover:bg-[#F8F9FA]"
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-[#D0D5DD] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#101828] hover:bg-[#F9FAFB]"
                             >
-                              <ArrowDownUp className="h-3.5 w-3.5 text-[#787D86]" /> Adjust
+                              <ArrowDownUp className="h-3.5 w-3.5 text-[#667085]" /> Adjust
                             </button>
                           </td>
                         </tr>
@@ -1106,13 +1197,13 @@ export function InventoryPage({
           </div>
 
           {/* Recent Stock Movements */}
-          <div className="overflow-hidden rounded-xl border border-[#EBECEE] bg-white">
-            <div className="border-b border-[#EBECEE] px-5 py-3.5">
-              <h2 className="text-sm font-semibold text-[#1B212D]">Recent Stock Movements</h2>
+          <div className="overflow-hidden rounded-xl border border-[#EAECF0] bg-white">
+            <div className="border-b border-[#EAECF0] px-5 py-3.5">
+              <h2 className="text-sm font-semibold text-[#101828]">Recent Stock Movements</h2>
             </div>
             <div tabIndex={0} role="region" aria-label="Recent stock movements" className="overflow-x-auto">
               <table className="w-full min-w-[640px] text-left text-sm">
-                <thead className="border-b border-[#EBECEE] bg-[#F8F9FA] text-xs font-semibold uppercase tracking-wide text-[#787D86]">
+                <thead className="border-b border-[#EAECF0] bg-[#F9FAFB] text-[11px] font-medium uppercase tracking-wider text-[#667085]">
                   <tr>
                     <th className="px-4 py-2.5">Date</th>
                     <th className="px-4 py-2.5">Item</th>
@@ -1122,24 +1213,45 @@ export function InventoryPage({
                     <th className="px-4 py-2.5">Reason</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#EBECEE]">
+                <tbody className="divide-y divide-[#EAECF0]">
                   {recentMovements.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="px-4 py-6 text-center text-xs text-[#787D86]">
-                        No stock movements recorded yet.
+                      <td colSpan={6} className="p-0">
+                        <EmptyState
+                          compact
+                          tone="neutral"
+                          icon={ArrowDownUp}
+                          title="No stock movements recorded yet"
+                          description="Stock adjustments, purchase order receipts, and warehouse transfers will be logged here."
+                          action={
+                            items.length > 0 ? (
+                              <button
+                                type="button"
+                                onClick={() => openAdjustModal(items[0])}
+                                className={BTN_SECONDARY}
+                              >
+                                <ArrowDownUp className="h-3.5 w-3.5 text-[#667085]" /> Record Adjustment
+                              </button>
+                            ) : (
+                              <button type="button" onClick={openNewItemModal} className={BTN_MINT}>
+                                <Plus className="h-3.5 w-3.5" /> Add First SKU
+                              </button>
+                            )
+                          }
+                        />
                       </td>
                     </tr>
                   ) : (
                     recentMovements.map((mov) => (
                       <tr key={mov.id}>
-                        <td className="px-4 py-2.5 text-xs text-[#6B7280] tabular-nums">
+                        <td className="px-4 py-2.5 text-xs text-[#667085] tabular-nums">
                           {formatDate(mov.created_at)}
                         </td>
-                        <td className="px-4 py-2.5 font-medium text-[#1B212D]">
+                        <td className="px-4 py-2.5 font-medium text-[#101828]">
                           {mov.item ? `${mov.item.name} (${mov.item.sku})` : `#${mov.inventory_item_id}`}
                         </td>
                         <td className="px-4 py-2.5">
-                          <span className="rounded-md bg-[#F8F9FA] px-2 py-0.5 text-xs font-medium capitalize text-[#4B5563]">
+                          <span className="rounded-md bg-[#F9FAFB] px-2 py-0.5 text-xs font-medium capitalize text-[#4B5563]">
                             {mov.movement_type.replace(/_/g, ' ')}
                           </span>
                         </td>
@@ -1150,10 +1262,10 @@ export function InventoryPage({
                         >
                           {mov.quantity_delta >= 0 ? `+${mov.quantity_delta}` : mov.quantity_delta}
                         </td>
-                        <td className="px-4 py-2.5 text-right font-medium text-[#1B212D] tabular-nums">
+                        <td className="px-4 py-2.5 text-right font-medium text-[#101828] tabular-nums">
                           {mov.balance_after}
                         </td>
-                        <td className="px-4 py-2.5 text-xs text-[#6B7280]">{mov.reason || '—'}</td>
+                        <td className="px-4 py-2.5 text-xs text-[#667085]">{mov.reason || '—'}</td>
                       </tr>
                     ))
                   )}
@@ -1168,8 +1280,21 @@ export function InventoryPage({
       {activeTab === 'warehouses' && (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {warehouses.length === 0 ? (
-            <div className={`${CARD_CLASS} col-span-full p-10 text-center text-sm text-[#787D86]`}>
-              No warehouses configured yet. Create your first warehouse to begin tracking stock.
+            <div className={`${CARD_CLASS} col-span-full p-2`}>
+              <EmptyState
+                icon={WarehouseIcon}
+                title="No warehouses configured yet"
+                description="Create your first storage branch or fulfillment depot to begin tracking multi-location stock."
+                action={
+                  <button
+                    type="button"
+                    onClick={() => setShowWarehouseModal(true)}
+                    className={BTN_PRIMARY}
+                  >
+                    <Plus className="h-4 w-4" /> New Warehouse
+                  </button>
+                }
+              />
             </div>
           ) : (
             warehouses.map((wh) => (
@@ -1177,31 +1302,31 @@ export function InventoryPage({
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <div className="flex items-center gap-2">
-                      <h3 className="text-base font-bold text-[#1B212D]">{wh.name}</h3>
+                      <h3 className="text-base font-bold text-[#101828]">{wh.name}</h3>
                       {wh.is_default && (
-                        <span className="rounded-full bg-[#C8EE44] px-2 py-0.5 text-[10px] font-bold text-[#1B212D]">
+                        <span className="rounded-full bg-[#F4FBF7] px-2 py-0.5 text-[10px] font-bold text-[#0B5D38]">
                           Default
                         </span>
                       )}
                     </div>
-                    <div className="mt-0.5 font-mono text-xs text-[#787D86]">{wh.code}</div>
+                    <div className="mt-0.5 font-mono text-xs text-[#667085]">{wh.code}</div>
                   </div>
                   <span
                     className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
                       wh.is_active
                         ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                        : 'border-[#EBECEE] bg-[#F8F9FA] text-[#6B7280]'
+                        : 'border-[#EAECF0] bg-[#F9FAFB] text-[#667085]'
                     }`}
                   >
                     {wh.is_active ? 'Active' : 'Inactive'}
                   </span>
                 </div>
-                <p className="mt-3 text-xs text-[#6B7280]">
+                <p className="mt-3 text-xs text-[#667085]">
                   {wh.location || 'No street location recorded'}
                 </p>
-                <div className="mt-4 flex items-center justify-between border-t border-[#EBECEE] pt-3 text-xs">
-                  <span className="text-[#787D86]">Assigned SKUs</span>
-                  <span className="font-bold text-[#1B212D] tabular-nums">
+                <div className="mt-4 flex items-center justify-between border-t border-[#EAECF0] pt-3 text-xs">
+                  <span className="text-[#667085]">Assigned SKUs</span>
+                  <span className="font-bold text-[#101828] tabular-nums">
                     {wh.items_count ?? 0}
                   </span>
                 </div>
@@ -1231,10 +1356,10 @@ export function InventoryPage({
             </div>
           </div>
 
-          <div className="overflow-hidden rounded-xl border border-[#EBECEE] bg-white">
+          <div className="overflow-hidden rounded-xl border border-[#EAECF0] bg-white">
             <div tabIndex={0} role="region" aria-label="Suppliers directory" className="overflow-x-auto">
               <table className="w-full min-w-[700px] text-left text-sm">
-                <thead className="border-b border-[#EBECEE] bg-[#F8F9FA] text-xs font-semibold uppercase tracking-wide text-[#787D86]">
+                <thead className="border-b border-[#EAECF0] bg-[#F9FAFB] text-[11px] font-medium uppercase tracking-wider text-[#667085]">
                   <tr>
                     <th className="px-4 py-3">Supplier</th>
                     <th className="px-4 py-3">Contact Person</th>
@@ -1243,31 +1368,59 @@ export function InventoryPage({
                     <th className="px-4 py-3 text-right">Payment Terms</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#EBECEE]">
+                <tbody className="divide-y divide-[#EAECF0]">
                   {suppliers.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="px-4 py-10 text-center text-sm text-[#787D86]">
-                        No suppliers found. Add a supplier to issue purchase orders.
+                      <td colSpan={5} className="p-0">
+                        <EmptyState
+                          icon={Building2}
+                          title={supplierSearch ? 'No matching suppliers found' : 'No suppliers in your directory'}
+                          description={
+                            supplierSearch
+                              ? 'No vendors matched your search query. Try a different name, email, or phone number.'
+                              : 'Add your procurement vendors to issue purchase orders and track payment terms.'
+                          }
+                          action={
+                            <button
+                              type="button"
+                              onClick={() => setShowSupplierModal(true)}
+                              className={BTN_PRIMARY}
+                            >
+                              <Plus className="h-4 w-4" /> New Supplier
+                            </button>
+                          }
+                          secondaryAction={
+                            supplierSearch ? (
+                              <button
+                                type="button"
+                                onClick={() => setSupplierSearch('')}
+                                className={BTN_SECONDARY}
+                              >
+                                Clear Search
+                              </button>
+                            ) : undefined
+                          }
+                        />
                       </td>
                     </tr>
                   ) : (
                     suppliers.map((sup) => (
-                      <tr key={sup.id} className="hover:bg-[#FAFAFA]">
+                      <tr key={sup.id} className="hover:bg-[#F9FAFB]">
                         <td className="px-4 py-3">
-                          <div className="font-semibold text-[#1B212D]">{sup.name}</div>
+                          <div className="font-semibold text-[#101828]">{sup.name}</div>
                           {sup.address && (
-                            <div className="text-xs text-[#787D86]">{sup.address}</div>
+                            <div className="text-xs text-[#667085]">{sup.address}</div>
                           )}
                         </td>
                         <td className="px-4 py-3 text-[#4B5563]">{sup.contact_name || '—'}</td>
                         <td className="px-4 py-3 text-xs text-[#4B5563]">
                           <div>{sup.email || '—'}</div>
-                          <div className="text-[#787D86]">{sup.phone || ''}</div>
+                          <div className="text-[#667085]">{sup.phone || ''}</div>
                         </td>
                         <td className="px-4 py-3 font-mono text-xs text-[#4B5563]">
                           {sup.tin || '—'}
                         </td>
-                        <td className="px-4 py-3 text-right text-xs font-semibold text-[#1B212D] tabular-nums">
+                        <td className="px-4 py-3 text-right text-xs font-semibold text-[#101828] tabular-nums">
                           Net {sup.payment_terms_days} days
                         </td>
                       </tr>
@@ -1305,12 +1458,34 @@ export function InventoryPage({
             </div>
           </div>
 
-          <div className="overflow-hidden rounded-xl border border-[#EBECEE] bg-white">
-            <div className="divide-y divide-[#EBECEE] md:hidden">
+          <div className="overflow-hidden rounded-xl border border-[#EAECF0] bg-white">
+            <div className="divide-y divide-[#EAECF0] md:hidden">
               {purchaseOrders.length === 0 ? (
-                <div className="px-4 py-10 text-center text-sm text-[#787D86]">
-                  No purchase orders found. Create a PO to restock warehouse inventory.
-                </div>
+                <EmptyState
+                  icon={ClipboardList}
+                  title={poStatusFilter ? 'No purchase orders with this status' : 'No purchase orders yet'}
+                  description={
+                    poStatusFilter
+                      ? 'Try viewing all statuses or create a new replenishment purchase order.'
+                      : 'Create a purchase order to restock warehouse inventory and track supplier deliveries.'
+                  }
+                  action={
+                    <button type="button" onClick={openNewPoModal} className={BTN_PRIMARY}>
+                      <ClipboardList className="h-4 w-4" /> New Purchase Order
+                    </button>
+                  }
+                  secondaryAction={
+                    poStatusFilter ? (
+                      <button
+                        type="button"
+                        onClick={() => setPoStatusFilter('')}
+                        className={BTN_SECONDARY}
+                      >
+                        Show All Statuses
+                      </button>
+                    ) : undefined
+                  }
+                />
               ) : (
                 purchaseOrders.map((po) => {
                   const canReceive = po.status !== 'received' && po.status !== 'cancelled';
@@ -1322,13 +1497,13 @@ export function InventoryPage({
                           onClick={() => setSelectedPo(po)}
                           className="min-w-0 text-left"
                         >
-                          <div className="font-mono font-semibold text-[#1B212D]">
+                          <div className="font-mono font-semibold text-[#101828]">
                             {po.po_number}
                           </div>
-                          <div className="mt-0.5 truncate text-sm font-semibold text-[#1B212D]">
+                          <div className="mt-0.5 truncate text-sm font-semibold text-[#101828]">
                             {po.supplier?.name || `#${po.supplier_id}`}
                           </div>
-                          <div className="text-[#787D86]">
+                          <div className="text-[#667085] tabular-nums">
                             {po.warehouse ? `${po.warehouse.name} (${po.warehouse.code})` : '—'} ·{' '}
                             {po.items?.length ?? 0} item(s)
                           </div>
@@ -1342,19 +1517,19 @@ export function InventoryPage({
                         </span>
                       </div>
                       <div className="flex items-center justify-between pt-1 tabular-nums">
-                        <span className="text-[#6B7280]">
+                        <span className="text-[#667085]">
                           {formatDate(po.order_date)}
                           {po.expected_date ? ` · Due ${formatDate(po.expected_date)}` : ''}
                         </span>
-                        <span className="text-sm font-bold text-[#1B212D]">
+                        <span className="text-sm font-bold text-[#101828]">
                           {formatNaira(po.total_kobo)}
                         </span>
                       </div>
-                      <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[#EBECEE] pt-2">
+                      <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[#EAECF0] pt-2">
                         <button
                           type="button"
                           onClick={() => setSelectedPo(po)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-[#EBECEE] bg-white px-2.5 py-1 text-xs font-medium text-[#344054]"
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#D0D5DD] bg-white px-2.5 py-1 text-xs font-medium text-[#344054]"
                         >
                           <Eye className="h-3.5 w-3.5" /> Details
                         </button>
@@ -1387,7 +1562,7 @@ export function InventoryPage({
 
             <div tabIndex={0} role="region" aria-label="Purchase orders" className="hidden overflow-x-auto md:block">
               <table className="w-full min-w-[780px] text-left text-sm">
-                <thead className="border-b border-[#EBECEE] bg-[#F8F9FA] text-xs font-semibold uppercase tracking-wide text-[#787D86]">
+                <thead className="border-b border-[#EAECF0] bg-[#F9FAFB] text-[11px] font-medium uppercase tracking-wider text-[#667085]">
                   <tr>
                     <th className="px-4 py-3">PO Number</th>
                     <th className="px-4 py-3">Supplier</th>
@@ -1398,41 +1573,65 @@ export function InventoryPage({
                     <th className="px-4 py-3 text-right">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#EBECEE]">
+                <tbody className="divide-y divide-[#EAECF0]">
                   {purchaseOrders.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="px-4 py-10 text-center text-sm text-[#787D86]">
-                        No purchase orders found. Create a PO to restock warehouse inventory.
+                      <td colSpan={7} className="p-0">
+                        <EmptyState
+                          icon={ClipboardList}
+                          title={poStatusFilter ? 'No purchase orders with this status' : 'No purchase orders yet'}
+                          description={
+                            poStatusFilter
+                              ? 'Try viewing all statuses or create a new replenishment purchase order.'
+                              : 'Create a purchase order to restock warehouse inventory and track supplier deliveries.'
+                          }
+                          action={
+                            <button type="button" onClick={openNewPoModal} className={BTN_PRIMARY}>
+                              <ClipboardList className="h-4 w-4" /> New Purchase Order
+                            </button>
+                          }
+                          secondaryAction={
+                            poStatusFilter ? (
+                              <button
+                                type="button"
+                                onClick={() => setPoStatusFilter('')}
+                                className={BTN_SECONDARY}
+                              >
+                                Show All Statuses
+                              </button>
+                            ) : undefined
+                          }
+                        />
                       </td>
                     </tr>
                   ) : (
                     purchaseOrders.map((po) => {
                       const canReceive = po.status !== 'received' && po.status !== 'cancelled';
                       return (
-                        <tr key={po.id} className="hover:bg-[#FAFAFA]">
+                        <tr key={po.id} className="hover:bg-[#F9FAFB]">
                           <td className="px-4 py-3">
                             <button
                               type="button"
                               onClick={() => setSelectedPo(po)}
-                              className="font-mono font-semibold text-[#1B212D] hover:text-[#0B5D38]"
+                              className="font-mono font-semibold text-[#101828] hover:text-[#0B5D38]"
                             >
                               {po.po_number}
                             </button>
-                            <div className="text-xs text-[#787D86] tabular-nums">
+                            <div className="text-xs text-[#667085] tabular-nums">
                               {po.items?.length ?? 0} line item(s)
                             </div>
                           </td>
-                          <td className="px-4 py-3 font-medium text-[#1B212D]">
+                          <td className="px-4 py-3 font-medium text-[#101828]">
                             {po.supplier?.name || `#${po.supplier_id}`}
                           </td>
                           <td className="px-4 py-3 text-[#4B5563]">
                             {po.warehouse ? `${po.warehouse.name} (${po.warehouse.code})` : '—'}
                           </td>
-                          <td className="px-4 py-3 text-xs text-[#6B7280] tabular-nums">
+                          <td className="px-4 py-3 text-xs text-[#667085] tabular-nums">
                             {formatDate(po.order_date)}
                             {po.expected_date ? ` · Due ${formatDate(po.expected_date)}` : ''}
                           </td>
-                          <td className="px-4 py-3 text-right font-semibold text-[#1B212D] tabular-nums">
+                          <td className="px-4 py-3 text-right font-semibold text-[#101828] tabular-nums">
                             {formatNaira(po.total_kobo)}
                           </td>
                           <td className="px-4 py-3">
@@ -1450,7 +1649,7 @@ export function InventoryPage({
                                 type="button"
                                 onClick={() => setSelectedPo(po)}
                                 aria-label={`View ${po.po_number}`}
-                                className="rounded-lg p-1.5 text-[#787D86] hover:bg-[#F2F4F7] hover:text-[#1B212D]"
+                                className="rounded-lg p-1.5 text-[#667085] hover:bg-[#F2F4F7] hover:text-[#101828]"
                               >
                                 <Eye className="h-3.5 w-3.5" />
                               </button>
@@ -1465,7 +1664,7 @@ export function InventoryPage({
                                   <PackageCheck className="h-3.5 w-3.5" /> Receive Stock
                                 </button>
                               ) : (
-                                <span className="text-xs text-[#787D86] tabular-nums">
+                                <span className="text-xs text-[#667085] tabular-nums">
                                   {po.received_at ? `Received ${formatDate(po.received_at)}` : '—'}
                                 </span>
                               )}
@@ -1589,7 +1788,7 @@ export function InventoryPage({
               type="checkbox"
               checked={adjustAllowNegative}
               onChange={(e) => setAdjustAllowNegative(e.target.checked)}
-              className="h-4 w-4 rounded border-[#D1D5DB]"
+              className="h-4 w-4 rounded border-[#D0D5DD] accent-[#0B5D38]"
             />
             Allow negative stock balance if deduction exceeds on-hand quantity
           </label>
@@ -1812,7 +2011,7 @@ export function InventoryPage({
               type="checkbox"
               checked={whDefault}
               onChange={(e) => setWhDefault(e.target.checked)}
-              className="h-4 w-4 rounded border-[#D1D5DB]"
+              className="h-4 w-4 rounded border-[#D0D5DD] accent-[#0B5D38]"
             />
             Set as default warehouse
           </label>
@@ -2017,7 +2216,7 @@ export function InventoryPage({
 
           <div className={`${SUBTLE_PANEL_CLASS} space-y-3 p-4`}>
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-[#1B212D]">Order Lines</span>
+              <span className="text-xs font-semibold text-[#101828]">Order Lines</span>
               <button
                 type="button"
                 onClick={() =>
@@ -2031,7 +2230,7 @@ export function InventoryPage({
                     },
                   ])
                 }
-                className="text-xs font-semibold text-[#1E7E45] hover:underline"
+                className="text-xs font-semibold text-[#0B5D38] hover:underline"
               >
                 + Add Line
               </button>
@@ -2040,7 +2239,7 @@ export function InventoryPage({
             {poLines.map((line, idx) => (
               <div key={line.key} className="grid items-end gap-2 sm:grid-cols-[1fr_100px_130px_36px]">
                 <div>
-                  <span className="mb-1 block text-[11px] font-medium text-[#6B7280]">
+                  <span className="mb-1 block text-[11px] font-medium text-[#667085]">
                     Item #{idx + 1}
                   </span>
                   <select
@@ -2074,7 +2273,7 @@ export function InventoryPage({
                   </select>
                 </div>
                 <div>
-                  <span className="mb-1 block text-[11px] font-medium text-[#6B7280]">Qty</span>
+                  <span className="mb-1 block text-[11px] font-medium text-[#667085]">Qty</span>
                   <input
                     aria-label={`Quantity for line ${idx + 1}`}
                     type="number"
@@ -2092,7 +2291,7 @@ export function InventoryPage({
                   />
                 </div>
                 <div>
-                  <span className="mb-1 block text-[11px] font-medium text-[#6B7280]">
+                  <span className="mb-1 block text-[11px] font-medium text-[#667085]">
                     Unit Cost (₦)
                   </span>
                   <input
@@ -2117,7 +2316,7 @@ export function InventoryPage({
                   aria-label={`Remove line ${idx + 1}`}
                   title="Remove line"
                   onClick={() => setPoLines((prev) => prev.filter((l) => l.key !== line.key))}
-                  className="inline-flex h-10 items-center justify-center rounded-lg border border-[#E5E7EB] bg-white text-[#787D86] hover:text-rose-600 disabled:opacity-40"
+                  className="inline-flex h-10 items-center justify-center rounded-lg border border-[#D0D5DD] bg-white text-[#667085] hover:text-rose-600 disabled:opacity-40"
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
@@ -2164,7 +2363,7 @@ export function InventoryPage({
         <form onSubmit={handleReceivePo} className="space-y-4">
           <div className={`${SUBTLE_PANEL_CLASS} p-3 text-xs text-[#4B5563]`}>
             Confirming receipt will increment on-hand quantities in{' '}
-            <span className="font-semibold text-[#1B212D]">
+            <span className="font-semibold text-[#101828]">
               {receivePo?.warehouse?.name ?? 'the destination warehouse'}
             </span>{' '}
             and log stock receipt movements.
@@ -2199,13 +2398,13 @@ export function InventoryPage({
             </div>
           </div>
 
-          <label htmlFor={recExpenseId} className="flex items-center gap-2 text-sm text-[#1B212D]">
+          <label htmlFor={recExpenseId} className="flex items-center gap-2 text-sm text-[#101828] tabular-nums">
             <input
               id={recExpenseId}
               type="checkbox"
               checked={receiveRecordExpense}
               onChange={(e) => setReceiveRecordExpense(e.target.checked)}
-              className="h-4 w-4 rounded border-[#D1D5DB]"
+              className="h-4 w-4 rounded border-[#D0D5DD] accent-[#0B5D38]"
             />
             Automatically record an approved procurement expense ({formatNaira(receivePo?.total_kobo ?? 0)})
           </label>
@@ -2289,7 +2488,7 @@ export function InventoryPage({
               )}
             </div>
 
-            <div className={`${SUBTLE_PANEL_CLASS} grid grid-cols-2 gap-3 p-3.5 text-xs sm:grid-cols-3`}>
+            <div className={`${SUBTLE_PANEL_CLASS} grid grid-cols-2 gap-3 p-3.5 text-xs sm:grid-cols-3 tabular-nums`}>
               <div>
                 <div className="text-[#667085]">Order Date</div>
                 <div className="mt-0.5 font-medium text-[#101828]">
@@ -2314,7 +2513,7 @@ export function InventoryPage({
 
             <div className="overflow-x-auto rounded-lg border border-[#EAECF0]">
               <table className="w-full min-w-[440px] text-left text-xs">
-                <thead className="border-b border-[#EAECF0] bg-[#F9FAFB] text-[11px] font-semibold uppercase text-[#667085]">
+                <thead className="border-b border-[#EAECF0] bg-[#F9FAFB] text-[11px] font-medium uppercase tracking-wider text-[#667085]">
                   <tr>
                     <th className="px-3 py-2">Item</th>
                     <th className="px-3 py-2 text-right">Qty</th>
@@ -2338,7 +2537,7 @@ export function InventoryPage({
                       <td className="px-3 py-2 text-right">
                         {item.quantity_ordered} {item.inventory_item?.unit ?? ''}
                         {item.quantity_received > 0 && (
-                          <div className="text-[10px] text-[#067647]">
+                          <div className="text-[10px] text-[#0B5D38]">
                             {item.quantity_received} received
                           </div>
                         )}

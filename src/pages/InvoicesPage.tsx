@@ -1,6 +1,7 @@
-import { Download, ExternalLink, FilePlus2, Loader2, Search } from 'lucide-react';
+import { CalendarClock, Download, ExternalLink, FilePlus2, Loader2, Search } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { EmptyState } from '../components/EmptyState';
 import { InvoiceEmptyState } from '../components/InvoiceEmptyState';
 import { InvoiceExportModal } from '../components/InvoiceExportModal';
 import { InvoiceImportModal } from '../components/InvoiceImportModal';
@@ -11,7 +12,7 @@ import { BTN_PRIMARY, BTN_SECONDARY, CARD_CLASS, INPUT_CLASS } from '../componen
 import { useAuth } from '../context/useAuth';
 import { useToast } from '../context/useToast';
 import { ApiError, apiFetch } from '../lib/api';
-import { formatDate, formatNaira, getCustomerDisplayName } from '../lib/format';
+import { formatCurrency, formatDate, getCustomerDisplayName } from '../lib/format';
 import { orgPath } from '../lib/workspaceRoute';
 import type { Invoice, PaginationMeta } from '../types';
 
@@ -74,22 +75,27 @@ export function InvoicesPage() {
     };
   }, [page, statusFilter, search, reloadTick]);
 
+  const isDefaultEmpty =
+    !loading && invoices.length === 0 && statusFilter === 'all' && search.trim() === '';
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="Invoices"
         subtitle="Create VAT/WHT-compliant invoices, track due dates, and manage payment settlements."
         actions={
-          <>
-            {(loading || invoices.length > 0 || statusFilter !== 'all' || search.trim() !== '') && (
-              <button type="button" onClick={() => setExportOpen(true)} className={BTN_SECONDARY}>
-                <Download className="h-4 w-4 text-[#787D86]" /> Export
-              </button>
-            )}
-            <Link to={orgPath(business?.uuid, '/invoices/new')} className={BTN_PRIMARY}>
-              <FilePlus2 className="h-4 w-4" /> Create Invoice
-            </Link>
-          </>
+          isDefaultEmpty ? undefined : (
+            <>
+              {(loading || invoices.length > 0 || statusFilter !== 'all' || search.trim() !== '') && (
+                <button type="button" onClick={() => setExportOpen(true)} className={BTN_SECONDARY}>
+                  <Download className="h-4 w-4 text-[#667085]" /> Export
+                </button>
+              )}
+              <Link to={orgPath(business?.uuid, '/invoices/new')} className={BTN_PRIMARY}>
+                <FilePlus2 className="h-4 w-4" /> Create Invoice
+              </Link>
+            </>
+          )
         }
       />
 
@@ -158,13 +164,29 @@ export function InvoicesPage() {
 
       <div className={`${CARD_CLASS} overflow-hidden`}>
         {/* Mobile Card View */}
-        <div className="divide-y divide-[#F1F2F4] md:hidden">
+        <div className="divide-y divide-[#EAECF0] md:hidden">
           {loading ? (
-            <div className="px-4 py-10 text-center text-sm text-[#787D86]">Loading invoices...</div>
+            <div className="px-4 py-10 text-center text-sm text-[#667085]">Loading invoices...</div>
           ) : invoices.length === 0 ? (
-            <div className="px-4 py-10 text-center text-sm text-[#787D86]">
-              No invoices match your filter.
-            </div>
+            <EmptyState
+              compact
+              icon={Search}
+              title="No matching invoices"
+              description="Try clearing your search or switching status tabs."
+              action={
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStatusFilter('all');
+                    setSearch('');
+                    setPage(1);
+                  }}
+                  className={BTN_SECONDARY}
+                >
+                  Reset Filters
+                </button>
+              }
+            />
           ) : (
             invoices.map((inv) => (
               <div
@@ -177,11 +199,11 @@ export function InvoicesPage() {
                     <Link
                       to={orgPath(business?.uuid, `/invoices/${inv.uuid}`)}
                       onClick={(e) => e.stopPropagation()}
-                      className="font-mono text-xs font-semibold text-[#1B212D] hover:text-[#29A073] hover:underline"
+                      className="font-mono text-xs font-semibold text-[#101828] hover:text-[#0B5D38] hover:underline"
                     >
                       {inv.invoice_number}
                     </Link>
-                    <p className="mt-0.5 truncate text-sm font-medium text-[#1B212D]">
+                    <p className="mt-0.5 truncate text-sm font-medium text-[#101828]">
                       {getCustomerDisplayName(inv.customer)}
                     </p>
                   </div>
@@ -193,7 +215,7 @@ export function InvoicesPage() {
                       rel="noopener noreferrer"
                       aria-label={`Open public payment portal for ${inv.invoice_number}`}
                       title="Open client view"
-                      className="inline-flex items-center justify-center rounded-lg border border-[#EBECEE] p-1.5 text-[#787D86] transition hover:bg-[#F8F9FA] hover:text-[#1B212D]"
+                      className="inline-flex items-center justify-center rounded-lg border border-[#EAECF0] p-1.5 text-[#667085] transition hover:bg-[#F9FAFB] hover:text-[#101828]"
                     >
                       <ExternalLink className="h-3.5 w-3.5" />
                     </Link>
@@ -202,8 +224,18 @@ export function InvoicesPage() {
 
                 {(inv.credit_approval_status === 'pending_approval' ||
                   inv.credit_override_used ||
-                  inv.is_disputed) && (
+                  inv.is_disputed ||
+                  (inv.status === 'draft' && inv.scheduled_send_at)) && (
                   <div className="flex flex-wrap gap-1.5">
+                    {inv.status === 'draft' && inv.scheduled_send_at && (
+                      <span
+                        title={`Scheduled to send ${new Date(inv.scheduled_send_at).toLocaleString()}`}
+                        className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700"
+                      >
+                        <CalendarClock className="h-3 w-3" />
+                        Scheduled · {new Date(inv.scheduled_send_at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                      </span>
+                    )}
                     {inv.credit_approval_status === 'pending_approval' && (
                       <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
                         Pending Credit Approval
@@ -223,7 +255,7 @@ export function InvoicesPage() {
                 )}
 
                 <div className="flex items-end justify-between gap-3 pt-1 text-xs">
-                  <div className="text-[#787D86] tabular-nums">
+                  <div className="text-[#667085] tabular-nums">
                     <span>Due {formatDate(inv.due_date)}</span>
                     {inv.days_overdue > 0 && (
                       <span className="ml-1.5 font-semibold text-rose-600">
@@ -232,11 +264,11 @@ export function InvoicesPage() {
                     )}
                   </div>
                   <div className="text-right tabular-nums">
-                    <div className="text-[11px] text-[#787D86]">
-                      Total {formatNaira(inv.net_payable_kobo)}
+                    <div className="text-[11px] text-[#667085]">
+                      Total {formatCurrency(inv.net_payable_kobo, inv.currency ?? business?.currency ?? 'NGN')}
                     </div>
-                    <div className="text-sm font-bold text-[#1B212D]">
-                      {formatNaira(inv.balance_kobo)}
+                    <div className="text-sm font-bold text-[#101828]">
+                      {formatCurrency(inv.balance_kobo, inv.currency ?? business?.currency ?? 'NGN')}
                     </div>
                   </div>
                 </div>
@@ -248,7 +280,7 @@ export function InvoicesPage() {
         {/* Desktop Table View */}
         <div tabIndex={0} role="region" aria-label="Invoices table" className="hidden overflow-x-auto md:block">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-[#EBECEE] bg-[#F8F9FA] text-xs font-semibold uppercase tracking-wide text-[#787D86]">
+            <thead className="border-b border-[#EAECF0] bg-[#F9FAFB] text-[11px] font-medium uppercase tracking-wider text-[#667085]">
               <tr>
                 <th className="px-5 py-3">Invoice #</th>
                 <th className="px-4 py-3">Customer</th>
@@ -260,17 +292,39 @@ export function InvoicesPage() {
                 <th className="px-5 py-3 text-right">Client Link</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#F1F2F4]">
+            <tbody className="divide-y divide-[#EAECF0]">
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="px-5 py-10 text-center text-[#787D86]">
+                  <td colSpan={8} className="px-5 py-10 text-center text-[#667085]">
                     Loading invoices...
                   </td>
                 </tr>
               ) : invoices.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-5 py-10 text-center text-[#787D86]">
-                    No invoices match your filter.
+                  <td colSpan={8}>
+                    <EmptyState
+                      icon={Search}
+                      title="No invoices match your filter"
+                      description="Adjust your status tab or search term, or create a new invoice."
+                      action={
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setStatusFilter('all');
+                            setSearch('');
+                            setPage(1);
+                          }}
+                          className={BTN_SECONDARY}
+                        >
+                          Reset Filters
+                        </button>
+                      }
+                      secondaryAction={
+                        <Link to={orgPath(business?.uuid, '/invoices/new')} className={BTN_PRIMARY}>
+                          <FilePlus2 className="h-4 w-4" /> New Invoice
+                        </Link>
+                      }
+                    />
                   </td>
                 </tr>
               ) : (
@@ -278,21 +332,21 @@ export function InvoicesPage() {
                   <tr
                     key={inv.id}
                     onClick={() => navigate(orgPath(business?.uuid, `/invoices/${inv.uuid}`))}
-                    className="cursor-pointer transition hover:bg-[#FAFAFA]"
+                    className="cursor-pointer transition hover:bg-[#F9FAFB]"
                   >
-                    <td className="px-5 py-3.5 font-mono text-xs font-semibold text-[#1B212D]">
+                    <td className="px-5 py-3.5 font-mono text-xs font-semibold text-[#101828]">
                       <Link
                         to={orgPath(business?.uuid, `/invoices/${inv.uuid}`)}
                         onClick={(e) => e.stopPropagation()}
-                        className="hover:text-[#29A073] hover:underline"
+                        className="hover:text-[#0B5D38] hover:underline"
                       >
                         {inv.invoice_number}
                       </Link>
                     </td>
-                    <td className="px-4 py-3.5 font-medium text-[#1B212D]">
+                    <td className="px-4 py-3.5 font-medium text-[#101828]">
                       {getCustomerDisplayName(inv.customer)}
                     </td>
-                    <td className="px-4 py-3.5 text-xs text-[#787D86] tabular-nums">
+                    <td className="px-4 py-3.5 text-xs text-[#667085] tabular-nums">
                       {formatDate(inv.issue_date)}
                     </td>
                     <td className="px-4 py-3.5 text-xs text-[#4B5563] tabular-nums">
@@ -306,6 +360,15 @@ export function InvoicesPage() {
                     <td className="px-4 py-3.5">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <InvoiceStatusBadge status={inv.status} />
+                        {inv.status === 'draft' && inv.scheduled_send_at && (
+                          <span
+                            title={`Scheduled to send ${new Date(inv.scheduled_send_at).toLocaleString()}`}
+                            className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700"
+                          >
+                            <CalendarClock className="h-3 w-3" />
+                            Scheduled · {new Date(inv.scheduled_send_at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                          </span>
+                        )}
                         {inv.credit_approval_status === 'pending_approval' && (
                           <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
                             Pending Credit Approval
@@ -324,10 +387,10 @@ export function InvoicesPage() {
                       </div>
                     </td>
                     <td className="px-4 py-3.5 text-right font-medium text-[#4B5563] tabular-nums">
-                      {formatNaira(inv.net_payable_kobo)}
+                      {formatCurrency(inv.net_payable_kobo, inv.currency ?? business?.currency ?? 'NGN')}
                     </td>
-                    <td className="px-4 py-3.5 text-right font-bold text-[#1B212D] tabular-nums">
-                      {formatNaira(inv.balance_kobo)}
+                    <td className="px-4 py-3.5 text-right font-bold text-[#101828] tabular-nums">
+                      {formatCurrency(inv.balance_kobo, inv.currency ?? business?.currency ?? 'NGN')}
                     </td>
                     <td className="px-5 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
                       <Link
@@ -336,7 +399,7 @@ export function InvoicesPage() {
                         rel="noopener noreferrer"
                         aria-label={`Open public payment portal for ${inv.invoice_number}`}
                         title="Open client view"
-                        className="inline-flex items-center justify-center rounded-lg border border-[#EBECEE] p-1.5 text-[#787D86] transition hover:bg-[#F8F9FA] hover:text-[#1B212D]"
+                        className="inline-flex items-center justify-center rounded-lg border border-[#EAECF0] p-1.5 text-[#667085] transition hover:bg-[#F9FAFB] hover:text-[#101828]"
                       >
                         <ExternalLink className="h-3.5 w-3.5" />
                       </Link>

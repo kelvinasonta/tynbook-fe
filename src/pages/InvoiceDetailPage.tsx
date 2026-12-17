@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   ArrowRightCircle,
   Ban,
+  CalendarClock,
   Check,
   CheckCircle2,
   Clock,
@@ -42,7 +43,7 @@ import {
 import { useAuth } from '../context/useAuth';
 import { useToast } from '../context/useToast';
 import { apiFetch, ApiError, downloadAuthorizedExport } from '../lib/api';
-import { formatDate, formatNaira, getCustomerDisplayName, koboToNairaInput, nairaToKobo } from '../lib/format';
+import { formatCurrency, formatDate, getCustomerDisplayName, koboToNairaInput, nairaToKobo } from '../lib/format';
 import { resolveInvoicePreferences } from '../lib/invoicePreferences';
 import { orgPath } from '../lib/workspaceRoute';
 import type { ApprovalWorkflowRequest, ChaserLog, DocumentTemplate, Invoice } from '../types';
@@ -106,6 +107,10 @@ export function InvoiceDetailPage() {
   const [recurringAutoSend, setRecurringAutoSend] = useState(true);
   const [makingRecurring, setMakingRecurring] = useState(false);
   const [recurringError, setRecurringError] = useState<string | null>(null);
+  const [showScheduleModal, setShowScheduleModal] = useState(false);
+  const [scheduleInput, setScheduleInput] = useState('');
+  const [minScheduleInput, setMinScheduleInput] = useState('');
+  const [busySchedule, setBusySchedule] = useState(false);
   const [reloadTick, setReloadTick] = useState(0);
 
   const amountId = useId();
@@ -602,6 +607,69 @@ export function InvoiceDetailPage() {
     }
   };
 
+  const openScheduleModal = () => {
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const formatLocal = (d: Date) =>
+      `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    const base = invoice?.scheduled_send_at ? new Date(invoice.scheduled_send_at) : new Date(Date.now() + 3_600_000);
+    setMinScheduleInput(formatLocal(new Date(Date.now() + 60_000)));
+    setScheduleInput(formatLocal(base));
+    setShowScheduleModal(true);
+  };
+
+  const handleSaveSchedule = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!invoice || busySchedule) return;
+    const parsed = new Date(scheduleInput);
+    if (!scheduleInput || Number.isNaN(parsed.getTime()) || parsed.getTime() <= Date.now()) {
+      pushToast({ title: 'Please choose a future date and time.', severity: 'error' });
+      return;
+    }
+    setBusySchedule(true);
+    try {
+      const res = await apiFetch<{ invoice: Invoice }>(`/invoices/${invoice.uuid}/schedule`, {
+        method: 'PATCH',
+        body: JSON.stringify({ scheduled_send_at: parsed.toISOString() }),
+      });
+      if (res.invoice) {
+        setInvoice(res.invoice);
+      }
+      setShowScheduleModal(false);
+      pushToast({ title: 'Invoice send schedule updated.', severity: 'success' });
+      refresh();
+    } catch (err) {
+      pushToast({
+        title: err instanceof ApiError ? err.message : 'Unable to schedule invoice send.',
+        severity: 'error',
+      });
+    } finally {
+      setBusySchedule(false);
+    }
+  };
+
+  const handleCancelSchedule = async () => {
+    if (!invoice || busySchedule) return;
+    setBusySchedule(true);
+    try {
+      const res = await apiFetch<{ invoice: Invoice }>(`/invoices/${invoice.uuid}/schedule`, {
+        method: 'PATCH',
+        body: JSON.stringify({ scheduled_send_at: null }),
+      });
+      if (res.invoice) {
+        setInvoice(res.invoice);
+      }
+      pushToast({ title: 'Scheduled send cancelled.', severity: 'info' });
+      refresh();
+    } catch (err) {
+      pushToast({
+        title: err instanceof ApiError ? err.message : 'Unable to cancel scheduled send.',
+        severity: 'error',
+      });
+    } finally {
+      setBusySchedule(false);
+    }
+  };
+
   const handleRetryChaserLog = async (log: ChaserLog) => {
     const logKey = (log as ChaserLog & { uuid?: string }).uuid ?? log.id;
     setRetryingLogId(log.id);
@@ -642,7 +710,7 @@ export function InvoiceDetailPage() {
   };
 
   if (loading) {
-    return <div className="py-16 text-center text-sm text-[#787D86]">Loading invoice preview...</div>;
+    return <div className="py-16 text-center text-sm text-[#667085]">Loading invoice preview...</div>;
   }
 
   if (loadError || !invoice) {
@@ -677,25 +745,31 @@ export function InvoiceDetailPage() {
           <Link
             to={orgPath(business?.uuid, isFormalInvoice ? '/invoices' : '/quotes')}
             aria-label="Back"
-            className="shrink-0 rounded-lg border border-[#E5E7EB] bg-white p-2 text-[#1B212D] transition hover:bg-[#F8F9FA]"
+            className="shrink-0 rounded-lg border border-[#EAECF0] bg-white p-2 text-[#101828] transition hover:bg-[#F9FAFB]"
           >
             <ArrowLeft className="h-4 w-4" />
           </Link>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="font-mono text-xl font-bold text-[#1B212D] sm:text-2xl">
+              <h1 className="font-mono text-xl font-bold text-[#101828] sm:text-2xl">
                 {invoice.invoice_number}
               </h1>
               <InvoiceStatusBadge status={invoice.status} />
+              {invoice.status === 'draft' && invoice.scheduled_send_at && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
+                  <CalendarClock className="h-3.5 w-3.5" />
+                  Scheduled · {new Date(invoice.scheduled_send_at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                </span>
+              )}
               {invoice.lpo_number && (
-                <span className="rounded-full border border-[#EBECEE] bg-white px-2.5 py-0.5 font-mono text-xs font-semibold text-[#4B5563]">
+                <span className="rounded-full border border-[#EAECF0] bg-white px-2.5 py-0.5 font-mono text-xs font-semibold text-[#4B5563]">
                   LPO: {invoice.lpo_number}
                 </span>
               )}
               {invoice.source_quote && (
                 <Link
                   to={orgPath(business?.uuid, '/quotes')}
-                  className="rounded-full border border-[#CDEFD2] bg-[#F1FBEF] px-2.5 py-0.5 text-xs font-semibold text-[#1E7E45] hover:underline"
+                  className="rounded-full border border-[#CDEFD2] bg-[#F4FBF7] px-2.5 py-0.5 text-xs font-semibold text-[#067647] hover:underline"
                 >
                   From {invoice.source_quote.invoice_number}
                 </Link>
@@ -717,7 +791,7 @@ export function InvoiceDetailPage() {
                 </span>
               )}
             </div>
-            <p className="text-xs text-[#787D86]">
+            <p className="text-xs text-[#667085]">
               {getCustomerDisplayName(invoice.customer)} · Issued {formatDate(invoice.issue_date)} ·{' '}
               {isFormalInvoice ? 'Due' : 'Valid Until'} {formatDate(invoice.due_date)}
               {invoice.internal_approval_ref ? ` · Approval Ref: ${invoice.internal_approval_ref}` : ''}
@@ -735,13 +809,13 @@ export function InvoiceDetailPage() {
             }}
             className={BTN_SECONDARY}
           >
-            <Mail className="h-4 w-4 text-[#29A073]" /> Email PDF
+            <Mail className="h-4 w-4 text-[#0B5D38]" /> Email PDF
           </button>
           <button type="button" onClick={() => void handleDownloadPdf()} className={BTN_SECONDARY}>
-            <Download className="h-4 w-4 text-[#787D86]" /> Download PDF
+            <Download className="h-4 w-4 text-[#667085]" /> Download PDF
           </button>
           <button type="button" onClick={() => window.print()} className={BTN_SECONDARY}>
-            <Printer className="h-4 w-4 text-[#787D86]" /> Print
+            <Printer className="h-4 w-4 text-[#667085]" /> Print
           </button>
           <Link
             to={`/i/${invoice.public_token}`}
@@ -749,7 +823,7 @@ export function InvoiceDetailPage() {
             rel="noopener noreferrer"
             className={BTN_SECONDARY}
           >
-            <ExternalLink className="h-4 w-4 text-[#787D86]" /> Client Portal
+            <ExternalLink className="h-4 w-4 text-[#667085]" /> Client Portal
           </Link>
           {isFormalInvoice && invoice.balance_kobo > 0 && invoice.status !== 'void' && (
             <button type="button" onClick={() => setShowPayModal(true)} className={BTN_PRIMARY}>
@@ -790,19 +864,84 @@ export function InvoiceDetailPage() {
 
         {/* Contextual Right-Side Control Panel */}
         <aside className="no-print min-w-0 space-y-5">
+          {/* Scheduled Auto-Send Card (Draft Formal Invoices) */}
+          {invoice.document_type === 'invoice' && invoice.status === 'draft' && (
+            <div className={`${CARD_CLASS} space-y-3 p-5 text-xs`}>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 font-bold text-[#101828]">
+                  <CalendarClock className="h-4 w-4 text-indigo-600" />
+                  <span>Scheduled Send</span>
+                </div>
+                {invoice.scheduled_send_at ? (
+                  <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">
+                    Active
+                  </span>
+                ) : (
+                  <span className="rounded-full border border-[#EAECF0] bg-[#F9FAFB] px-2 py-0.5 text-[11px] font-medium text-[#667085]">
+                    Not scheduled
+                  </span>
+                )}
+              </div>
+              {invoice.scheduled_send_at ? (
+                <>
+                  <p className="text-[#4B5563]">
+                    Will automatically issue and email PDF on{' '}
+                    <span className="font-semibold text-[#101828]">
+                      {new Date(invoice.scheduled_send_at).toLocaleString()}
+                    </span>
+                    .
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      disabled={busySchedule}
+                      onClick={openScheduleModal}
+                      className={`${BTN_SECONDARY} flex-1 justify-center`}
+                    >
+                      Reschedule
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busySchedule}
+                      onClick={() => void handleCancelSchedule()}
+                      className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 disabled:opacity-50"
+                    >
+                      Cancel Schedule
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className="text-[#667085]">
+                    Queue this draft to be automatically issued and emailed at a specific date and time.
+                  </p>
+                  <button
+                    type="button"
+                    disabled={busySchedule}
+                    onClick={openScheduleModal}
+                    className={`${BTN_SECONDARY} w-full justify-center`}
+                  >
+                    <CalendarClock className="h-3.5 w-3.5 text-indigo-600" />
+                    Schedule Auto-Send
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+
           {/* Multi-Stage Approval Workflow Card */}
           {(activeApproval || (invoice.document_type === 'invoice' && invoice.status === 'draft')) && (
             <div className={`${CARD_CLASS} space-y-3 p-5 text-xs`}>
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 font-bold text-[#1B212D]">
-                  <ShieldCheck className="h-4 w-4 text-[#29A073]" />
+                <div className="flex items-center gap-2 font-bold text-[#101828]">
+                  <ShieldCheck className="h-4 w-4 text-[#0B5D38]" />
                   <span>Approval Workflow</span>
                 </div>
                 {activeApproval ? (
                   <span
                     className={`rounded-full px-2 py-0.5 text-[11px] font-semibold capitalize ${
                       activeApproval.status === 'approved'
-                        ? 'bg-emerald-50 text-[#29A073]'
+                        ? 'bg-emerald-50 text-[#0B5D38]'
                         : activeApproval.status === 'rejected'
                           ? 'bg-rose-50 text-rose-600'
                           : 'bg-amber-50 text-amber-700'
@@ -811,7 +950,7 @@ export function InvoiceDetailPage() {
                     {activeApproval.status}
                   </span>
                 ) : (
-                  <Link to={orgPath(business?.uuid, '/approvals')} className="text-[11px] font-semibold text-[#787D86] hover:underline">
+                  <Link to={orgPath(business?.uuid, '/approvals')} className="text-[11px] font-semibold text-[#667085] hover:underline">
                     Configure
                   </Link>
                 )}
@@ -830,14 +969,14 @@ export function InvoiceDetailPage() {
                               ? 'border-rose-200 bg-rose-50/70'
                               : step.status === 'pending'
                                 ? 'border-amber-300 bg-amber-50/70'
-                                : 'border-[#EBECEE] bg-[#F8F9FA]'
+                                : 'border-[#EAECF0] bg-[#F9FAFB]'
                         }`}
                       >
                         <div>
-                          <p className="font-semibold text-[#1B212D]">
+                          <p className="font-semibold text-[#101828]">
                             {step.step_order}. {step.label}
                           </p>
-                          <p className="text-[11px] text-[#787D86]">
+                          <p className="text-[11px] text-[#667085]">
                             Role:{' '}
                             <span className="capitalize">
                               {step.required_user?.name || step.required_role_slug || 'Approver'}
@@ -846,7 +985,7 @@ export function InvoiceDetailPage() {
                           </p>
                         </div>
                         {step.status === 'approved' ? (
-                          <CheckCircle2 className="h-4 w-4 text-[#29A073]" />
+                          <CheckCircle2 className="h-4 w-4 text-[#0B5D38]" />
                         ) : step.status === 'rejected' ? (
                           <XCircle className="h-4 w-4 text-rose-600" />
                         ) : (
@@ -886,7 +1025,7 @@ export function InvoiceDetailPage() {
                   )}
 
                   {activeApproval.status === 'pending' && !activeApproval.can_current_user_act && (
-                    <p className="text-[11px] text-[#787D86]">
+                    <p className="text-[11px] text-[#667085]">
                       {activeApproval.cannot_act_reason || 'Waiting for next stage approver.'}
                     </p>
                   )}
@@ -915,7 +1054,7 @@ export function InvoiceDetailPage() {
                     : 'border-sky-200 bg-sky-50/50'
               } p-5 text-xs`}
             >
-              <div className="flex items-center gap-2 font-bold text-[#1B212D]">
+              <div className="flex items-center gap-2 font-bold text-[#101828]">
                 <ShieldAlert
                   className={`h-4 w-4 ${
                     invoice.credit_approval_status === 'pending_approval'
@@ -940,23 +1079,23 @@ export function InvoiceDetailPage() {
                 {invoice.credit_limit_at_creation_kobo != null && (
                   <div className="flex justify-between">
                     <span>Limit at Creation</span>
-                    <span className="font-semibold text-[#1B212D]">
-                      {formatNaira(invoice.credit_limit_at_creation_kobo)}
+                    <span className="font-semibold text-[#101828]">
+                      {formatCurrency(invoice.credit_limit_at_creation_kobo, invoice.currency ?? 'NGN')}
                     </span>
                   </div>
                 )}
                 {invoice.credit_exposure_at_creation_kobo != null && (
                   <div className="flex justify-between">
                     <span>Prior Exposure</span>
-                    <span className="font-semibold text-[#1B212D]">
-                      {formatNaira(invoice.credit_exposure_at_creation_kobo)}
+                    <span className="font-semibold text-[#101828]">
+                      {formatCurrency(invoice.credit_exposure_at_creation_kobo, invoice.currency ?? 'NGN')}
                     </span>
                   </div>
                 )}
               </div>
 
               {invoice.credit_override_reason && (
-                <p className="rounded-lg bg-white/80 p-2.5 text-[#1B212D]">
+                <p className="rounded-lg bg-white/80 p-2.5 text-[#101828]">
                   <strong>Reason:</strong> {invoice.credit_override_reason}
                 </p>
               )}
@@ -966,8 +1105,8 @@ export function InvoiceDetailPage() {
                 </p>
               )}
               {invoice.credit_overrider && (
-                <div className="text-[11px] text-[#787D86]">
-                  Authorized by: <strong className="text-[#1B212D]">{invoice.credit_overrider.name}</strong>
+                <div className="text-[11px] text-[#667085]">
+                  Authorized by: <strong className="text-[#101828]">{invoice.credit_overrider.name}</strong>
                 </div>
               )}
 
@@ -1008,16 +1147,16 @@ export function InvoiceDetailPage() {
 
           {/* Client & Actions */}
           <div className={`${CARD_CLASS} p-5 space-y-4`}>
-            <h2 className="text-sm font-bold text-[#1B212D]">Client &amp; Settlement</h2>
+            <h2 className="text-sm font-bold text-[#101828]">Client &amp; Settlement</h2>
 
             {invoice.customer && (
               <div className="flex items-center gap-3">
                 <UserAvatar name={getCustomerDisplayName(invoice.customer)} />
                 <div className="min-w-0">
-                  <div className="truncate text-sm font-semibold text-[#1B212D]">
+                  <div className="truncate text-sm font-semibold text-[#101828]">
                     {getCustomerDisplayName(invoice.customer)}
                   </div>
-                  <div className="truncate text-xs text-[#787D86]">
+                  <div className="truncate text-xs text-[#667085]">
                     {invoice.customer.email || invoice.customer.phone}
                   </div>
                 </div>
@@ -1052,7 +1191,7 @@ export function InvoiceDetailPage() {
 
               <div className="flex gap-2">
                 <button type="button" onClick={copyPublicLink} className={`${BTN_SECONDARY} flex-1`}>
-                  {copied ? <Check className="h-4 w-4 text-[#29A073]" /> : <Copy className="h-4 w-4 text-[#787D86]" />}
+                  {copied ? <Check className="h-4 w-4 text-[#0B5D38]" /> : <Copy className="h-4 w-4 text-[#667085]" />}
                   {copied ? 'Copied' : 'Copy Share Link'}
                 </button>
                 <button
@@ -1063,7 +1202,7 @@ export function InvoiceDetailPage() {
                   aria-label="Rotate share link token"
                   className={BTN_SECONDARY}
                 >
-                  <RefreshCw className={`h-4 w-4 text-[#787D86] ${rotatingLink ? 'animate-spin' : ''}`} />
+                  <RefreshCw className={`h-4 w-4 text-[#667085] ${rotatingLink ? 'animate-spin' : ''}`} />
                 </button>
               </div>
 
@@ -1113,8 +1252,8 @@ export function InvoiceDetailPage() {
                 <>
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <AlertOctagon className={`h-4 w-4 ${invoice.is_disputed ? 'text-amber-600' : 'text-[#787D86]'}`} />
-                      <h2 className="text-sm font-bold text-[#1B212D]">Dispute &amp; WHT</h2>
+                      <AlertOctagon className={`h-4 w-4 ${invoice.is_disputed ? 'text-amber-600' : 'text-[#667085]'}`} />
+                      <h2 className="text-sm font-bold text-[#101828]">Dispute &amp; WHT</h2>
                     </div>
                     {invoice.is_disputed && (
                       <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
@@ -1123,7 +1262,7 @@ export function InvoiceDetailPage() {
                     )}
                   </div>
 
-                  <p className="text-xs text-[#787D86]">
+                  <p className="text-xs text-[#667085]">
                     {invoice.is_disputed
                       ? `Flagged: ${invoice.dispute_reason || 'Under review'}. Automated chasers are paused.`
                       : 'Flag a delivery or PO dispute to pause automated reminders.'}
@@ -1144,16 +1283,16 @@ export function InvoiceDetailPage() {
                     onClick={() => void handleToggleDispute()}
                     className={`w-full rounded-lg px-3 py-2 text-xs font-semibold transition ${
                       invoice.is_disputed
-                        ? 'bg-[#C8EE44] text-[#1B212D] hover:bg-[#BCE338]'
+                        ? 'bg-[#0B5D38] text-white hover:bg-[#08472A]'
                         : 'border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'
                     }`}
                   >
                     {invoice.is_disputed ? 'Resolve Dispute & Resume Chasers' : 'Flag Dispute'}
                   </button>
 
-                  <div className="border-t border-[#EBECEE] pt-4 space-y-2">
+                  <div className="border-t border-[#EAECF0] pt-4 space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-[#1B212D]">Automated Reminders</span>
+                      <span className="text-xs font-semibold text-[#101828]">Automated Reminders</span>
                       <span
                         className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
                           invoice.chaser_paused
@@ -1164,7 +1303,7 @@ export function InvoiceDetailPage() {
                         {invoice.chaser_paused ? 'Muted' : 'Active'}
                       </span>
                     </div>
-                    <p className="text-xs text-[#787D86]">
+                    <p className="text-xs text-[#667085]">
                       {invoice.chaser_paused
                         ? 'Automated payment chasers are paused for this invoice.'
                         : 'Scheduled WhatsApp, Email, and SMS reminders will run when due.'}
@@ -1189,16 +1328,16 @@ export function InvoiceDetailPage() {
                 <div
                   className={
                     isFormalInvoice && invoice.status !== 'paid' && invoice.status !== 'void'
-                      ? 'border-t border-[#EBECEE] pt-4'
+                      ? 'border-t border-[#EAECF0] pt-4'
                       : ''
                   }
                 >
-                  <div className="flex items-center gap-2 text-xs font-semibold text-[#1B212D]">
-                    <FileCheck2 className="h-4 w-4 text-[#29A073]" />
-                    <span>WHT Credit Note ({formatNaira(invoice.wht_kobo)})</span>
+                  <div className="flex items-center gap-2 text-xs font-semibold text-[#101828]">
+                    <FileCheck2 className="h-4 w-4 text-[#0B5D38]" />
+                    <span>WHT Credit Note ({formatCurrency(invoice.wht_kobo, invoice.currency ?? 'NGN')})</span>
                   </div>
                   {invoice.wht_credit_note_number ? (
-                    <p className="mt-2 text-xs text-[#1E7E45]">
+                    <p className="mt-2 text-xs text-[#0B5D38]">
                       Recorded: <span className="font-mono font-semibold">{invoice.wht_credit_note_number}</span>{' '}
                       ({formatDate(invoice.wht_credit_note_received_at)})
                     </p>
@@ -1227,10 +1366,10 @@ export function InvoiceDetailPage() {
             <div className={`${CARD_CLASS} p-5 space-y-3 text-xs`}>
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <QrCode className="h-4 w-4 text-[#29A073]" />
-                  <h2 className="text-sm font-bold text-[#1B212D]">NRS E-Invoicing Readiness</h2>
+                  <QrCode className="h-4 w-4 text-[#0B5D38]" />
+                  <h2 className="text-sm font-bold text-[#101828]">NRS E-Invoicing Readiness</h2>
                 </div>
-                <span className="rounded-full border border-[#EBECEE] bg-[#F8F9FA] px-2 py-0.5 text-[10px] font-semibold uppercase text-[#4B5563]">
+                <span className="rounded-full border border-[#EAECF0] bg-[#F9FAFB] px-2 py-0.5 text-[10px] font-semibold uppercase text-[#4B5563]">
                   {(invoice.einvoice_status ?? 'not_submitted').replace('_', ' ')}
                 </span>
               </div>
@@ -1241,7 +1380,7 @@ export function InvoiceDetailPage() {
                     <span className="text-[#4B5563]">{chk.label}</span>
                     <span
                       className={`shrink-0 font-semibold ${
-                        chk.passed ? 'text-[#1E7E45]' : chk.required ? 'text-rose-600' : 'text-amber-700'
+                        chk.passed ? 'text-[#0B5D38]' : chk.required ? 'text-rose-600' : 'text-amber-700'
                       }`}
                     >
                       {chk.passed ? 'OK' : chk.required ? 'Required' : 'Advisory'}
@@ -1251,12 +1390,12 @@ export function InvoiceDetailPage() {
               </div>
 
               {invoice.einvoice_irn && (
-                <div className="rounded-lg border border-[#CDEFD2] bg-[#F1FBEF] px-3 py-2 font-mono text-[11px] text-[#1E7E45]">
+                <div className="rounded-lg border border-[#CDEFD2] bg-[#F4FBF7] px-3 py-2 font-mono text-[11px] text-[#067647]">
                   IRN: {invoice.einvoice_irn}
                 </div>
               )}
 
-              <p className="text-[11px] leading-relaxed text-[#787D86]">
+              <p className="text-[11px] leading-relaxed text-[#667085]">
                 {einvoiceInfo.readiness.disclaimer}
               </p>
 
@@ -1292,12 +1431,12 @@ export function InvoiceDetailPage() {
 
           {/* Payments & Chaser History */}
           <div className={`${CARD_CLASS} p-5 space-y-4`}>
-            <div className="grid grid-cols-2 rounded-lg border border-[#EBECEE] bg-[#F8F9FA] p-1">
+            <div className="grid grid-cols-2 rounded-lg border border-[#EAECF0] bg-[#F9FAFB] p-1">
               <button
                 type="button"
                 onClick={() => setActivityTab('payments')}
                 className={`rounded-md py-1.5 text-xs font-semibold transition ${
-                  activityTab === 'payments' ? 'bg-white text-[#1B212D] shadow-2xs' : 'text-[#787D86]'
+                  activityTab === 'payments' ? 'bg-white text-[#101828] shadow-2xs' : 'text-[#667085]'
                 }`}
               >
                 Payments ({invoice.payments?.length ?? 0})
@@ -1306,7 +1445,7 @@ export function InvoiceDetailPage() {
                 type="button"
                 onClick={() => setActivityTab('chasers')}
                 className={`rounded-md py-1.5 text-xs font-semibold transition ${
-                  activityTab === 'chasers' ? 'bg-white text-[#1B212D] shadow-2xs' : 'text-[#787D86]'
+                  activityTab === 'chasers' ? 'bg-white text-[#101828] shadow-2xs' : 'text-[#667085]'
                 }`}
               >
                 Chasers ({invoice.chaser_logs?.length ?? 0})
@@ -1315,31 +1454,31 @@ export function InvoiceDetailPage() {
 
             {activityTab === 'payments' ? (
               !invoice.payments || invoice.payments.length === 0 ? (
-                <p className="text-xs text-[#787D86]">No payments recorded yet.</p>
+                <p className="text-xs text-[#667085]">No payments recorded yet.</p>
               ) : (
                 <div className="space-y-2.5">
                   {invoice.payments.map((p) => (
                     <div key={p.id} className={`${SUBTLE_PANEL_CLASS} p-3 text-xs`}>
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-bold text-[#1B212D] tabular-nums">
-                          {formatNaira(p.amount_kobo)}
+                        <span className="font-bold text-[#101828] tabular-nums">
+                          {formatCurrency(p.amount_kobo, invoice.currency ?? 'NGN')}
                         </span>
                         <PaymentStatusBadge status={p.status} />
                       </div>
-                      <div className="mt-1 text-[#787D86]">
+                      <div className="mt-1 text-[#667085]">
                         <span className="uppercase">{p.method.replace('_', ' ')}</span> ·{' '}
                         <span className="font-mono">{p.reference || 'N/A'}</span> · {formatDate(p.paid_at)}
                       </div>
                       {p.status === 'confirmed' && p.receipt && (
                         <div className="mt-1.5 flex items-center justify-between text-[11px]">
-                          <span className="font-mono font-semibold text-[#1E7E45]">
+                          <span className="font-mono font-semibold text-[#0B5D38]">
                             {p.receipt.receipt_number}
                           </span>
                           <Link
                             to={`/r/${p.receipt.public_token}`}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="font-semibold text-[#29A073] hover:underline"
+                            className="font-semibold text-[#0B5D38] hover:underline"
                           >
                             View Receipt →
                           </Link>
@@ -1350,7 +1489,7 @@ export function InvoiceDetailPage() {
                           <button
                             type="button"
                             onClick={() => void handleVerifyPayment(p.uuid ?? String(p.id), true)}
-                            className="inline-flex items-center justify-center gap-1 rounded-md bg-[#C8EE44] py-1.5 font-semibold text-[#1B212D]"
+                            className="inline-flex items-center justify-center gap-1 rounded-md bg-[#0B5D38] py-1.5 font-semibold text-white hover:bg-[#08472A]"
                           >
                             <CheckCircle2 className="h-3.5 w-3.5" /> Confirm
                           </button>
@@ -1368,13 +1507,13 @@ export function InvoiceDetailPage() {
                 </div>
               )
             ) : !invoice.chaser_logs || invoice.chaser_logs.length === 0 ? (
-              <p className="text-xs text-[#787D86]">No reminders dispatched for this invoice yet.</p>
+              <p className="text-xs text-[#667085]">No reminders dispatched for this invoice yet.</p>
             ) : (
               <div className="space-y-2.5">
                 {invoice.chaser_logs.map((log) => (
                   <div key={log.id} className={`${SUBTLE_PANEL_CLASS} p-3 text-xs`}>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold uppercase text-[#1B212D]">
+                      <span className="font-semibold uppercase text-[#101828]">
                         {log.channel} → {log.recipient}
                       </span>
                       <ChaserStatusBadge status={log.status} />
@@ -1383,14 +1522,14 @@ export function InvoiceDetailPage() {
                     {log.error_message && (
                       <p className="mt-1 text-[11px] text-rose-600">{log.error_message}</p>
                     )}
-                    <div className="mt-1.5 flex items-center justify-between text-[11px] text-[#787D86] tabular-nums">
+                    <div className="mt-1.5 flex items-center justify-between text-[11px] text-[#667085] tabular-nums">
                       <span>{formatDate(log.sent_at ?? log.created_at ?? '')}</span>
                       {log.status === 'failed' && canRetryChasers && (
                         <button
                           type="button"
                           disabled={retryingLogId === log.id}
                           onClick={() => void handleRetryChaserLog(log)}
-                          className="font-semibold text-[#1B212D] underline hover:text-[#29A073] disabled:opacity-50"
+                          className="font-semibold text-[#101828] underline hover:text-[#0B5D38] disabled:opacity-50"
                         >
                           {retryingLogId === log.id ? 'Retrying...' : 'Retry'}
                         </button>
@@ -1543,7 +1682,7 @@ export function InvoiceDetailPage() {
         maxWidthClass="max-w-2xl"
       >
         <div className="space-y-3">
-          <pre className="max-h-96 overflow-auto rounded-xl border border-[#EBECEE] bg-[#1B212D] p-4 font-mono text-[11px] leading-relaxed text-[#E5E7EB]">
+          <pre className="max-h-96 overflow-auto rounded-xl border border-[#EAECF0] bg-[#101828] p-4 font-mono text-[11px] leading-relaxed text-[#EAECF0]">
             {JSON.stringify(einvoiceInfo?.payload_preview ?? {}, null, 2)}
           </pre>
           <div className="flex justify-end">
@@ -1646,14 +1785,14 @@ export function InvoiceDetailPage() {
               type="checkbox"
               checked={recurringAutoSend}
               onChange={(e) => setRecurringAutoSend(e.target.checked)}
-              className="h-4 w-4 rounded border-[#D0D5DD] text-[#0B5D38] focus:ring-[#0B5D38]"
+              className="h-4 w-4 rounded border-[#D0D5DD] accent-[#0B5D38] focus:ring-[#0B5D38]"
             />
             Automatically email generated invoices to the customer
           </label>
 
           <div className="flex items-center justify-between gap-2 border-t border-[#EAECF0] pt-4">
             <Link
-              to={orgPath(business?.uuid, '/recurring-invoices')}
+              to={orgPath(business?.uuid, '/recurring')}
               className="text-xs font-semibold text-[#0B5D38] hover:underline"
             >
               View Recurring Schedules
@@ -1672,6 +1811,46 @@ export function InvoiceDetailPage() {
                 {makingRecurring ? 'Creating...' : 'Create Recurring Schedule'}
               </button>
             </div>
+          </div>
+        </form>
+      </ModalDialog>
+
+      {/* Schedule / Reschedule Auto-Send Modal */}
+      <ModalDialog
+        open={showScheduleModal}
+        onClose={() => setShowScheduleModal(false)}
+        maxWidthClass="max-w-sm"
+        title={invoice.scheduled_send_at ? 'Reschedule Invoice Send' : 'Schedule Invoice Send'}
+        subtitle="Automatically issue and email this invoice PDF at the selected local time."
+      >
+        <form onSubmit={(e) => void handleSaveSchedule(e)} className="space-y-4">
+          <div>
+            <label className={LABEL_CLASS}>Date &amp; Time</label>
+            <input
+              type="datetime-local"
+              required
+              min={minScheduleInput}
+              value={scheduleInput}
+              onChange={(e) => setScheduleInput(e.target.value)}
+              className={INPUT_CLASS}
+            />
+            <p className="mt-1.5 text-[11px] text-[#667085]">
+              Local timezone: {Intl.DateTimeFormat().resolvedOptions().timeZone}.
+            </p>
+          </div>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              disabled={busySchedule}
+              onClick={() => setShowScheduleModal(false)}
+              className={BTN_SECONDARY}
+            >
+              Cancel
+            </button>
+            <button type="submit" disabled={busySchedule} className={BTN_PRIMARY}>
+              <CalendarClock className="h-3.5 w-3.5" />
+              {busySchedule ? 'Saving...' : 'Save Schedule'}
+            </button>
           </div>
         </form>
       </ModalDialog>

@@ -97,12 +97,11 @@ export function SettingsPage({ initialSection = 'profile' }: { initialSection?: 
     address: business?.address ?? '',
     tagline: business?.tagline ?? '',
     website: business?.website ?? '',
-    brand_color: business?.brand_color ?? '#1B212D',
-    accent_color: business?.accent_color ?? '#C8EE44',
+    brand_color: business?.brand_color ?? '#0B5D38',
+    accent_color: business?.accent_color ?? '#9FE624',
     bank_name: business?.bank_name ?? '',
     account_number: business?.account_number ?? '',
     account_name: business?.account_name ?? '',
-    paystack_payment_link: business?.paystack_payment_link ?? '',
     default_vat_rate: String(business?.default_vat_rate ?? 7.5),
     vat_registered: business?.vat_registered ?? true,
     default_wht_rate: String(business?.default_wht_rate ?? 0),
@@ -198,7 +197,6 @@ export function SettingsPage({ initialSection = 'profile' }: { initialSection?: 
   const bankId = useId();
   const acctNumId = useId();
   const acctNameId = useId();
-  const paystackId = useId();
   const vatId = useId();
   const whtId = useId();
   const prefixId = useId();
@@ -234,7 +232,6 @@ export function SettingsPage({ initialSection = 'profile' }: { initialSection?: 
           bank_name: form.bank_name || null,
           account_number: form.account_number || null,
           account_name: form.account_name || null,
-          paystack_payment_link: form.paystack_payment_link || null,
           default_vat_rate: parseFloat(form.default_vat_rate) || 0,
           vat_registered: form.vat_registered,
           default_wht_rate: parseFloat(form.default_wht_rate) || 0,
@@ -809,20 +806,6 @@ export function SettingsPage({ initialSection = 'profile' }: { initialSection?: 
                         disabled={!isOwner}
                         value={form.account_name}
                         onChange={(e) => setForm({ ...form, account_name: e.target.value })}
-                        className={INPUT_CLASS}
-                      />
-                    </div>
-                    <div className="sm:col-span-3">
-                      <label htmlFor={paystackId} className={LABEL_CLASS}>
-                        Paystack Payment Link (Optional)
-                      </label>
-                      <input
-                        id={paystackId}
-                        type="url"
-                        disabled={!isOwner}
-                        value={form.paystack_payment_link}
-                        onChange={(e) => setForm({ ...form, paystack_payment_link: e.target.value })}
-                        placeholder="https://paystack.com/pay/your-business"
                         className={INPUT_CLASS}
                       />
                     </div>

@@ -103,7 +103,7 @@ export function CustomerCreatePage() {
       <div>
         <Link
           to={orgPath(business?.uuid, '/customers')}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#6B7280] hover:text-[#1B212D]"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#667085] hover:text-[#101828]"
         >
           <ArrowLeft className="h-3.5 w-3.5" /> Back to Customers
         </Link>
@@ -123,7 +123,7 @@ export function CustomerCreatePage() {
       <form onSubmit={handleSubmit} className="space-y-6">
         {/* Identity & Currency */}
         <section className={`${CARD_CLASS} p-6 space-y-4`}>
-          <h2 className="text-sm font-semibold text-[#1B212D]">Client Identity &amp; Currency</h2>
+          <h2 className="text-sm font-semibold text-[#101828]">Client Identity &amp; Currency</h2>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
@@ -136,8 +136,8 @@ export function CustomerCreatePage() {
                     onClick={() => setForm((f) => ({ ...f, customer_type: type }))}
                     className={`rounded-lg border px-3 py-2 text-xs font-semibold capitalize transition ${
                       form.customer_type === type
-                        ? 'border-[#1B212D] bg-[#1B212D] text-white'
-                        : 'border-[#E5E7EB] bg-white text-[#4B5563] hover:bg-[#F8F9FA]'
+                        ? 'border-[#0B5D38] bg-[#0B5D38] text-white'
+                        : 'border-[#D0D5DD] bg-white text-[#4B5563] hover:bg-[#F9FAFB]'
                     }`}
                   >
                     {type}
@@ -197,7 +197,7 @@ export function CustomerCreatePage() {
 
         {/* Contact & Role */}
         <section className={`${CARD_CLASS} p-6 space-y-4`}>
-          <h2 className="text-sm font-semibold text-[#1B212D]">Contact &amp; Role</h2>
+          <h2 className="text-sm font-semibold text-[#101828]">Contact &amp; Role</h2>
 
           <div className="grid gap-4 sm:grid-cols-3">
             <div>
@@ -285,7 +285,7 @@ export function CustomerCreatePage() {
 
         {/* Billing, Tax & Credit Guardrails */}
         <section className={`${CARD_CLASS} p-6 space-y-4`}>
-          <h2 className="text-sm font-semibold text-[#1B212D]">Billing, Tax &amp; Credit Guardrails</h2>
+          <h2 className="text-sm font-semibold text-[#101828]">Billing, Tax &amp; Credit Guardrails</h2>
 
           <div className="grid gap-4 sm:grid-cols-3">
             <div>
@@ -358,7 +358,7 @@ export function CustomerCreatePage() {
 
         {/* Address, Portal & Notes */}
         <section className={`${CARD_CLASS} p-6 space-y-4`}>
-          <h2 className="text-sm font-semibold text-[#1B212D]">Address, Portal &amp; Notes</h2>
+          <h2 className="text-sm font-semibold text-[#101828]">Address, Portal &amp; Notes</h2>
 
           <div>
             <label htmlFor={addressId} className={LABEL_CLASS}>
@@ -390,14 +390,14 @@ export function CustomerCreatePage() {
 
           <label
             htmlFor={portalId}
-            className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-[#EBECEE] bg-[#F8F9FA] px-3.5 py-2.5 text-xs font-medium text-[#1B212D]"
+            className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-[#EAECF0] bg-[#F9FAFB] px-3.5 py-2.5 text-xs font-medium text-[#101828]"
           >
             <input
               id={portalId}
               type="checkbox"
               checked={form.portal_enabled}
               onChange={(e) => setForm((f) => ({ ...f, portal_enabled: e.target.checked }))}
-              className="h-4 w-4 rounded border-[#D0D5DD] accent-[#1B212D]"
+              className="h-4 w-4 rounded border-[#D0D5DD] accent-[#0B5D38]"
             />
             Allow client portal access for invoices and receipts
           </label>

@@ -61,7 +61,11 @@ export function AuthCallbackPage() {
     exchangeOAuthCodeOnce(code)
       .then(async (res) => {
         if (!active) return;
-        setToken(res.token ?? null);
+        if (!res.token) {
+          setExchangeError('Missing session token from sign-in provider. Please try again.');
+          return;
+        }
+        setToken(res.token);
         await refreshMe();
         if (!active) return;
         navigate(res.is_new_user ? '/onboarding' : '/dashboard', { replace: true });

@@ -15,6 +15,7 @@ import {
 import { useEffect, useId, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { DocumentHeader } from '../components/DocumentHeader';
+import { EmptyState } from '../components/EmptyState';
 import { ModalDialog } from '../components/ModalDialog';
 import { PageHeader } from '../components/PageHeader';
 import { Pagination } from '../components/Pagination';
@@ -37,9 +38,9 @@ import { orgPath } from '../lib/workspaceRoute';
 import type { ApprovalStatus, CreditCheckResult, Customer, Invoice, PaginationMeta } from '../types';
 
 const APPROVAL_STYLES: Record<ApprovalStatus, string> = {
-  pending: 'bg-[#F8F9FA] text-[#4B5563] border-[#EBECEE]',
+  pending: 'bg-[#F9FAFB] text-[#4B5563] border-[#EAECF0]',
   sent: 'bg-sky-50 text-sky-700 border-sky-200',
-  approved: 'bg-[#F1FBEF] text-[#1E7E45] border-[#CDEFD2]',
+  approved: 'bg-[#F4FBF7] text-[#067647] border-[#CDEFD2]',
   rejected: 'bg-rose-50 text-rose-700 border-rose-200',
   converted: 'bg-indigo-50 text-indigo-700 border-indigo-200',
 };
@@ -314,6 +315,13 @@ export function QuotesPage() {
 
   const isLocked =
     activeQuote?.approval_status === 'converted' || activeQuote?.approval_status === 'rejected';
+  const isDefaultEmpty =
+    !loading &&
+    quotes.length === 0 &&
+    docTypeFilter === 'all' &&
+    stageFilter === 'all' &&
+    !customerUuid &&
+    search.trim() === '';
 
   return (
     <div className="space-y-6">
@@ -321,17 +329,19 @@ export function QuotesPage() {
         title="Quotes & Proformas"
         subtitle="Send formal quotations and proforma invoices, track client approvals, and convert to invoices with one click."
         actions={
-          <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => setImportOpen(true)} className={BTN_SECONDARY}>
-              <Upload className="h-4 w-4 text-[#787D86]" /> Import
-            </button>
-            <Link to={orgPath(business?.uuid, '/proformas/new')} className={BTN_SECONDARY}>
-              <FilePlus2 className="h-4 w-4 text-[#29A073]" /> New Proforma
-            </Link>
-            <Link to={orgPath(business?.uuid, '/quotes/new')} className={BTN_PRIMARY}>
-              <FilePlus2 className="h-4 w-4" /> New Quotation
-            </Link>
-          </div>
+          isDefaultEmpty ? undefined : (
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => setImportOpen(true)} className={BTN_SECONDARY}>
+                <Upload className="h-4 w-4 text-[#667085]" /> Import
+              </button>
+              <Link to={orgPath(business?.uuid, '/proformas/new')} className={BTN_SECONDARY}>
+                <FilePlus2 className="h-4 w-4 text-[#0B5D38]" /> New Proforma
+              </Link>
+              <Link to={orgPath(business?.uuid, '/quotes/new')} className={BTN_PRIMARY}>
+                <FilePlus2 className="h-4 w-4" /> New Quotation
+              </Link>
+            </div>
+          )
         }
       />
 
@@ -356,7 +366,7 @@ export function QuotesPage() {
           {/* Search & Filters */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex max-w-full flex-wrap rounded-xl border border-[#EBECEE] bg-white p-1">
+          <div className="inline-flex max-w-full flex-wrap rounded-xl border border-[#EAECF0] bg-white p-1">
             {(
               [
                 { id: 'all', label: 'All Docs' },
@@ -373,8 +383,8 @@ export function QuotesPage() {
                 }}
                 className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                   docTypeFilter === tab.id
-                    ? 'bg-[#1B212D] text-white'
-                    : 'text-[#787D86] hover:text-[#1B212D]'
+                    ? 'bg-[#0B5D38] text-white'
+                    : 'text-[#667085] hover:text-[#101828]'
                 }`}
               >
                 {tab.label}
@@ -389,7 +399,7 @@ export function QuotesPage() {
               setStageFilter(e.target.value as typeof stageFilter);
               setPage(1);
             }}
-            className="rounded-xl border border-[#EBECEE] bg-white px-3 py-2 text-xs font-semibold text-[#1B212D]"
+            className="rounded-xl border border-[#EAECF0] bg-white px-3 py-2 text-xs font-semibold text-[#101828]"
           >
             <option value="all">All Stages</option>
             <option value="pending">Pending</option>
@@ -441,15 +451,18 @@ export function QuotesPage() {
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_390px]">
         {/* Quotes Table */}
         <div className={`${CARD_CLASS} min-w-0 overflow-hidden`}>
-          <div className="divide-y divide-[#F1F2F4] md:hidden">
+          <div className="divide-y divide-[#EAECF0] md:hidden">
             {loading ? (
-              <div className="px-4 py-10 text-center text-sm text-[#787D86]">
+              <div className="px-4 py-10 text-center text-sm text-[#667085]">
                 Loading quotes &amp; proformas...
               </div>
             ) : quotes.length === 0 ? (
-              <div className="px-4 py-10 text-center text-sm text-[#787D86]">
-                No quotations or proformas match this filter yet.
-              </div>
+              <EmptyState
+                compact
+                icon={Search}
+                title="No matching quotes or proformas"
+                description="Try clearing your search or switching document filters."
+              />
             ) : (
               quotes.map((q) => {
                 const isSelected = activeQuote?.id === q.id;
@@ -458,26 +471,26 @@ export function QuotesPage() {
                     key={q.id}
                     onClick={() => setSelectedId(q.id)}
                     className={`cursor-pointer space-y-2 p-4 transition ${
-                      isSelected ? 'bg-[#F1FBEF]/60' : 'active:bg-[#FAFAFA]'
+                      isSelected ? 'bg-[#F4FBF7]/60' : 'active:bg-[#F9FAFB]'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <div className="font-mono text-xs font-semibold text-[#1B212D]">
+                        <div className="font-mono text-xs font-semibold text-[#101828]">
                           {q.invoice_number}
                         </div>
-                        <div className="mt-0.5 truncate text-sm font-medium text-[#1B212D]">
+                        <div className="mt-0.5 truncate text-sm font-medium text-[#101828]">
                           {getCustomerDisplayName(q.customer)}
                         </div>
                       </div>
                       <ApprovalStageBadge status={q.approval_status} />
                     </div>
                     <div className="flex items-center justify-between text-xs tabular-nums">
-                      <span className="text-[#787D86]">
+                      <span className="text-[#667085]">
                         {q.document_type === 'proforma' ? 'Proforma' : 'Quotation'} · Valid{' '}
                         {formatDate(q.due_date)}
                       </span>
-                      <span className="font-bold text-[#1B212D]">
+                      <span className="font-bold text-[#101828]">
                         {formatNaira(q.net_payable_kobo)}
                       </span>
                     </div>
@@ -489,7 +502,7 @@ export function QuotesPage() {
 
           <div tabIndex={0} role="region" aria-label="Quotations and proformas" className="hidden overflow-x-auto md:block">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-[#EBECEE] bg-[#F8F9FA] text-xs font-semibold uppercase tracking-wide text-[#787D86]">
+              <thead className="border-b border-[#EAECF0] bg-[#F9FAFB] text-[11px] font-medium uppercase tracking-wider text-[#667085]">
                 <tr>
                   <th className="px-5 py-3">Document #</th>
                   <th className="px-4 py-3">Customer</th>
@@ -498,17 +511,22 @@ export function QuotesPage() {
                   <th className="px-5 py-3 text-right">Estimate Total</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#F1F2F4]">
+              <tbody className="divide-y divide-[#EAECF0]">
                 {loading ? (
                   <tr>
-                    <td colSpan={5} className="px-5 py-10 text-center text-[#787D86]">
+                    <td colSpan={5} className="px-5 py-10 text-center text-[#667085]">
                       Loading quotes &amp; proformas...
                     </td>
                   </tr>
                 ) : quotes.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="px-5 py-10 text-center text-[#787D86]">
-                      No quotations or proformas match this filter yet.
+                    <td colSpan={5}>
+                      <EmptyState
+                        compact
+                        icon={Search}
+                        title="No quotations or proformas match this filter"
+                        description="Try switching your filter tab or create a new quotation."
+                      />
                     </td>
                   </tr>
                 ) : (
@@ -519,28 +537,28 @@ export function QuotesPage() {
                         key={q.id}
                         onClick={() => setSelectedId(q.id)}
                         className={`cursor-pointer transition ${
-                          isSelected ? 'bg-[#F1FBEF]/60' : 'hover:bg-[#FAFAFA]'
+                          isSelected ? 'bg-[#F4FBF7]/60' : 'hover:bg-[#F9FAFB]'
                         }`}
                       >
                         <td className="px-5 py-3.5">
-                          <div className="font-mono text-xs font-semibold text-[#1B212D]">
+                          <div className="font-mono text-xs font-semibold text-[#101828]">
                             {q.invoice_number}
                           </div>
-                          <div className="mt-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#787D86]">
+                          <div className="mt-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#667085]">
                             {q.document_type === 'proforma' ? 'Proforma' : 'Quotation'}
                             {q.lpo_number ? ` · LPO ${q.lpo_number}` : ''}
                           </div>
                         </td>
-                        <td className="px-4 py-3.5 font-medium text-[#1B212D]">
+                        <td className="px-4 py-3.5 font-medium text-[#101828]">
                           {getCustomerDisplayName(q.customer)}
                         </td>
-                        <td className="px-4 py-3.5 text-xs text-[#787D86] tabular-nums">
+                        <td className="px-4 py-3.5 text-xs text-[#667085] tabular-nums">
                           {formatDate(q.due_date)}
                         </td>
                         <td className="px-4 py-3.5">
                           <ApprovalStageBadge status={q.approval_status} />
                         </td>
-                        <td className="px-5 py-3.5 text-right font-bold text-[#1B212D] tabular-nums">
+                        <td className="px-5 py-3.5 text-right font-bold text-[#101828] tabular-nums">
                           {formatNaira(q.net_payable_kobo)}
                         </td>
                       </tr>
@@ -559,14 +577,14 @@ export function QuotesPage() {
             <div className={`${CARD_CLASS} min-w-0 space-y-5 p-4 sm:p-5`}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <h2 className="text-sm font-bold text-[#1B212D]">
+                  <h2 className="text-sm font-bold text-[#101828]">
                     {activeQuote.document_type === 'proforma' ? 'Proforma' : 'Quotation'} Preview
                   </h2>
                   <ApprovalStageBadge status={activeQuote.approval_status} />
                 </div>
                 <Link
                   to={orgPath(business?.uuid, `/invoices/${activeQuote.uuid}`)}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#29A073] hover:underline"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#0B5D38] hover:underline"
                 >
                   Full sheet <ExternalLink className="h-3 w-3" />
                 </Link>
@@ -582,18 +600,18 @@ export function QuotesPage() {
               />
 
               <div className={`${SUBTLE_PANEL_CLASS} space-y-1 p-3.5 text-xs`}>
-                <div className="font-semibold text-[#1B212D]">
+                <div className="font-semibold text-[#101828]">
                   {getCustomerDisplayName(activeQuote.customer)}
                 </div>
-                <div className="text-[#787D86] tabular-nums">
+                <div className="text-[#667085] tabular-nums">
                   Issued {formatDate(activeQuote.issue_date)} · Valid until{' '}
                   {formatDate(activeQuote.due_date)}
                 </div>
                 {activeQuote.lpo_number && (
-                  <div className="font-mono text-[#1B212D]">LPO: {activeQuote.lpo_number}</div>
+                  <div className="font-mono text-[#101828]">LPO: {activeQuote.lpo_number}</div>
                 )}
                 {activeQuote.internal_approval_ref && (
-                  <div className="font-mono text-[#787D86]">
+                  <div className="font-mono text-[#667085]">
                     Approval Ref: {activeQuote.internal_approval_ref}
                   </div>
                 )}
@@ -626,13 +644,13 @@ export function QuotesPage() {
               )}
 
               {activeQuote.items && activeQuote.items.length > 0 && (
-                <div className="space-y-2 border-t border-[#F1F2F4] pt-3 text-xs">
+                <div className="space-y-2 border-t border-[#EAECF0] pt-3 text-xs">
                   {activeQuote.items.map((it) => (
                     <div key={it.id} className="flex justify-between gap-3">
                       <span className="truncate text-[#4B5563]">
                         {it.quantity}× {it.description}
                       </span>
-                      <span className="shrink-0 font-semibold text-[#1B212D] tabular-nums">
+                      <span className="shrink-0 font-semibold text-[#101828] tabular-nums">
                         {formatNaira(it.line_total_kobo ?? 0)}
                       </span>
                     </div>
@@ -640,16 +658,16 @@ export function QuotesPage() {
                 </div>
               )}
 
-              <div className="space-y-1 border-t border-[#EBECEE] pt-3 text-xs">
+              <div className="space-y-1 border-t border-[#EAECF0] pt-3 text-xs">
                 {(activeQuote.discount_kobo ?? 0) > 0 && (
-                  <div className="flex justify-between text-[#787D86]">
+                  <div className="flex justify-between text-[#667085]">
                     <span>Discount</span>
                     <span className="tabular-nums">
                       -{formatNaira(activeQuote.discount_kobo ?? 0)}
                     </span>
                   </div>
                 )}
-                <div className="flex items-center justify-between text-sm font-bold text-[#1B212D]">
+                <div className="flex items-center justify-between text-sm font-bold text-[#101828]">
                   <span>Quoted Net Payable</span>
                   <span className="tabular-nums">{formatNaira(activeQuote.net_payable_kobo)}</span>
                 </div>
@@ -685,7 +703,7 @@ export function QuotesPage() {
                         onClick={() => void handleSendQuote(activeQuote.id, true)}
                         className={BTN_SECONDARY}
                       >
-                        <Mail className="h-4 w-4 text-[#29A073]" /> Send Email
+                        <Mail className="h-4 w-4 text-[#0B5D38]" /> Send Email
                       </button>
                       {activeQuote.approval_status === 'pending' && (
                         <button
@@ -694,7 +712,7 @@ export function QuotesPage() {
                           onClick={() => void handleSendQuote(activeQuote.id, false)}
                           className={BTN_SECONDARY}
                         >
-                          <Send className="h-4 w-4 text-[#787D86]" /> Mark Sent
+                          <Send className="h-4 w-4 text-[#667085]" /> Mark Sent
                         </button>
                       )}
                       <button
@@ -715,7 +733,7 @@ export function QuotesPage() {
                     onClick={() => void handleDownloadPdf(activeQuote)}
                     className={BTN_SECONDARY}
                   >
-                    <Download className="h-4 w-4 text-[#787D86]" /> Download PDF
+                    <Download className="h-4 w-4 text-[#667085]" /> Download PDF
                   </button>
                   <Link to={orgPath(business?.uuid, `/invoices/${activeQuote.uuid}`)} className={BTN_SECONDARY}>
                     Open Full Preview
@@ -724,7 +742,7 @@ export function QuotesPage() {
               </div>
             </div>
           ) : (
-            <div className={`${CARD_CLASS} p-6 text-center text-xs text-[#787D86]`}>
+            <div className={`${CARD_CLASS} p-6 text-center text-xs text-[#667085]`}>
               Select a quotation or proforma invoice to preview details, approve/reject, or convert into a formal invoice.
             </div>
           )}

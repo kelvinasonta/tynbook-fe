@@ -9,6 +9,7 @@ import {
   Sparkles,
   User,
 } from 'lucide-react';
+import { EmptyState } from '../components/EmptyState';
 import { PageHeader } from '../components/PageHeader';
 import { BTN_PRIMARY, BTN_SECONDARY, CARD_CLASS, INPUT_CLASS, LABEL_CLASS } from '../components/uiStyles';
 import { useAuth } from '../context/useAuth';
@@ -270,7 +271,7 @@ export function EmailSystemPage() {
           type="button"
           onClick={() => setTab('compose')}
           className={`flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
-            tab === 'compose' ? 'bg-[#C8EE44] text-[#1B212D]' : 'bg-[#F8F9FA] text-[#6B7280]'
+            tab === 'compose' ? 'bg-[#0B5D38] text-white' : 'bg-[#F9FAFB] text-[#667085]'
           }`}
         >
           <Send className="h-3.5 w-3.5" />
@@ -280,7 +281,7 @@ export function EmailSystemPage() {
           type="button"
           onClick={() => setTab('templates')}
           className={`flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
-            tab === 'templates' ? 'bg-[#C8EE44] text-[#1B212D]' : 'bg-[#F8F9FA] text-[#6B7280]'
+            tab === 'templates' ? 'bg-[#0B5D38] text-white' : 'bg-[#F9FAFB] text-[#667085]'
           }`}
         >
           <Mail className="h-3.5 w-3.5" />
@@ -290,7 +291,7 @@ export function EmailSystemPage() {
           type="button"
           onClick={() => setTab('logs')}
           className={`flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
-            tab === 'logs' ? 'bg-[#C8EE44] text-[#1B212D]' : 'bg-[#F8F9FA] text-[#6B7280]'
+            tab === 'logs' ? 'bg-[#0B5D38] text-white' : 'bg-[#F9FAFB] text-[#667085]'
           }`}
         >
           <CheckCircle2 className="h-3.5 w-3.5" />
@@ -307,8 +308,8 @@ export function EmailSystemPage() {
                 onClick={() => switchMailType('personal')}
                 className={`flex items-start gap-3 rounded-xl border p-3.5 text-left transition ${
                   mailType === 'personal'
-                    ? 'border-[#1B212D] bg-[#F8F9FA] ring-1 ring-[#1B212D]'
-                    : 'border-[#EAECF0] bg-white hover:bg-[#FAFAFA]'
+                    ? 'border-[#0B5D38] bg-[#F9FAFB] ring-1 ring-[#0B5D38]'
+                    : 'border-[#EAECF0] bg-white hover:bg-[#F9FAFB]'
                 }`}
               >
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#ECFDF3] text-[#0B5D38]">
@@ -327,8 +328,8 @@ export function EmailSystemPage() {
                 onClick={() => switchMailType('promotional')}
                 className={`flex items-start gap-3 rounded-xl border p-3.5 text-left transition ${
                   mailType === 'promotional'
-                    ? 'border-[#1B212D] bg-[#F8F9FA] ring-1 ring-[#1B212D]'
-                    : 'border-[#EAECF0] bg-white hover:bg-[#FAFAFA]'
+                    ? 'border-[#0B5D38] bg-[#F9FAFB] ring-1 ring-[#0B5D38]'
+                    : 'border-[#EAECF0] bg-white hover:bg-[#F9FAFB]'
                 }`}
               >
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#ECFDF3] text-[#0B5D38]">
@@ -351,7 +352,7 @@ export function EmailSystemPage() {
                     onClick={() => setAudience('single_customer')}
                     className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
                       audience === 'single_customer'
-                        ? 'bg-[#1B212D] text-white'
+                        ? 'bg-[#0B5D38] text-white'
                         : 'border border-[#EAECF0] bg-white text-[#475467]'
                     }`}
                   >
@@ -362,7 +363,7 @@ export function EmailSystemPage() {
                     onClick={() => setAudience('custom_email')}
                     className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
                       audience === 'custom_email'
-                        ? 'bg-[#1B212D] text-white'
+                        ? 'bg-[#0B5D38] text-white'
                         : 'border border-[#EAECF0] bg-white text-[#475467]'
                     }`}
                   >
@@ -420,7 +421,7 @@ export function EmailSystemPage() {
                     onClick={() => setAudience('all_customers')}
                     className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
                       audience === 'all_customers'
-                        ? 'bg-[#1B212D] text-white'
+                        ? 'bg-[#0B5D38] text-white'
                         : 'border border-[#EAECF0] bg-white text-[#475467]'
                     }`}
                   >
@@ -431,7 +432,7 @@ export function EmailSystemPage() {
                     onClick={() => setAudience('selected_customers')}
                     className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
                       audience === 'selected_customers'
-                        ? 'bg-[#1B212D] text-white'
+                        ? 'bg-[#0B5D38] text-white'
                         : 'border border-[#EAECF0] bg-white text-[#475467]'
                     }`}
                   >
@@ -442,7 +443,7 @@ export function EmailSystemPage() {
                     onClick={() => setAudience('custom_list')}
                     className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
                       audience === 'custom_list'
-                        ? 'bg-[#1B212D] text-white'
+                        ? 'bg-[#0B5D38] text-white'
                         : 'border border-[#EAECF0] bg-white text-[#475467]'
                     }`}
                   >
@@ -471,7 +472,7 @@ export function EmailSystemPage() {
                                 type="checkbox"
                                 checked={checked}
                                 onChange={() => toggleCustomerSelection(cid)}
-                                className="h-3.5 w-3.5 rounded accent-[#1B212D]"
+                                className="h-3.5 w-3.5 rounded accent-[#0B5D38]"
                               />
                               <span className="font-medium text-[#101828]">{getCustomerDisplayName(c)}</span>
                             </span>
@@ -584,13 +585,13 @@ export function EmailSystemPage() {
 
               return (
                 <div className="overflow-hidden rounded-xl border border-[#EAECF0]">
-                  <div className="bg-[#1B212D] px-4 py-3 text-white">
+                  <div className="bg-[#101828] px-4 py-3 text-white">
                     <div className="text-[11px] opacity-75">{previewBizName}</div>
                     <div className="mt-0.5 break-words text-sm font-bold">
                       {renderLive(composeSubject || '(No Subject)')}
                     </div>
                   </div>
-                  <div className="min-h-[160px] whitespace-pre-wrap break-words bg-white p-4 text-xs leading-relaxed text-[#1B212D]">
+                  <div className="min-h-[160px] whitespace-pre-wrap break-words bg-white p-4 text-xs leading-relaxed text-[#101828]">
                     {renderLive(
                       composeMessage || 'Start typing your message to preview how it will look...'
                     )}
@@ -617,7 +618,7 @@ export function EmailSystemPage() {
                     onClick={() => selectTemplate(tpl)}
                     className={`w-full rounded-xl border px-3.5 py-3 text-left transition ${
                       active
-                        ? 'border-[#1B212D] bg-[#1B212D] text-white'
+                        ? 'border-[#0B5D38] bg-[#0B5D38] text-white'
                         : 'border-[#EAECF0] bg-white text-[#344054] hover:bg-[#F9FAFB]'
                     }`}
                   >
@@ -626,7 +627,7 @@ export function EmailSystemPage() {
                       {tpl.is_customized && (
                         <span
                           className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
-                            active ? 'bg-[#C8EE44] text-[#1B212D]' : 'bg-[#ECFDF3] text-[#067647]'
+                            active ? 'bg-[#F4FBF7] text-[#0B5D38]' : 'bg-[#ECFDF3] text-[#067647]'
                           }`}
                         >
                           Custom
@@ -739,11 +740,15 @@ export function EmailSystemPage() {
       {tab === 'logs' && (
         <div className={CARD_CLASS}>
           {logs.length === 0 ? (
-            <p className="py-10 text-center text-sm text-[#667085]">No emails logged yet.</p>
+            <EmptyState
+              icon={Mail}
+              title="No emails logged yet"
+              description="Transactional emails, promotional campaigns, and personal messages sent to clients will appear here."
+            />
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-[#EAECF0] text-[#667085]">
+                <thead className="border-b border-[#EAECF0] bg-[#F9FAFB] text-[11px] font-medium uppercase tracking-wider text-[#667085]">
                   <tr>
                     <th className="py-2 pr-3">Recipient</th>
                     <th className="py-2 pr-3">Template</th>
