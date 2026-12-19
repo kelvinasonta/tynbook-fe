@@ -71,6 +71,7 @@ export function IntegrationsPage() {
   const [virtualAccountCount, setVirtualAccountCount] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeModal, setActiveModal] = useState<ActiveModal>(null);
+  const [showAdvanced, setShowAdvanced] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
@@ -268,79 +269,91 @@ export function IntegrationsPage() {
         id: 'paystack',
         name: 'Paystack',
         category: 'payments' as const,
-        description: 'Accept instant card, bank transfer & USSD payments on client invoices with your own Paystack keys.',
+        description: 'Accept instant card, bank transfer & USSD payments on client invoices.',
         icon: CreditCard,
         connected: Boolean(business?.has_paystack_credentials || business?.paystack_payment_link),
         statusLabel:
           business?.has_paystack_credentials
             ? (business?.preferred_payment_gateway ?? 'paystack') === 'paystack'
-              ? 'Active Gateway'
-              : 'Configured'
+              ? 'Active'
+              : 'Connected'
             : business?.paystack_payment_link
               ? 'Link Connected'
-              : 'Not configured',
+              : 'Not connected',
         detail: business?.has_paystack_credentials
-          ? 'BYO Paystack keys saved · webhook auto-reconciliation ready'
+          ? 'Keys saved · automatic payment confirmation ready'
           : business?.paystack_payment_link
             ? business.paystack_payment_link
-            : 'Add your Paystack secret key or payment link',
-        action: () => openModal('paystack'),
-        actionLabel: 'Configure',
+            : 'Add your Paystack key or payment link',
+        action: () => {
+          setShowAdvanced(false);
+          openModal('paystack');
+        },
+        actionLabel: 'Set Up',
       },
       {
         id: 'bachs',
         name: 'Bachs',
         category: 'payments' as const,
-        description: 'Accept local & global cards, NGN transfers, mobile money, and stablecoins on client invoices.',
+        description: 'Accept local & global cards, NGN transfers, mobile money, and stablecoins.',
         icon: CreditCard,
         connected: Boolean(business?.has_bachs_credentials),
         statusLabel:
           business?.has_bachs_credentials
             ? business?.preferred_payment_gateway === 'bachs'
-              ? 'Active Gateway'
-              : 'Configured'
-            : 'Not configured',
+              ? 'Active'
+              : 'Connected'
+            : 'Not connected',
         detail: business?.has_bachs_credentials
-          ? 'BYO Bachs keys saved · X-Bachs-Signature webhook ready'
-          : 'Add your Bachs secret key & webhook signing secret',
-        action: () => openModal('bachs'),
-        actionLabel: 'Configure',
+          ? 'Keys saved · automatic payment confirmation ready'
+          : 'Add your Bachs secret key to start accepting payments',
+        action: () => {
+          setShowAdvanced(false);
+          openModal('bachs');
+        },
+        actionLabel: 'Set Up',
       },
       {
         id: 'whatsapp',
-        name: 'WhatsApp Business',
+        name: 'WhatsApp Reminders',
         category: 'messaging' as const,
-        description: 'Send invoice reminders, payment links, and receipts directly via Meta Cloud API.',
+        description: 'Send invoice reminders, payment links, and receipts on WhatsApp.',
         icon: MessageSquare,
         connected: Boolean(channelSettings?.has_whatsapp_credentials),
         statusLabel: channelSettings?.has_whatsapp_credentials
           ? 'Connected'
           : isStarterPlan
             ? 'Growth+'
-            : 'Not configured',
+            : 'Not connected',
         detail: channelSettings?.whatsapp_phone_number_id
-          ? `Phone ID: ${channelSettings.whatsapp_phone_number_id} (${channelSettings.whatsapp_api_version})`
-          : 'Add your Meta Phone Number ID and access token',
-        action: () => openModal('whatsapp'),
-        actionLabel: 'Configure',
+          ? `Connected (Phone ID: ${channelSettings.whatsapp_phone_number_id})`
+          : 'Add your Meta WhatsApp Phone ID and access token',
+        action: () => {
+          setShowAdvanced(false);
+          openModal('whatsapp');
+        },
+        actionLabel: 'Set Up',
       },
       {
         id: 'termii',
-        name: 'Termii SMS',
+        name: 'SMS Reminders (Termii)',
         category: 'messaging' as const,
-        description: 'Deliver DND-compliant SMS payment chasers and alerts across Nigerian networks.',
+        description: 'Send SMS payment reminders and alerts across Nigerian networks.',
         icon: Smartphone,
         connected: Boolean(channelSettings?.has_termii_credentials),
         statusLabel: channelSettings?.has_termii_credentials
           ? 'Connected'
           : isStarterPlan
             ? 'Growth+'
-            : 'Not configured',
+            : 'Not connected',
         detail: channelSettings?.termii_sender_id
-          ? `Sender ID: ${channelSettings.termii_sender_id} · ${channelSettings.termii_channel.toUpperCase()}`
+          ? `Sender ID: ${channelSettings.termii_sender_id}`
           : 'Add your Termii API key and approved Sender ID',
-        action: () => openModal('termii'),
-        actionLabel: 'Configure',
+        action: () => {
+          setShowAdvanced(false);
+          openModal('termii');
+        },
+        actionLabel: 'Set Up',
       },
       {
         id: 'channels',
@@ -362,32 +375,35 @@ export function IntegrationsPage() {
       },
       {
         id: 'einvoicing',
-        name: 'NRS / FIRS E-Invoicing',
+        name: 'Tax E-Invoicing (NRS / FIRS)',
         category: 'compliance' as const,
-        description: 'Configure MBS/APP credentials and readiness mode for Nigerian tax e-invoicing.',
+        description: 'Prepare invoices for Nigerian tax e-invoicing readiness and live submission.',
         icon: FileCheck2,
         connected:
           Boolean(business?.einvoice_mode && business.einvoice_mode !== 'disabled') &&
           Boolean(business?.einvoice_client_id || business?.einvoice_mode === 'readiness'),
         statusLabel:
           business?.einvoice_mode === 'production'
-            ? 'Production'
+            ? 'Live'
             : business?.einvoice_mode === 'sandbox'
-              ? 'Sandbox'
+              ? 'Test Mode'
               : business?.einvoice_mode === 'disabled'
-                ? 'Disabled'
-                : 'Readiness',
+                ? 'Off'
+                : 'Ready',
         detail: business?.einvoice_provider
           ? `Provider: ${business.einvoice_provider.toUpperCase()}`
-          : 'Configure e-invoicing endpoint and client ID',
-        action: () => openModal('einvoicing'),
-        actionLabel: 'Configure',
+          : 'Choose your compliance mode and credentials',
+        action: () => {
+          setShowAdvanced(false);
+          openModal('einvoicing');
+        },
+        actionLabel: 'Set Up',
       },
       {
         id: 'banking',
-        name: 'Virtual Accounts & Bank Sync',
+        name: 'Bank Accounts & Auto-Matching',
         category: 'compliance' as const,
-        description: 'Dedicated NUBAN collection accounts and automated bank statement reconciliation.',
+        description: 'Dedicated bank account numbers for instant transfer matching.',
         icon: Landmark,
         connected: (virtualAccountCount ?? 0) > 0,
         statusLabel:
@@ -421,7 +437,7 @@ export function IntegrationsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Integrations"
-        subtitle="Connect payment gateways, messaging channels, and tax compliance connectors"
+        subtitle="Connect payment providers, messaging channels, and tax compliance tools"
       />
 
       {banner && (
@@ -550,8 +566,8 @@ export function IntegrationsPage() {
       <ModalDialog
         open={activeModal === 'paystack'}
         onClose={() => setActiveModal(null)}
-        title="Paystack Integration (BYO Gateway)"
-        subtitle="Connect your own Paystack keys and payment link for client invoice checkouts"
+        title="Connect Paystack"
+        subtitle="Let clients pay your invoices online with card, bank transfer, or USSD"
       >
         <div className="space-y-4">
           {error && (
@@ -679,8 +695,8 @@ export function IntegrationsPage() {
       <ModalDialog
         open={activeModal === 'bachs'}
         onClose={() => setActiveModal(null)}
-        title="Bachs Integration (BYO Gateway)"
-        subtitle="Connect your Bachs API keys to accept cards, bank transfers, mobile money, and stablecoins"
+        title="Connect Bachs"
+        subtitle="Accept local & global cards, bank transfers, mobile money, and stablecoins"
       >
         <div className="space-y-4">
           {error && (
@@ -798,8 +814,8 @@ export function IntegrationsPage() {
       <ModalDialog
         open={activeModal === 'whatsapp'}
         onClose={() => setActiveModal(null)}
-        title="WhatsApp Business Cloud API"
-        subtitle="Configure Meta WhatsApp credentials for automated invoice chasers"
+        title="Connect WhatsApp"
+        subtitle="Send invoice payment reminders and receipts to clients on WhatsApp"
       >
         <div className="space-y-4">
           {error && (
@@ -807,6 +823,13 @@ export function IntegrationsPage() {
               {error}
             </div>
           )}
+
+          <div className={`${SUBTLE_PANEL_CLASS} space-y-1 p-3 text-xs text-[#475467]`}>
+            <div className="font-semibold text-[#101828]">Quick setup</div>
+            <div>1. Open Meta Business Manager → WhatsApp → API Setup.</div>
+            <div>2. Copy your Phone Number ID and Permanent Access Token.</div>
+            <div>3. Paste them below and save.</div>
+          </div>
 
           <div>
             <label className={LABEL_CLASS}>Phone Number ID</label>
@@ -818,33 +841,6 @@ export function IntegrationsPage() {
               className={INPUT_CLASS}
               disabled={!canManageChannels}
             />
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <label className={LABEL_CLASS}>Graph API Version</label>
-              <input
-                type="text"
-                value={waForm.whatsapp_api_version}
-                onChange={(e) => setWaForm((p) => ({ ...p, whatsapp_api_version: e.target.value }))}
-                placeholder="v20.0"
-                className={INPUT_CLASS}
-                disabled={!canManageChannels}
-              />
-            </div>
-            <div>
-              <label className={LABEL_CLASS}>Template Namespace</label>
-              <input
-                type="text"
-                value={waForm.whatsapp_template_namespace}
-                onChange={(e) =>
-                  setWaForm((p) => ({ ...p, whatsapp_template_namespace: e.target.value }))
-                }
-                placeholder="Optional"
-                className={INPUT_CLASS}
-                disabled={!canManageChannels}
-              />
-            </div>
           </div>
 
           <div>
@@ -863,6 +859,43 @@ export function IntegrationsPage() {
               disabled={!canManageChannels}
             />
           </div>
+
+          <button
+            type="button"
+            onClick={() => setShowAdvanced((v) => !v)}
+            className="text-xs font-medium text-[#0B5D38] hover:underline"
+          >
+            {showAdvanced ? 'Hide advanced settings' : 'Show advanced settings'}
+          </button>
+
+          {showAdvanced && (
+            <div className="grid grid-cols-1 gap-3 rounded-lg border border-[#EAECF0] bg-[#F9FAFB] p-3 sm:grid-cols-2">
+              <div>
+                <label className={LABEL_CLASS}>Graph API Version</label>
+                <input
+                  type="text"
+                  value={waForm.whatsapp_api_version}
+                  onChange={(e) => setWaForm((p) => ({ ...p, whatsapp_api_version: e.target.value }))}
+                  placeholder="v20.0"
+                  className={INPUT_CLASS}
+                  disabled={!canManageChannels}
+                />
+              </div>
+              <div>
+                <label className={LABEL_CLASS}>Template Namespace</label>
+                <input
+                  type="text"
+                  value={waForm.whatsapp_template_namespace}
+                  onChange={(e) =>
+                    setWaForm((p) => ({ ...p, whatsapp_template_namespace: e.target.value }))
+                  }
+                  placeholder="Optional"
+                  className={INPUT_CLASS}
+                  disabled={!canManageChannels}
+                />
+              </div>
+            </div>
+          )}
 
           {channelSettings?.has_whatsapp_credentials && canManageChannels && (
             <label className="flex items-center gap-2 text-xs text-[#475467]">
@@ -911,8 +944,8 @@ export function IntegrationsPage() {
       <ModalDialog
         open={activeModal === 'termii'}
         onClose={() => setActiveModal(null)}
-        title="Termii SMS Integration"
-        subtitle="Configure Termii API credentials and Sender ID for Nigerian SMS delivery"
+        title="Connect Termii SMS"
+        subtitle="Send SMS payment reminders to clients across Nigerian networks"
       >
         <div className="space-y-4">
           {error && (
@@ -1095,8 +1128,8 @@ export function IntegrationsPage() {
       <ModalDialog
         open={activeModal === 'einvoicing'}
         onClose={() => setActiveModal(null)}
-        title="NRS / FIRS E-Invoicing"
-        subtitle="Configure Nigerian Merchant Buyer Solution (MBS) / APP integration"
+        title="Tax E-Invoicing (NRS / FIRS)"
+        subtitle="Choose how your invoices are prepared for Nigerian tax compliance"
       >
         <div className="space-y-4">
           {error && (
@@ -1105,50 +1138,21 @@ export function IntegrationsPage() {
             </div>
           )}
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <label className={LABEL_CLASS}>Mode</label>
-              <select
-                value={einvoiceForm.einvoice_mode}
-                onChange={(e) =>
-                  setEinvoiceForm((p) => ({ ...p, einvoice_mode: e.target.value }))
-                }
-                className={INPUT_CLASS}
-                disabled={!canManageOrg}
-              >
-                <option value="disabled">Disabled</option>
-                <option value="readiness">Readiness (IRN & QR)</option>
-                <option value="sandbox">Sandbox</option>
-                <option value="production">Production</option>
-              </select>
-            </div>
-            <div>
-              <label className={LABEL_CLASS}>Provider</label>
-              <input
-                type="text"
-                value={einvoiceForm.einvoice_provider}
-                onChange={(e) =>
-                  setEinvoiceForm((p) => ({ ...p, einvoice_provider: e.target.value }))
-                }
-                placeholder="nrs_mbs_app"
-                className={INPUT_CLASS}
-                disabled={!canManageOrg}
-              />
-            </div>
-          </div>
-
           <div>
-            <label className={LABEL_CLASS}>Endpoint URL</label>
-            <input
-              type="url"
-              value={einvoiceForm.einvoice_endpoint_url}
+            <label className={LABEL_CLASS}>Mode</label>
+            <select
+              value={einvoiceForm.einvoice_mode}
               onChange={(e) =>
-                setEinvoiceForm((p) => ({ ...p, einvoice_endpoint_url: e.target.value }))
+                setEinvoiceForm((p) => ({ ...p, einvoice_mode: e.target.value }))
               }
-              placeholder="https://sandbox.einvoice.gov.ng/api"
               className={INPUT_CLASS}
               disabled={!canManageOrg}
-            />
+            >
+              <option value="disabled">Off</option>
+              <option value="readiness">Ready (IRN &amp; QR Code)</option>
+              <option value="sandbox">Test Mode (Sandbox)</option>
+              <option value="production">Live (Production)</option>
+            </select>
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -1179,6 +1183,45 @@ export function IntegrationsPage() {
               />
             </div>
           </div>
+
+          <button
+            type="button"
+            onClick={() => setShowAdvanced((v) => !v)}
+            className="text-xs font-medium text-[#0B5D38] hover:underline"
+          >
+            {showAdvanced ? 'Hide advanced settings' : 'Show advanced settings'}
+          </button>
+
+          {showAdvanced && (
+            <div className="grid grid-cols-1 gap-3 rounded-lg border border-[#EAECF0] bg-[#F9FAFB] p-3 sm:grid-cols-2">
+              <div>
+                <label className={LABEL_CLASS}>Provider</label>
+                <input
+                  type="text"
+                  value={einvoiceForm.einvoice_provider}
+                  onChange={(e) =>
+                    setEinvoiceForm((p) => ({ ...p, einvoice_provider: e.target.value }))
+                  }
+                  placeholder="nrs_mbs_app"
+                  className={INPUT_CLASS}
+                  disabled={!canManageOrg}
+                />
+              </div>
+              <div>
+                <label className={LABEL_CLASS}>Endpoint URL</label>
+                <input
+                  type="url"
+                  value={einvoiceForm.einvoice_endpoint_url}
+                  onChange={(e) =>
+                    setEinvoiceForm((p) => ({ ...p, einvoice_endpoint_url: e.target.value }))
+                  }
+                  placeholder="https://sandbox.einvoice.gov.ng/api"
+                  className={INPUT_CLASS}
+                  disabled={!canManageOrg}
+                />
+              </div>
+            </div>
+          )}
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
             <Link to={orgPath(business?.uuid, '/reports')} className={BTN_MINT}>

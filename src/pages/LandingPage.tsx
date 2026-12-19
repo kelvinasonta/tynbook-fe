@@ -738,7 +738,7 @@ export function LandingPage() {
           <div className="min-w-0 lg:col-span-5">
             <ul className="space-y-2.5 text-xs font-medium text-[#0F1F17] sm:text-sm">
               {[
-                'Flat Naira plans: Starter Free, Growth ₦15,000/mo, Business ₦45,000/mo',
+                'Flat Naira plans: Starter Free, Growth ₦15,000/mo, Enterprise ₦45,000/mo',
                 'Zero-login branded payment portal for Paystack or manual transfer proof',
                 'Supports partial payments, instalments, and QR-verified PDF receipts',
               ].map((line) => (
@@ -1268,7 +1268,7 @@ export function LandingPage() {
               price: '₦0',
               period: 'Forever free',
               desc: 'For freelancers and early teams sending compliant invoices.',
-              bullets: ['Up to 10 invoices/month', '7.5% VAT & WHT templates', 'QR-verified PDF receipts'],
+              bullets: ['Up to 100 invoices/month', '1 GB Document Vault storage', 'QR-verified PDF receipts'],
               cta: 'Start Free Workspace',
               to: '/auth?mode=register',
               featured: false,
@@ -1279,7 +1279,7 @@ export function LandingPage() {
               period: 'per month',
               desc: 'For growing SMEs automating collections, approvals, and bank sync.',
               bullets: [
-                'Unlimited invoices & virtual accounts',
+                'Up to 500 invoices/month & 10 GB Vault',
                 'Multi-stage team approval chains',
                 'WhatsApp/SMS chasers & API access',
               ],
@@ -1293,8 +1293,8 @@ export function LandingPage() {
               period: 'multi-entity',
               desc: 'For established groups needing custom workflows and dedicated support.',
               bullets: [
-                'Unlimited workspaces & entities',
-                'Custom ERP & banking integrations',
+                'Unlimited invoices & up to 5 workspaces',
+                '50 GB Document Vault & custom ERP integrations',
                 'Dedicated Lagos account manager',
               ],
               cta: 'Book Enterprise Demo',

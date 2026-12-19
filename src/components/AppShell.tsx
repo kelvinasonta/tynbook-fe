@@ -9,18 +9,16 @@ import {
   ChevronsUpDown,
   ClipboardList,
   CreditCard,
-  Download,
   FileCheck2,
   FileSpreadsheet,
   FileText,
   FolderKanban,
   FolderLock,
-  History,
   KeyRound,
   LayoutDashboard,
+  LayoutTemplate,
   LifeBuoy,
   LogOut,
-  Mail,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
@@ -110,7 +108,8 @@ const NAV_GROUPS: NavGroup[] = [
       { to: '/quotes', label: 'Quotes & Proformas', icon: FileSpreadsheet, anyPermission: ['quotes.view'] },
       { to: '/recurring', label: 'Recurring Invoices', icon: Repeat, anyPermission: ['invoices.view'], minPlan: 'business' },
       { to: '/sales-orders', label: 'Sales Orders', icon: ShoppingBag, anyPermission: ['orders.view'], moduleKey: 'sales_orders', minPlan: 'business' },
-      { to: '/chasers', label: 'Chaser Dispatches', icon: BellRing, anyPermission: ['templates.view'] },
+      { to: '/templates', label: 'Document Templates', icon: LayoutTemplate, anyPermission: ['templates.view'] },
+      { to: '/chasers', label: 'Payment Reminders', icon: BellRing, anyPermission: ['templates.view'] },
     ],
   },
   {
@@ -204,13 +203,7 @@ const NAV_GROUPS: NavGroup[] = [
       { to: '/settings', label: 'Workspace Settings', icon: Settings, anyPermission: ['settings.view', 'settings.edit', 'settings.manage'] },
       { to: '/team', label: 'Team & Roles', icon: UsersRound, anyPermission: ['team.view', 'team.manage'] },
       { to: '/billing', label: 'Billing & Plans', icon: CreditCard, anyPermission: ['billing.view', 'billing.manage'], matchPrefixes: ['/billing', '/team-billing'] },
-      { to: '/emails', label: 'Email System', icon: Mail, anyPermission: ['templates.view', 'settings.view', 'settings.manage'] },
       { to: '/integrations', label: 'Integrations', icon: Plug, anyPermission: ['integrations.view', 'integrations.manage', 'settings.view', 'settings.manage'] },
-      { to: '/audit-logs', label: 'Audit & Activity', icon: History, anyPermission: ['settings.view', 'team.view', 'reports.view'], minPlan: 'enterprise' },
-      { to: '/data-ownership', label: 'Exports & Ownership', icon: Download, anyPermission: ['settings.view', 'reports.export', 'settings.manage'] },
-      { to: '/onboarding', label: 'Setup Guide', icon: Sparkles, anyPermission: ['settings.edit', 'settings.manage'] },
-      { to: '/support', label: 'Support Desk', icon: LifeBuoy },
-      { to: '/account', label: 'My Account', icon: Users },
     ],
   },
 ];
@@ -241,8 +234,8 @@ function getRouteMeta(pathname: string): { title: string; subtitle: string } {
   if (pathname.startsWith('/payroll')) return { title: 'Payroll', subtitle: 'Nigerian PAYE, pension & monthly salary runs' };
   if (pathname.startsWith('/operations')) return { title: 'Workforce & Operations', subtitle: 'Departments, projects, tasks, approvals & calendar' };
   if (pathname.startsWith('/approvals')) return { title: 'Approval Workflows', subtitle: 'Multi-stage sign-off policies & maker-checker queue' };
-  if (pathname.startsWith('/audit-logs')) return { title: 'Audit Logs', subtitle: 'Who changed what, when, and exact field diffs' };
-  if (pathname.startsWith('/data-ownership')) return { title: 'Exports & Ownership', subtitle: 'CSV/ZIP portability, retention & closure policy' };
+  if (pathname.startsWith('/audit-logs')) return { title: 'Activity History', subtitle: 'Who changed what, when, and exact field diffs' };
+  if (pathname.startsWith('/data-ownership')) return { title: 'Export Data', subtitle: 'CSV/ZIP downloads, retention & closure policy' };
   if (pathname.startsWith('/documents')) return { title: 'Document Vault', subtitle: 'Encrypted tenant file repository' };
   if (pathname.startsWith('/workflows')) return { title: 'Automation Workflows', subtitle: 'Trigger-condition-action business automation' };
   if (pathname.startsWith('/support')) return { title: 'Support Desk', subtitle: 'Platform assistance & tickets' };
@@ -255,16 +248,16 @@ function getRouteMeta(pathname: string): { title: string; subtitle: string } {
   if (pathname.startsWith('/payments')) return { title: 'Payments', subtitle: 'Bank transfer verification & Paystack' };
   if (pathname.startsWith('/reports')) return { title: 'Reports', subtitle: 'Aging, VAT/WHT & cashflow analytics' };
   if (pathname.startsWith('/templates')) {
-    return { title: 'Settings', subtitle: 'Document templates & branding' };
+    return { title: 'Document Templates', subtitle: 'Branded PDF layouts for invoices, receipts & quotes' };
   }
   if (pathname.startsWith('/chasers')) {
-    return { title: 'Recent Chaser Dispatches', subtitle: 'Payment reminder dispatches & delivery logs' };
+    return { title: 'Payment Reminders', subtitle: 'Automated overdue & due-date reminders' };
   }
   if (pathname.startsWith('/team-billing')) return { title: 'Billing & Team', subtitle: 'Subscription & access control' };
   if (pathname.startsWith('/team')) return { title: 'Team Management', subtitle: 'Roles, members & security audit' };
   if (pathname.startsWith('/billing')) return { title: 'Billing & Plans', subtitle: 'Usage, Paystack & subscription ledger' };
   if (pathname.startsWith('/integrations')) return { title: 'Integrations', subtitle: 'Payment gateways, messaging & tax connectors' };
-  if (pathname.startsWith('/emails')) return { title: 'Email System', subtitle: 'DB-backed email templates & delivery logs' };
+  if (pathname.startsWith('/emails')) return { title: 'Emails & Alerts', subtitle: 'Email templates, client messages & sent history' };
   if (pathname.startsWith('/settings')) return { title: 'Settings', subtitle: 'Organization profile & branding' };
   if (pathname.startsWith('/account')) return { title: 'My Account', subtitle: 'Personal profile, password & active sessions' };
   return { title: 'TynBook', subtitle: 'Workspace' };
@@ -854,8 +847,31 @@ export function AppShell() {
           )}
         </nav>
 
-        {/* Bottom Sign out */}
-        <div className={`shrink-0 border-t border-[#EAECF0] ${collapsed ? 'p-2' : 'p-3'}`}>
+        {/* Bottom Support & Sign out */}
+        <div className={`shrink-0 space-y-1 border-t border-[#EAECF0] ${collapsed ? 'p-2' : 'p-3'}`}>
+          <NavLink
+            to={orgPath(activeOrgUuid, '/support')}
+            title="Support"
+            aria-label="Support"
+            onClick={() => isDrawer && setDrawerOpen(false)}
+            className={({ isActive }) =>
+              `flex w-full items-center rounded-lg py-2 text-[13px] transition ${
+                collapsed ? 'justify-center px-2' : 'gap-2.5 px-2.5'
+              } ${
+                isActive
+                  ? 'bg-[#EAF6EF] font-semibold text-[#0B5D38]'
+                  : 'font-medium text-[#475467] hover:bg-[#F2F4F7] hover:text-[#101828]'
+              }`
+            }
+          >
+            {({ isActive }) => (
+              <>
+                <LifeBuoy className={`h-4 w-4 shrink-0 ${isActive ? 'text-[#0B5D38]' : 'text-[#667085]'}`} />
+                {!collapsed && <span>Support</span>}
+              </>
+            )}
+          </NavLink>
+
           <button
             type="button"
             title="Logout"
@@ -1057,6 +1073,28 @@ export function AppShell() {
                         Workspace Focus
                       </button>
                     )}
+
+                    {hasAnyPermission(['settings.edit', 'settings.manage']) && (
+                      <Link
+                        role="menuitem"
+                        to={orgPath(activeOrgUuid, '/onboarding')}
+                        onClick={() => setProfileMenuOpen(false)}
+                        className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-[#344054] transition hover:bg-[#F9FAFB] hover:text-[#101828]"
+                      >
+                        <Sparkles className="h-4 w-4 text-[#667085]" />
+                        Setup Guide
+                      </Link>
+                    )}
+
+                    <Link
+                      role="menuitem"
+                      to={orgPath(activeOrgUuid, '/support')}
+                      onClick={() => setProfileMenuOpen(false)}
+                      className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-[#344054] transition hover:bg-[#F9FAFB] hover:text-[#101828]"
+                    >
+                      <LifeBuoy className="h-4 w-4 text-[#667085]" />
+                      Support Desk
+                    </Link>
                   </div>
 
                   <div className="border-t border-[#EAECF0] pt-1">
