@@ -14,7 +14,7 @@ import {
   Smartphone,
   Trash2,
 } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ModalDialog } from '../components/ModalDialog';
 import { PageHeader } from '../components/PageHeader';
@@ -30,6 +30,10 @@ import { useToast } from '../context/useToast';
 import { ApiError, apiFetch } from '../lib/api';
 import { formatDate, formatNaira } from '../lib/format';
 import type { ChaserLog, ChaserRule, PaginationMeta } from '../types';
+
+const TemplatesPage = lazy(() =>
+  import('./TemplatesPage').then((m) => ({ default: m.TemplatesPage })),
+);
 
 interface UpcomingChaserItem {
   rule_id: string | number;
@@ -94,7 +98,7 @@ function statusBadge(status: string) {
 
 export function ChasersPage() {
   const { pushToast } = useToast();
-  const [activeTab, setActiveTab] = useState<'logs' | 'upcoming' | 'rules'>('logs');
+  const [activeTab, setActiveTab] = useState<'logs' | 'upcoming' | 'rules' | 'presets'>('logs');
 
   // Rules state
   const [rules, setRules] = useState<ChaserRule[]>([]);
@@ -362,7 +366,7 @@ export function ChasersPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Chasers & Payment Reminders"
+        title="Payment Reminders"
         subtitle="Automate WhatsApp, SMS, and Email follow-ups before and after invoice due dates."
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -373,10 +377,10 @@ export function ChasersPage() {
               className={BTN_SECONDARY}
             >
               <Play className="h-4 w-4 text-[#0B5D38]" />
-              {runningNow ? 'Running...' : 'Run Due Chasers'}
+              {runningNow ? 'Sending...' : 'Send Reminders Now'}
             </button>
             <button type="button" onClick={openCreateRule} className={BTN_PRIMARY}>
-              <Plus className="h-4 w-4" /> New Chaser Rule
+              <Plus className="h-4 w-4" /> New Reminder Rule
             </button>
           </div>
         }
@@ -425,9 +429,10 @@ export function ChasersPage() {
       <div className="flex flex-wrap items-center gap-2 border-b border-[#EAECF0] pb-2">
         {(
           [
-            { id: 'logs', label: `Dispatch Logs (${logsMeta?.total ?? logs.length})` },
+            { id: 'logs', label: `Sent Reminders (${logsMeta?.total ?? logs.length})` },
             { id: 'upcoming', label: `Upcoming Preview (${upcoming.length})` },
             { id: 'rules', label: `Automation Rules (${rules.length})` },
+            { id: 'presets', label: 'Reminder Presets' },
           ] as const
         ).map((tab) => (
           <button
@@ -718,6 +723,19 @@ export function ChasersPage() {
             })
           )}
         </div>
+      )}
+
+      {/* Tab 4: Reminder Presets */}
+      {activeTab === 'presets' && (
+        <Suspense
+          fallback={
+            <div className={`${CARD_CLASS} p-6 text-xs text-[#667085]`}>
+              Loading payment reminder presets...
+            </div>
+          }
+        >
+          <TemplatesPage embedded allowedTypes={['payment_reminder']} />
+        </Suspense>
       )}
 
       {/* Create / Edit Rule Modal */}

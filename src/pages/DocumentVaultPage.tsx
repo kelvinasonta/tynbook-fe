@@ -40,6 +40,13 @@ interface VaultDocument {
   uploader?: { id: number; name: string; email: string } | null;
 }
 
+interface VaultStorageUsage {
+  used_bytes: number;
+  limit_bytes: number;
+  plan_id: string;
+  plan_name: string;
+}
+
 function formatBytes(bytes: number): string {
   if (!bytes || bytes <= 0) return '0 B';
   const units = ['B', 'KB', 'MB', 'GB'];
@@ -52,6 +59,7 @@ export function DocumentVaultPage() {
   const { pushToast } = useToast();
   const [documents, setDocuments] = useState<VaultDocument[]>([]);
   const [availableFolders, setAvailableFolders] = useState<string[]>([]);
+  const [storageUsage, setStorageUsage] = useState<VaultStorageUsage | null>(null);
   const [activeFolder, setActiveFolder] = useState<string>('all');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
@@ -81,13 +89,14 @@ export function DocumentVaultPage() {
       if (activeFolder !== 'all') params.set('folder', activeFolder);
       if (search.trim()) params.set('search', search.trim());
 
-      apiFetch<{ documents: VaultDocument[]; folders: string[] }>(
+      apiFetch<{ documents: VaultDocument[]; folders: string[]; storage?: VaultStorageUsage }>(
         `/documents?${params.toString()}`
       )
         .then((res) => {
           if (!active) return;
           setDocuments(res.documents);
           setAvailableFolders(res.folders ?? []);
+          setStorageUsage(res.storage ?? null);
         })
         .catch((err: unknown) => {
           if (!active) return;
@@ -185,7 +194,9 @@ export function DocumentVaultPage() {
   const folderTabs = Array.from(
     new Set([...PRIMARY_FOLDERS, ...availableFolders.map((f) => f.toLowerCase())])
   );
-  const totalBytes = documents.reduce((sum, d) => sum + (d.size_bytes || 0), 0);
+  const totalBytes = storageUsage?.used_bytes ?? documents.reduce((sum, d) => sum + (d.size_bytes || 0), 0);
+  const limitBytes = storageUsage?.limit_bytes ?? 1073741824;
+  const usagePct = limitBytes > 0 ? Math.min(100, Math.round((totalBytes / limitBytes) * 100)) : 0;
 
   return (
     <div className="space-y-6">
@@ -225,13 +236,21 @@ export function DocumentVaultPage() {
 
         <div className={`${CARD_CLASS} p-5`}>
           <div className="flex items-center justify-between text-xs font-medium text-[#667085]">
-            <span>Vault Footprint</span>
+            <span>Vault Storage ({storageUsage?.plan_name ?? 'Starter'})</span>
             <HardDrive className="h-4 w-4 text-[#667085]" />
           </div>
-          <div className="mt-2.5 text-2xl font-bold text-[#101828] tabular-nums">
-            {formatBytes(totalBytes)}
+          <div className="mt-2.5 flex items-baseline gap-1.5 tabular-nums">
+            <span className="text-2xl font-bold text-[#101828]">{formatBytes(totalBytes)}</span>
+            <span className="text-xs font-medium text-[#667085]">/ {formatBytes(limitBytes)}</span>
           </div>
-          <div className="mt-1 text-xs text-[#667085]">Private authenticated downloads</div>
+          <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#EAECF0]">
+            <div
+              className={`h-full rounded-full transition-all ${
+                usagePct >= 90 ? 'bg-rose-600' : 'bg-[#0B5D38]'
+              }`}
+              style={{ width: `${usagePct}%` }}
+            />
+          </div>
         </div>
 
         <div className={`${CARD_CLASS} p-5`}>

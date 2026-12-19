@@ -8,6 +8,7 @@ import {
   Mail,
   Search,
   Send,
+  Trash2,
   Upload,
   X,
   XCircle,
@@ -57,7 +58,8 @@ function ApprovalStageBadge({ status }: { status?: ApprovalStatus }) {
 }
 
 export function QuotesPage() {
-  const { business } = useAuth();
+  const { business, hasPermission } = useAuth();
+  const canDeleteDrafts = hasPermission('quotes.delete');
   const { pushToast } = useToast();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -95,9 +97,65 @@ export function QuotesPage() {
   const [creditReason, setCreditReason] = useState('');
   const [importOpen, setImportOpen] = useState(false);
   const [reloadTick, setReloadTick] = useState(0);
+  const [draftCleanupMode, setDraftCleanupMode] = useState(false);
+  const [checkedIds, setCheckedIds] = useState<number[]>([]);
+  const [confirmBulkDeleteOpen, setConfirmBulkDeleteOpen] = useState(false);
+  const [bulkDeletingDrafts, setBulkDeletingDrafts] = useState(false);
   const searchId = useId();
   const rejectReasonId = useId();
   const creditReasonId = useId();
+
+  const displayedQuotes = draftCleanupMode
+    ? quotes.filter((q) => q.status === 'draft')
+    : quotes;
+  const selectedDraftQuoteCount = checkedIds.length;
+  const allVisibleQuotesChecked =
+    displayedQuotes.length > 0 && displayedQuotes.every((q) => checkedIds.includes(q.id));
+
+  const toggleSelectAllQuotes = () => {
+    if (allVisibleQuotesChecked) {
+      const visibleSet = new Set(displayedQuotes.map((q) => q.id));
+      setCheckedIds((prev) => prev.filter((id) => !visibleSet.has(id)));
+      return;
+    }
+    setCheckedIds((prev) => Array.from(new Set([...prev, ...displayedQuotes.map((q) => q.id)])));
+  };
+
+  const toggleQuoteSelection = (id: number) => {
+    setCheckedIds((prev) =>
+      prev.includes(id) ? prev.filter((existing) => existing !== id) : [...prev, id]
+    );
+  };
+
+  const handleBulkDeleteDraftQuotes = async () => {
+    if (selectedDraftQuoteCount === 0) return;
+    setBulkDeletingDrafts(true);
+    try {
+      const res = await apiFetch<{ message: string; deleted_count: number }>('/quotes/bulk-delete-drafts', {
+        method: 'POST',
+        body: JSON.stringify({ ids: checkedIds }),
+      });
+      pushToast({ title: res.message, severity: res.deleted_count > 0 ? 'success' : 'info' });
+      if (selectedId !== null && checkedIds.includes(selectedId)) {
+        setSelectedId(null);
+        setSelectedDetail(null);
+      }
+      setCheckedIds([]);
+      setConfirmBulkDeleteOpen(false);
+      if (quotes.every((q) => checkedIds.includes(q.id)) && page > 1) {
+        setPage(1);
+      } else {
+        setReloadTick((t) => t + 1);
+      }
+    } catch (err: unknown) {
+      pushToast({
+        title: err instanceof Error ? err.message : 'Unable to delete draft quotes.',
+        severity: 'error',
+      });
+    } finally {
+      setBulkDeletingDrafts(false);
+    }
+  };
 
   useEffect(() => {
     if (!customerUuid) return;
@@ -446,7 +504,61 @@ export function QuotesPage() {
             className={`${INPUT_CLASS} pl-9`}
           />
         </search>
+
+        {canDeleteDrafts && (
+          <button
+            type="button"
+            onClick={() => {
+              setDraftCleanupMode((prev) => {
+                const next = !prev;
+                if (!next) {
+                  setCheckedIds([]);
+                } else if (stageFilter !== 'pending') {
+                  setStageFilter('pending');
+                  setPage(1);
+                }
+                return next;
+              });
+            }}
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+              draftCleanupMode
+                ? 'border-rose-200 bg-rose-50 text-rose-700'
+                : 'border-[#EAECF0] bg-white text-[#4B5563] hover:bg-[#F9FAFB]'
+            }`}
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            {draftCleanupMode ? 'Exit Draft Cleanup' : 'Clean Up Drafts'}
+          </button>
+        )}
       </div>
+
+      {canDeleteDrafts && draftCleanupMode && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs">
+          <span className="font-semibold text-rose-900 tabular-nums">
+            Draft Cleanup Mode · {checkedIds.length} draft(s) selected
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={selectedDraftQuoteCount === 0}
+              onClick={() => setConfirmBulkDeleteOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-1.5 font-semibold text-white transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Delete Drafts ({selectedDraftQuoteCount})
+            </button>
+            {checkedIds.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setCheckedIds([])}
+                className="font-medium text-rose-700 hover:underline"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_390px]">
         {/* Quotes Table */}
@@ -464,7 +576,7 @@ export function QuotesPage() {
                 description="Try clearing your search or switching document filters."
               />
             ) : (
-              quotes.map((q) => {
+              displayedQuotes.map((q) => {
                 const isSelected = activeQuote?.id === q.id;
                 return (
                   <div
@@ -475,12 +587,24 @@ export function QuotesPage() {
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="font-mono text-xs font-semibold text-[#101828]">
-                          {q.invoice_number}
-                        </div>
-                        <div className="mt-0.5 truncate text-sm font-medium text-[#101828]">
-                          {getCustomerDisplayName(q.customer)}
+                      <div className="flex min-w-0 items-start gap-2.5">
+                        {canDeleteDrafts && draftCleanupMode && (
+                          <input
+                            type="checkbox"
+                            aria-label={`Select ${q.invoice_number}`}
+                            checked={checkedIds.includes(q.id)}
+                            onClick={(e) => e.stopPropagation()}
+                            onChange={() => toggleQuoteSelection(q.id)}
+                            className="mt-1 h-4 w-4 shrink-0 rounded border-[#D0D5DD] accent-[#0B5D38]"
+                          />
+                        )}
+                        <div className="min-w-0">
+                          <div className="font-mono text-xs font-semibold text-[#101828]">
+                            {q.invoice_number}
+                          </div>
+                          <div className="mt-0.5 truncate text-sm font-medium text-[#101828]">
+                            {getCustomerDisplayName(q.customer)}
+                          </div>
                         </div>
                       </div>
                       <ApprovalStageBadge status={q.approval_status} />
@@ -504,6 +628,19 @@ export function QuotesPage() {
             <table className="w-full text-left text-sm">
               <thead className="border-b border-[#EAECF0] bg-[#F9FAFB] text-[11px] font-medium uppercase tracking-wider text-[#667085]">
                 <tr>
+                  {canDeleteDrafts && draftCleanupMode && (
+                    <th className="w-10 py-3 pl-4 pr-1">
+                      {displayedQuotes.length > 0 && (
+                        <input
+                          type="checkbox"
+                          aria-label="Select all draft quotes on page"
+                          checked={allVisibleQuotesChecked}
+                          onChange={toggleSelectAllQuotes}
+                          className="h-4 w-4 rounded border-[#D0D5DD] accent-[#0B5D38]"
+                        />
+                      )}
+                    </th>
+                  )}
                   <th className="px-5 py-3">Document #</th>
                   <th className="px-4 py-3">Customer</th>
                   <th className="px-4 py-3">Valid Until</th>
@@ -514,13 +651,13 @@ export function QuotesPage() {
               <tbody className="divide-y divide-[#EAECF0]">
                 {loading ? (
                   <tr>
-                    <td colSpan={5} className="px-5 py-10 text-center text-[#667085]">
+                    <td colSpan={canDeleteDrafts && draftCleanupMode ? 6 : 5} className="px-5 py-10 text-center text-[#667085]">
                       Loading quotes &amp; proformas...
                     </td>
                   </tr>
-                ) : quotes.length === 0 ? (
+                ) : displayedQuotes.length === 0 ? (
                   <tr>
-                    <td colSpan={5}>
+                    <td colSpan={canDeleteDrafts && draftCleanupMode ? 6 : 5}>
                       <EmptyState
                         compact
                         icon={Search}
@@ -530,7 +667,7 @@ export function QuotesPage() {
                     </td>
                   </tr>
                 ) : (
-                  quotes.map((q) => {
+                  displayedQuotes.map((q) => {
                     const isSelected = activeQuote?.id === q.id;
                     return (
                       <tr
@@ -540,6 +677,17 @@ export function QuotesPage() {
                           isSelected ? 'bg-[#F4FBF7]/60' : 'hover:bg-[#F9FAFB]'
                         }`}
                       >
+                        {canDeleteDrafts && draftCleanupMode && (
+                          <td className="w-10 py-3.5 pl-4 pr-1" onClick={(e) => e.stopPropagation()}>
+                            <input
+                              type="checkbox"
+                              aria-label={`Select ${q.invoice_number}`}
+                              checked={checkedIds.includes(q.id)}
+                              onChange={() => toggleQuoteSelection(q.id)}
+                              className="h-4 w-4 rounded border-[#D0D5DD] accent-[#0B5D38]"
+                            />
+                          </td>
+                        )}
                         <td className="px-5 py-3.5">
                           <div className="font-mono text-xs font-semibold text-[#101828]">
                             {q.invoice_number}
@@ -885,6 +1033,39 @@ export function QuotesPage() {
           setReloadTick((t) => t + 1);
         }}
       />
+
+      <ModalDialog
+        open={confirmBulkDeleteOpen}
+        onClose={() => !bulkDeletingDrafts && setConfirmBulkDeleteOpen(false)}
+        title="Delete Selected Draft Quotes"
+        subtitle="Only draft quotations and proformas can be deleted. Sent, approved, or converted documents are skipped."
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-[#4B5563]">
+            Permanently delete <span className="font-semibold text-[#101828]">{selectedDraftQuoteCount}</span>{' '}
+            selected draft quote(s)/proforma(s)?
+          </p>
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              disabled={bulkDeletingDrafts}
+              onClick={() => setConfirmBulkDeleteOpen(false)}
+              className={BTN_SECONDARY}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={bulkDeletingDrafts}
+              onClick={() => void handleBulkDeleteDraftQuotes()}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-rose-700 disabled:opacity-50"
+            >
+              <Trash2 className="h-4 w-4" />
+              {bulkDeletingDrafts ? 'Deleting...' : 'Delete Drafts'}
+            </button>
+          </div>
+        </div>
+      </ModalDialog>
     </div>
   );
 }
