@@ -45,12 +45,16 @@ import type {
   TemplateVariableMeta,
 } from '../types';
 
+const DEFAULT_DOCUMENT_TYPES: DocumentTemplateType[] = ['invoice', 'receipt', 'quotation', 'proforma'];
+
 export function TemplatesPage({
   initialSection = 'studio',
   embedded = false,
+  allowedTypes = DEFAULT_DOCUMENT_TYPES,
 }: {
   initialSection?: 'studio' | 'chasers' | 'rules';
   embedded?: boolean;
+  allowedTypes?: DocumentTemplateType[];
 } = {}) {
   const { business, hasPermission } = useAuth();
   const canCreate = hasPermission('templates.create');
@@ -69,7 +73,7 @@ export function TemplatesPage({
   const [types, setTypes] = useState<TemplateTypeMeta[]>([]);
   const [styles, setStyles] = useState<TemplateStyleMeta[]>([]);
   const [variables, setVariables] = useState<TemplateVariableMeta[]>([]);
-  const [activeType, setActiveType] = useState<DocumentTemplateType>('invoice');
+  const [activeType, setActiveType] = useState<DocumentTemplateType>(allowedTypes[0] ?? 'invoice');
   const [, setSelectedId] = useState<number | null>(null);
   const [draft, setDraft] = useState<DocumentTemplate | null>(null);
 
@@ -405,14 +409,14 @@ export function TemplatesPage({
                   ? 'Recent Chaser Dispatches'
                   : section === 'rules'
                     ? 'Automated Chaser Rules'
-                    : 'Document & Communication Templates'
+                    : 'Document Templates'
               }
               subtitle={
                 section === 'chasers'
                   ? 'Recent payment reminder dispatches, delivery status, and failed message retries.'
                   : section === 'rules'
                     ? 'Configure automated before-due and overdue reminder schedules.'
-                    : 'Design branded invoices, receipts, quotations, proformas, emails, and automated reminders.'
+                    : 'Design branded PDF layouts for invoices, receipts, quotations, and proforma invoices.'
               }
               actions={
                 section === 'studio' ? (
@@ -468,34 +472,6 @@ export function TemplatesPage({
               }
             />
           </div>
-
-          {/* Top Section Switcher (hidden when opened directly as Payment Chasers) */}
-          {initialSection !== 'chasers' && initialSection !== 'rules' && (
-            <div className="no-print flex flex-wrap gap-2 border-b border-[#EAECF0] pb-3">
-              <button
-                type="button"
-                onClick={() => setSection('studio')}
-                className={`rounded-lg px-4 py-2 text-xs font-semibold transition ${
-                  section === 'studio'
-                    ? 'bg-[#0B5D38] text-white'
-                    : 'border border-[#EAECF0] bg-white text-[#667085] hover:bg-[#F9FAFB]'
-                }`}
-              >
-                Template Studio ({templates.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setSection('chasers')}
-                className={`rounded-lg px-4 py-2 text-xs font-semibold transition ${
-                  section === 'chasers'
-                    ? 'bg-[#0B5D38] text-white'
-                    : 'border border-[#EAECF0] bg-white text-[#667085] hover:bg-[#F9FAFB]'
-                }`}
-              >
-                Recent Chaser Dispatches ({logs.length})
-              </button>
-            </div>
-          )}
         </>
       ) : section === 'rules' ? (
         <div className="no-print flex flex-wrap items-center justify-between gap-3">
@@ -545,25 +521,29 @@ export function TemplatesPage({
 
       {section === 'studio' ? (
         <div className="space-y-5">
-          {/* 7 Template Type Tabs */}
-          <div className="no-print inline-flex flex-wrap gap-1 rounded-lg border border-[#EAECF0] bg-[#F9FAFB] p-1" role="tablist" aria-label="Template types">
-            {types.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                role="tab"
-                aria-selected={activeType === t.id}
-                onClick={() => handleSelectType(t.id)}
-                className={`rounded-md px-3 py-1.5 text-xs font-medium transition ${
-                  activeType === t.id
-                    ? 'bg-white font-semibold text-[#101828] shadow-2xs'
-                    : 'text-[#667085] hover:text-[#101828]'
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
+          {/* Template Type Tabs */}
+          {types.filter((t) => allowedTypes.includes(t.id)).length > 1 && (
+            <div className="no-print inline-flex flex-wrap gap-1 rounded-lg border border-[#EAECF0] bg-[#F9FAFB] p-1" role="tablist" aria-label="Template types">
+              {types
+                .filter((t) => allowedTypes.includes(t.id))
+                .map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={activeType === t.id}
+                    onClick={() => handleSelectType(t.id)}
+                    className={`rounded-md px-3 py-1.5 text-xs font-medium transition ${
+                      activeType === t.id
+                        ? 'bg-white font-semibold text-[#101828] shadow-2xs'
+                        : 'text-[#667085] hover:text-[#101828]'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+            </div>
+          )}
 
           {/* Templates Browser */}
           <div className={`${CARD_CLASS} no-print min-w-0 space-y-3 p-4`}>

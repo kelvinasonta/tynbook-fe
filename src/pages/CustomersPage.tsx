@@ -55,6 +55,7 @@ export function CustomersPage() {
   const { business, hasPermission } = useAuth();
   const { pushToast } = useToast();
   const canCreate = hasPermission('customers.create');
+  const canDelete = hasPermission('customers.delete');
   const [searchParams, setSearchParams] = useSearchParams();
   const initialSearch = searchParams.get('search') ?? '';
   const viewParam = searchParams.get('view') ?? 'all';
@@ -72,6 +73,9 @@ export function CustomersPage() {
   const [importOpen, setImportOpen] = useState(false);
   const [connectingProvider, setConnectingProvider] = useState<'google' | 'microsoft' | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [confirmBulkDeleteOpen, setConfirmBulkDeleteOpen] = useState(false);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
   const importToastShownRef = useRef(false);
 
   const viewsStorageKey = `tynbook_customer_views_${business?.uuid ?? 'default'}`;
@@ -194,6 +198,56 @@ export function CustomersPage() {
     setNewViewSearch('');
     setShowNewViewModal(false);
     handleSelectView(created);
+  };
+
+  const allVisibleSelected =
+    customers.length > 0 && customers.every((c) => selectedIds.includes(c.id));
+
+  const toggleSelectAllVisible = () => {
+    if (allVisibleSelected) {
+      const visibleSet = new Set(customers.map((c) => c.id));
+      setSelectedIds((prev) => prev.filter((id) => !visibleSet.has(id)));
+      return;
+    }
+    setSelectedIds((prev) => Array.from(new Set([...prev, ...customers.map((c) => c.id)])));
+  };
+
+  const toggleSelectOne = (id: number) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((existing) => existing !== id) : [...prev, id]
+    );
+  };
+
+  const handleBulkDelete = async () => {
+    if (selectedIds.length === 0) return;
+    setBulkDeleting(true);
+    try {
+      const res = await apiFetch<{ message: string; deleted_count: number; skipped_count: number }>(
+        '/customers/bulk-delete',
+        {
+          method: 'POST',
+          body: JSON.stringify({ ids: selectedIds }),
+        }
+      );
+      pushToast({
+        title: res.message,
+        severity: res.deleted_count > 0 ? 'success' : 'info',
+      });
+      setSelectedIds([]);
+      setConfirmBulkDeleteOpen(false);
+      if (customers.every((c) => selectedIds.includes(c.id)) && page > 1) {
+        setPage(1);
+      } else {
+        setReloadTick((t) => t + 1);
+      }
+    } catch (err: unknown) {
+      pushToast({
+        title: err instanceof Error ? err.message : 'Unable to delete selected customers.',
+        severity: 'error',
+      });
+    } finally {
+      setBulkDeleting(false);
+    }
   };
 
   const handleDeleteCustomView = (id: string) => {
@@ -442,6 +496,28 @@ export function CustomersPage() {
               />
             </search>
           </div>
+          {canDelete && selectedIds.length > 0 && (
+            <div className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs">
+              <span className="font-semibold text-rose-900 tabular-nums">
+                {selectedIds.length} selected
+              </span>
+              <button
+                type="button"
+                onClick={() => setConfirmBulkDeleteOpen(true)}
+                className="inline-flex items-center gap-1 rounded-md bg-rose-600 px-2.5 py-1 font-semibold text-white transition hover:bg-rose-700"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Delete Selected
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedIds([])}
+                className="font-medium text-rose-700 hover:underline"
+              >
+                Clear
+              </button>
+            </div>
+          )}
           {meta && meta.total > 0 && (
             <div className="text-xs text-[#667085] tabular-nums">
               <span className="font-semibold text-[#101828]">{meta.total}</span> customer(s) in directory
@@ -588,6 +664,16 @@ export function CustomersPage() {
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex min-w-0 items-center gap-3">
+                          {canDelete && (
+                            <input
+                              type="checkbox"
+                              aria-label={`Select ${getCustomerDisplayName(c)}`}
+                              checked={selectedIds.includes(c.id)}
+                              onClick={(e) => e.stopPropagation()}
+                              onChange={() => toggleSelectOne(c.id)}
+                              className="h-4 w-4 shrink-0 rounded border-[#D0D5DD] accent-[#0B5D38]"
+                            />
+                          )}
                           <UserAvatar name={getCustomerDisplayName(c)} size="sm" />
                           <div className="min-w-0">
                             <div className="truncate font-semibold text-[#101828]">
@@ -630,6 +716,17 @@ export function CustomersPage() {
                 <table className="w-full text-left text-sm">
                   <thead className="border-b border-[#EAECF0] bg-[#F9FAFB] text-[11px] font-medium uppercase tracking-wider text-[#667085]">
                     <tr>
+                      {canDelete && (
+                        <th className="w-10 py-2.5 pl-4 pr-1">
+                          <input
+                            type="checkbox"
+                            aria-label="Select all customers on page"
+                            checked={allVisibleSelected}
+                            onChange={toggleSelectAllVisible}
+                            className="h-4 w-4 rounded border-[#D0D5DD] accent-[#0B5D38]"
+                          />
+                        </th>
+                      )}
                       <th className="px-5 py-2.5">Customer</th>
                       <th className="px-4 py-2.5">Contact</th>
                       <th className="px-4 py-2.5">Terms</th>
@@ -674,6 +771,20 @@ export function CustomersPage() {
                           onClick={() => navigate(orgPath(business?.uuid, `/customers/${c.uuid}`))}
                           className="cursor-pointer transition hover:bg-[#F9FAFB]"
                         >
+                          {canDelete && (
+                            <td
+                              className="w-10 py-3.5 pl-4 pr-1"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <input
+                                type="checkbox"
+                                aria-label={`Select ${getCustomerDisplayName(c)}`}
+                                checked={selectedIds.includes(c.id)}
+                                onChange={() => toggleSelectOne(c.id)}
+                                className="h-4 w-4 rounded border-[#D0D5DD] accent-[#0B5D38]"
+                              />
+                            </td>
+                          )}
                           <td className="px-5 py-3.5">
                             <div className="flex items-center gap-3">
                               <UserAvatar name={getCustomerDisplayName(c)} size="sm" />
@@ -798,6 +909,39 @@ export function CustomersPage() {
             </button>
           </div>
         </form>
+      </ModalDialog>
+
+      <ModalDialog
+        open={confirmBulkDeleteOpen}
+        onClose={() => !bulkDeleting && setConfirmBulkDeleteOpen(false)}
+        title="Delete Selected Customers"
+        subtitle="Customers with existing invoices or quotes will be safely skipped."
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-[#4B5563]">
+            Permanently delete <span className="font-semibold text-[#101828]">{selectedIds.length}</span>{' '}
+            selected customer(s) from this workspace?
+          </p>
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              disabled={bulkDeleting}
+              onClick={() => setConfirmBulkDeleteOpen(false)}
+              className={BTN_SECONDARY}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={bulkDeleting}
+              onClick={() => void handleBulkDelete()}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-rose-700 disabled:opacity-50"
+            >
+              <Trash2 className="h-4 w-4" />
+              {bulkDeleting ? 'Deleting...' : 'Delete Customers'}
+            </button>
+          </div>
+        </div>
       </ModalDialog>
     </div>
   );
