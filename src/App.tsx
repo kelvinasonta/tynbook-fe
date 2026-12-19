@@ -64,6 +64,7 @@ const SalesOrdersPage = lazy(() => import('./pages/SalesOrdersPage').then((m) =>
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 const SupportTicketsPage = lazy(() => import('./pages/SupportTicketsPage').then((m) => ({ default: m.SupportTicketsPage })));
 const TeamPage = lazy(() => import('./pages/TeamPage').then((m) => ({ default: m.TeamPage })));
+const TemplatesPage = lazy(() => import('./pages/TemplatesPage').then((m) => ({ default: m.TemplatesPage })));
 const WorkflowsPage = lazy(() => import('./pages/WorkflowsPage').then((m) => ({ default: m.WorkflowsPage })));
 
 function PageRouteFallback() {
@@ -358,7 +359,7 @@ export default function App() {
                 <Route path="documents" element={withWorkspaceSuspense(<DocumentVaultPage />, ['documents.view'])} />
                 <Route path="workflows" element={withWorkspaceSuspense(<WorkflowsPage />, ['workflows.view', 'settings.manage'])} />
                 <Route path="support" element={withWorkspaceSuspense(<SupportTicketsPage />)} />
-                <Route path="templates" element={withWorkspaceSuspense(<SettingsPage initialSection="templates" />, ['templates.view', 'settings.view', 'settings.manage'])} />
+                <Route path="templates" element={withWorkspaceSuspense(<TemplatesPage initialSection="studio" />, ['templates.view', 'settings.view', 'settings.manage'])} />
                 <Route path="emails" element={withWorkspaceSuspense(<EmailSystemPage />, ['templates.view', 'settings.view', 'settings.manage'])} />
                 <Route path="chasers" element={withWorkspaceSuspense(<ChasersPage />, ['templates.view'])} />
                 <Route path="team" element={withWorkspaceSuspense(<TeamPage />, ['team.view', 'team.manage'])} />

@@ -5,8 +5,9 @@ import { PublicLayout } from '../../components/PublicLayout';
 import { useAuth } from '../../context/useAuth';
 
 const COMPARISON_ROWS = [
-  { feature: 'Monthly Invoices & Quotes', starter: 'Up to 20 / mo', growth: 'Unlimited', business: 'Unlimited' },
+  { feature: 'Monthly Invoices & Quotes', starter: 'Up to 100 / mo', growth: 'Up to 500 / mo', business: 'Unlimited' },
   { feature: 'Customers Limit', starter: 'Up to 50', growth: 'Unlimited', business: 'Unlimited' },
+  { feature: 'Document Vault Storage', starter: '1 GB', growth: '10 GB', business: '50 GB' },
   { feature: 'Team Seats & Roles', starter: '1 Owner seat', growth: 'Up to 5 members', business: 'Unlimited + Custom RBAC' },
   { feature: 'Excel / CSV Import', starter: true, growth: true, business: true },
   { feature: 'Excel / CSV Export', starter: false, growth: true, business: 'Instant + Queued (>1,000)' },
@@ -27,9 +28,9 @@ export function PricingPage() {
       monthly: 0,
       desc: 'Ideal for solo founders and freelancers sending their first branded invoices.',
       features: [
-        'Up to 20 invoices / month',
+        'Up to 100 invoices / month',
         'Up to 50 customers',
-        '1 owner seat',
+        '1 owner seat · 1 GB Document Vault',
         'Excel & CSV customer/invoice import',
         'Branded PDFs & manual transfer verification',
       ],
@@ -41,8 +42,8 @@ export function PricingPage() {
       monthly: 15000,
       desc: 'For growing SMEs with a finance desk, CRM, projects, and recurring clients.',
       features: [
-        'Unlimited invoices, quotes & customers',
-        'Up to 5 team members with roles',
+        'Up to 500 invoices / month, unlimited quotes & customers',
+        'Up to 5 team members · 10 GB Document Vault',
         'Excel & CSV Import + Export',
         'Recurring invoices & WhatsApp/SMS chasers',
         'Bills, Expenses, CRM, Sales Orders, Projects & Reports',
@@ -55,8 +56,8 @@ export function PricingPage() {
       monthly: 45000,
       desc: 'Complete Business OS for distributors, multi-branch teams & multi-entity groups.',
       features: [
-        'Everything in Business + up to 10 Multi-Org workspaces',
-        'Unlimited team seats & custom RBAC',
+        'Everything in Business + up to 5 Multi-Org workspaces',
+        'Unlimited invoices, team seats & 50 GB Document Vault',
         'Inventory/WMS, Payroll & Approval Workflows',
         'Automation Workflows, BI & FIRS E-Invoicing',
         'Background Queued Exports & 7-year Audit Logs',
