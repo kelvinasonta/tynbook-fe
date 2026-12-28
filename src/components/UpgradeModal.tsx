@@ -24,8 +24,8 @@ const PLAN_COPY: Record<
     price: '₦15,000 / month',
     summary: 'Built for growing SMEs with a finance desk, CRM, projects, and recurring clients.',
     highlights: [
-      'Unlimited invoices, quotes & customers',
-      'Up to 5 team members with roles',
+      'Up to 500 invoices / month, unlimited quotes & customers',
+      'Up to 5 team members · 10 GB Document Vault',
       'Excel & CSV Import + Export',
       'Bills, Expenses, CRM, Sales Orders, Projects & Tax Reports',
       'Recurring invoices + WhatsApp/SMS chasers',
@@ -36,8 +36,8 @@ const PLAN_COPY: Record<
     price: '₦45,000 / month',
     summary: 'Complete Business OS for multi-branch teams, inventory, payroll, and governance.',
     highlights: [
-      'Everything in Business + Multi-Org workspaces',
-      'Unlimited team seats & custom RBAC',
+      'Everything in Business + up to 5 Multi-Org workspaces',
+      'Unlimited invoices, team seats & 50 GB Document Vault',
       'Inventory/WMS, Payroll & Approval Workflows',
       'Automation Workflows, BI Analytics & FIRS E-Invoicing',
       'Background Queued Exports & 7-year Audit Logs',

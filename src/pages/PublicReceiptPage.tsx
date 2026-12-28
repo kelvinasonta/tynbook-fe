@@ -31,7 +31,7 @@ export function PublicReceiptPage() {
   }, [token]);
 
   if (loading) {
-    return <div className="py-20 text-center text-sm text-[#787D86]">Loading official receipt...</div>;
+    return <div className="py-20 text-center text-sm text-[#667085]">Loading official receipt...</div>;
   }
 
   if (!receipt) {
@@ -43,16 +43,16 @@ export function PublicReceiptPage() {
   }
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-[#FAFAFA] px-3 py-6 sm:px-4 sm:py-12">
+    <div className="min-h-screen overflow-x-clip bg-[#F9FAFB] px-3 py-6 sm:px-4 sm:py-12">
       <div className="mx-auto w-full min-w-0 max-w-3xl space-y-5 sm:space-y-6">
-        <div className="no-print flex flex-col gap-3 rounded-2xl border border-[#CDEFD2] bg-[#F1FBEF] p-4 text-xs text-[#1E7E45] sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-5 sm:py-4">
+        <div className="no-print flex flex-col gap-3 rounded-2xl border border-[#CDEFD2] bg-[#F4FBF7] p-4 text-xs text-[#067647] sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-5 sm:py-4">
           <div className="flex min-w-0 items-start gap-2.5 sm:items-center">
             <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 sm:mt-0" />
             <div className="min-w-0">
               <div className="break-words font-bold">
                 Verified Payment Receipt · <span className="break-all font-mono">{receipt.receipt_number}</span>
               </div>
-              <div className="break-words text-[#29A073]">
+              <div className="break-words text-[#0B5D38]">
                 Thank you for settling {formatNaira(receipt.amount_paid_kobo)} with{' '}
                 {receipt.business?.name}.
               </div>
@@ -64,7 +64,7 @@ export function PublicReceiptPage() {
               href={`/api/public/receipts/${receipt.public_token}/pdf`}
               className={`${BTN_SECONDARY} flex-1 sm:flex-initial`}
             >
-              <Download className="h-4 w-4 text-[#787D86]" /> Download PDF
+              <Download className="h-4 w-4 text-[#667085]" /> Download PDF
             </a>
             <button type="button" onClick={() => window.print()} className={`${BTN_PRIMARY} flex-1 sm:flex-initial`}>
               <Printer className="h-4 w-4" /> Print
@@ -87,7 +87,7 @@ export function PublicReceiptPage() {
           <div className="no-print flex justify-center">
             <Link
               to={`/i/${receipt.invoice.public_token}`}
-              className="inline-flex max-w-full flex-wrap items-center justify-center gap-1.5 break-all text-center text-xs font-semibold text-[#29A073] hover:underline"
+              className="inline-flex max-w-full flex-wrap items-center justify-center gap-1.5 break-all text-center text-xs font-semibold text-[#0B5D38] hover:underline"
             >
               View Linked Invoice ({receipt.invoice.invoice_number}) <ExternalLink className="h-3.5 w-3.5 shrink-0" />
             </Link>

@@ -77,7 +77,7 @@ export function ExpenseCaptureModal({
 }: ExpenseCaptureModalProps) {
   const { business } = useAuth();
   const { pushToast } = useToast();
-  const mileageStorageKey = `collectng_mileage_prefs_${business?.uuid ?? 'default'}`;
+  const mileageStorageKey = `tynbook_mileage_prefs_${business?.uuid ?? 'default'}`;
 
   const [tab, setTab] = useState<CaptureTab>('record');
   const [submitting, setSubmitting] = useState(false);

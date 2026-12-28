@@ -9,18 +9,16 @@ import {
   ChevronsUpDown,
   ClipboardList,
   CreditCard,
-  Download,
   FileCheck2,
   FileSpreadsheet,
   FileText,
   FolderKanban,
   FolderLock,
-  History,
   KeyRound,
   LayoutDashboard,
+  LayoutTemplate,
   LifeBuoy,
   LogOut,
-  Mail,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
@@ -110,7 +108,8 @@ const NAV_GROUPS: NavGroup[] = [
       { to: '/quotes', label: 'Quotes & Proformas', icon: FileSpreadsheet, anyPermission: ['quotes.view'] },
       { to: '/recurring', label: 'Recurring Invoices', icon: Repeat, anyPermission: ['invoices.view'], minPlan: 'business' },
       { to: '/sales-orders', label: 'Sales Orders', icon: ShoppingBag, anyPermission: ['orders.view'], moduleKey: 'sales_orders', minPlan: 'business' },
-      { to: '/chasers', label: 'Chaser Dispatches', icon: BellRing, anyPermission: ['templates.view'] },
+      { to: '/templates', label: 'Document Templates', icon: LayoutTemplate, anyPermission: ['templates.view'] },
+      { to: '/chasers', label: 'Payment Reminders', icon: BellRing, anyPermission: ['templates.view'] },
     ],
   },
   {
@@ -204,13 +203,7 @@ const NAV_GROUPS: NavGroup[] = [
       { to: '/settings', label: 'Workspace Settings', icon: Settings, anyPermission: ['settings.view', 'settings.edit', 'settings.manage'] },
       { to: '/team', label: 'Team & Roles', icon: UsersRound, anyPermission: ['team.view', 'team.manage'] },
       { to: '/billing', label: 'Billing & Plans', icon: CreditCard, anyPermission: ['billing.view', 'billing.manage'], matchPrefixes: ['/billing', '/team-billing'] },
-      { to: '/emails', label: 'Email System', icon: Mail, anyPermission: ['templates.view', 'settings.view', 'settings.manage'] },
       { to: '/integrations', label: 'Integrations', icon: Plug, anyPermission: ['integrations.view', 'integrations.manage', 'settings.view', 'settings.manage'] },
-      { to: '/audit-logs', label: 'Audit & Activity', icon: History, anyPermission: ['settings.view', 'team.view', 'reports.view'], minPlan: 'enterprise' },
-      { to: '/data-ownership', label: 'Exports & Ownership', icon: Download, anyPermission: ['settings.view', 'reports.export', 'settings.manage'] },
-      { to: '/onboarding', label: 'Setup Guide', icon: Sparkles, anyPermission: ['settings.edit', 'settings.manage'] },
-      { to: '/support', label: 'Support Desk', icon: LifeBuoy },
-      { to: '/account', label: 'My Account', icon: Users },
     ],
   },
 ];
@@ -241,8 +234,8 @@ function getRouteMeta(pathname: string): { title: string; subtitle: string } {
   if (pathname.startsWith('/payroll')) return { title: 'Payroll', subtitle: 'Nigerian PAYE, pension & monthly salary runs' };
   if (pathname.startsWith('/operations')) return { title: 'Workforce & Operations', subtitle: 'Departments, projects, tasks, approvals & calendar' };
   if (pathname.startsWith('/approvals')) return { title: 'Approval Workflows', subtitle: 'Multi-stage sign-off policies & maker-checker queue' };
-  if (pathname.startsWith('/audit-logs')) return { title: 'Audit Logs', subtitle: 'Who changed what, when, and exact field diffs' };
-  if (pathname.startsWith('/data-ownership')) return { title: 'Exports & Ownership', subtitle: 'CSV/ZIP portability, retention & closure policy' };
+  if (pathname.startsWith('/audit-logs')) return { title: 'Activity History', subtitle: 'Who changed what, when, and exact field diffs' };
+  if (pathname.startsWith('/data-ownership')) return { title: 'Export Data', subtitle: 'CSV/ZIP downloads, retention & closure policy' };
   if (pathname.startsWith('/documents')) return { title: 'Document Vault', subtitle: 'Encrypted tenant file repository' };
   if (pathname.startsWith('/workflows')) return { title: 'Automation Workflows', subtitle: 'Trigger-condition-action business automation' };
   if (pathname.startsWith('/support')) return { title: 'Support Desk', subtitle: 'Platform assistance & tickets' };
@@ -255,16 +248,16 @@ function getRouteMeta(pathname: string): { title: string; subtitle: string } {
   if (pathname.startsWith('/payments')) return { title: 'Payments', subtitle: 'Bank transfer verification & Paystack' };
   if (pathname.startsWith('/reports')) return { title: 'Reports', subtitle: 'Aging, VAT/WHT & cashflow analytics' };
   if (pathname.startsWith('/templates')) {
-    return { title: 'Settings', subtitle: 'Document templates & branding' };
+    return { title: 'Document Templates', subtitle: 'Branded PDF layouts for invoices, receipts & quotes' };
   }
   if (pathname.startsWith('/chasers')) {
-    return { title: 'Recent Chaser Dispatches', subtitle: 'Payment reminder dispatches & delivery logs' };
+    return { title: 'Payment Reminders', subtitle: 'Automated overdue & due-date reminders' };
   }
   if (pathname.startsWith('/team-billing')) return { title: 'Billing & Team', subtitle: 'Subscription & access control' };
   if (pathname.startsWith('/team')) return { title: 'Team Management', subtitle: 'Roles, members & security audit' };
   if (pathname.startsWith('/billing')) return { title: 'Billing & Plans', subtitle: 'Usage, Paystack & subscription ledger' };
   if (pathname.startsWith('/integrations')) return { title: 'Integrations', subtitle: 'Payment gateways, messaging & tax connectors' };
-  if (pathname.startsWith('/emails')) return { title: 'Email System', subtitle: 'DB-backed email templates & delivery logs' };
+  if (pathname.startsWith('/emails')) return { title: 'Emails & Alerts', subtitle: 'Email templates, client messages & sent history' };
   if (pathname.startsWith('/settings')) return { title: 'Settings', subtitle: 'Organization profile & branding' };
   if (pathname.startsWith('/account')) return { title: 'My Account', subtitle: 'Personal profile, password & active sessions' };
   return { title: 'TynBook', subtitle: 'Workspace' };
@@ -284,7 +277,7 @@ export function AppShell() {
   const [groupToggles, setGroupToggles] = useState<Record<string, boolean>>({});
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
     try {
-      return localStorage.getItem('collectng_sidebar_collapsed') === '1';
+      return localStorage.getItem('tynbook_sidebar_collapsed') === '1';
     } catch {
       return false;
     }
@@ -294,7 +287,7 @@ export function AppShell() {
     setSidebarCollapsed((prev) => {
       const next = !prev;
       try {
-        localStorage.setItem('collectng_sidebar_collapsed', next ? '1' : '0');
+        localStorage.setItem('tynbook_sidebar_collapsed', next ? '1' : '0');
       } catch {
         // Ignore storage errors
       }
@@ -309,6 +302,8 @@ export function AppShell() {
   const profileMenuRef = useRef<HTMLDivElement>(null);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [focusModalOpen, setFocusModalOpen] = useState(false);
+  const [cmdPaletteOpen, setCmdPaletteOpen] = useState(false);
+  const [cmdQuery, setCmdQuery] = useState('');
   const featureFlags = useFeatureFlags();
   const drawerId = useId();
 
@@ -356,6 +351,12 @@ export function AppShell() {
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCmdQuery('');
+        setCmdPaletteOpen((v) => !v);
+        return;
+      }
       if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
       const target = e.target as HTMLElement | null;
       if (
@@ -499,9 +500,14 @@ export function AppShell() {
               onClick={() => isDrawer && setDrawerOpen(false)}
               className="flex items-center gap-2.5"
             >
-              <BrandMark size="md" tone="quiet" />
-              {!collapsed && (
-                <span className="text-[15px] font-bold tracking-tight text-[#101828]">TynBook</span>
+              {collapsed ? (
+                <BrandMark size="md" tone="quiet" />
+              ) : (
+                <img
+                  src="/images/tynbook-logo.png"
+                  alt="TynBook"
+                  className="h-7 w-auto object-contain"
+                />
               )}
             </Link>
             {isDrawer ? (
@@ -540,7 +546,7 @@ export function AppShell() {
                 if (collapsed) {
                   setSidebarCollapsed(false);
                   try {
-                    localStorage.setItem('collectng_sidebar_collapsed', '0');
+                    localStorage.setItem('tynbook_sidebar_collapsed', '0');
                   } catch {
                     // Ignore storage errors
                   }
@@ -673,7 +679,7 @@ export function AppShell() {
                         collapsed ? 'justify-center px-2' : 'gap-2.5 px-2.5'
                       } ${
                         isActive
-                          ? 'bg-[#EAF6EF] font-semibold text-[#0B5D38]'
+                          ? 'bg-[#EAF6EF] font-semibold text-[#0B5D38] ring-1 ring-[#0B5D38]/20 shadow-[0_1px_2px_rgba(11,93,56,0.06)]'
                           : 'font-medium text-[#344054] hover:bg-[#F2F4F7] hover:text-[#101828]'
                       }`
                     }
@@ -779,7 +785,7 @@ export function AppShell() {
                               collapsed ? 'justify-center p-2' : 'justify-between gap-2 px-2.5 py-1.5'
                             } ${
                               active
-                                ? 'bg-[#EAF6EF] font-semibold text-[#0B5D38]'
+                                ? 'bg-[#EAF6EF] font-semibold text-[#0B5D38] ring-1 ring-[#0B5D38]/20 shadow-[0_1px_2px_rgba(11,93,56,0.06)]'
                                 : 'font-medium text-[#344054] hover:bg-[#F2F4F7] hover:text-[#101828]'
                             }`;
                           }}
@@ -841,8 +847,31 @@ export function AppShell() {
           )}
         </nav>
 
-        {/* Bottom Sign out */}
-        <div className={`shrink-0 border-t border-[#EAECF0] ${collapsed ? 'p-2' : 'p-3'}`}>
+        {/* Bottom Support & Sign out */}
+        <div className={`shrink-0 space-y-1 border-t border-[#EAECF0] ${collapsed ? 'p-2' : 'p-3'}`}>
+          <NavLink
+            to={orgPath(activeOrgUuid, '/support')}
+            title="Support"
+            aria-label="Support"
+            onClick={() => isDrawer && setDrawerOpen(false)}
+            className={({ isActive }) =>
+              `flex w-full items-center rounded-lg py-2 text-[13px] transition ${
+                collapsed ? 'justify-center px-2' : 'gap-2.5 px-2.5'
+              } ${
+                isActive
+                  ? 'bg-[#EAF6EF] font-semibold text-[#0B5D38]'
+                  : 'font-medium text-[#475467] hover:bg-[#F2F4F7] hover:text-[#101828]'
+              }`
+            }
+          >
+            {({ isActive }) => (
+              <>
+                <LifeBuoy className={`h-4 w-4 shrink-0 ${isActive ? 'text-[#0B5D38]' : 'text-[#667085]'}`} />
+                {!collapsed && <span>Support</span>}
+              </>
+            )}
+          </NavLink>
+
           <button
             type="button"
             title="Logout"
@@ -906,17 +935,32 @@ export function AppShell() {
               <Menu className="h-4 w-4" />
             </button>
             <div className="min-w-0">
-              <div className="truncate text-[15px] font-semibold tracking-tight text-[#101828]">
+              <div className="truncate text-[15px] font-bold tracking-tight text-[#101828]">
                 {title}
               </div>
-              <div className="hidden truncate text-[11px] text-[#667085] md:block">
+              <div className="hidden truncate text-xs text-[#667085] md:block">
                 {subtitle}
               </div>
             </div>
           </div>
 
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-            <search className="hidden md:block">
+            <button
+              type="button"
+              onClick={() => {
+                setCmdQuery('');
+                setCmdPaletteOpen(true);
+              }}
+              className="hidden items-center gap-2 rounded-full border border-[#D0D5DD] bg-[#F9FAFB] px-3 py-1.5 text-xs font-medium text-[#667085] shadow-[inset_0_1px_2px_rgba(16,24,40,0.04)] transition hover:border-[#0B5D38]/40 hover:bg-white hover:text-[#101828] sm:inline-flex"
+            >
+              <Search className="h-3.5 w-3.5 text-[#667085]" />
+              <span>Quick Jump</span>
+              <kbd className="rounded bg-white px-1.5 py-0.5 text-[10px] font-bold text-[#344054] ring-1 ring-[#EAECF0]">
+                ⌘K
+              </kbd>
+            </button>
+
+            <search className="hidden lg:block">
               <form onSubmit={handleQuickSearch} className="relative">
                 <Search className="pointer-events-none absolute top-2.5 left-3 h-3.5 w-3.5 text-[#667085]" />
                 <input
@@ -926,7 +970,7 @@ export function AppShell() {
                   onChange={(e) => setQuickQuery(e.target.value)}
                   placeholder="Search invoices or clients ( / )"
                   aria-label="Search invoices or clients"
-                  className="w-56 rounded-full border border-[#D0D5DD] bg-white py-1.5 pr-3.5 pl-8 text-xs text-[#101828] placeholder:text-[#98A2B3] transition focus:border-[#0B5D38] focus:outline-none lg:w-72"
+                  className="w-56 rounded-full border border-[#D0D5DD] bg-[#F9FAFB] py-1.5 pr-3.5 pl-8 text-xs text-[#101828] shadow-[inset_0_1px_2px_rgba(16,24,40,0.04)] placeholder:text-[#98A2B3] transition focus:border-[#0B5D38] focus:bg-white focus:ring-2 focus:ring-[#0B5D38]/15 focus:outline-none lg:w-72"
                 />
               </form>
             </search>
@@ -972,7 +1016,7 @@ export function AppShell() {
                       <div className="mt-1.5 flex items-center gap-1.5 text-[10px]">
                         <span className="truncate font-medium text-[#344054]">{business.name}</span>
                         {role && (
-                          <span className="rounded bg-[#C8EE44] px-1.5 py-0.5 font-bold uppercase text-[#1B212D]">
+                          <span className="rounded bg-[#8AE62B] px-1.5 py-0.5 font-bold uppercase text-[#042416]">
                             {role}
                           </span>
                         )}
@@ -1029,6 +1073,28 @@ export function AppShell() {
                         Workspace Focus
                       </button>
                     )}
+
+                    {hasAnyPermission(['settings.edit', 'settings.manage']) && (
+                      <Link
+                        role="menuitem"
+                        to={orgPath(activeOrgUuid, '/onboarding')}
+                        onClick={() => setProfileMenuOpen(false)}
+                        className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-[#344054] transition hover:bg-[#F9FAFB] hover:text-[#101828]"
+                      >
+                        <Sparkles className="h-4 w-4 text-[#667085]" />
+                        Setup Guide
+                      </Link>
+                    )}
+
+                    <Link
+                      role="menuitem"
+                      to={orgPath(activeOrgUuid, '/support')}
+                      onClick={() => setProfileMenuOpen(false)}
+                      className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-[#344054] transition hover:bg-[#F9FAFB] hover:text-[#101828]"
+                    >
+                      <LifeBuoy className="h-4 w-4 text-[#667085]" />
+                      Support Desk
+                    </Link>
                   </div>
 
                   <div className="border-t border-[#EAECF0] pt-1">
@@ -1074,6 +1140,80 @@ export function AppShell() {
         maxWidthClass="max-w-2xl"
       >
         <FocusPicker onUpdated={() => setFocusModalOpen(false)} />
+      </ModalDialog>
+
+      <ModalDialog
+        open={cmdPaletteOpen}
+        onClose={() => setCmdPaletteOpen(false)}
+        title="Quick Jump & Search"
+        subtitle="Navigate to any workspace module or search invoices & clients."
+        maxWidthClass="max-w-lg"
+      >
+        <div className="space-y-3">
+          <div className="relative">
+            <Search className="pointer-events-none absolute top-3 left-3.5 h-4 w-4 text-[#667085]" />
+            <input
+              type="search"
+              autoFocus
+              value={cmdQuery}
+              onChange={(e) => setCmdQuery(e.target.value)}
+              placeholder="Type a page, action, or invoice search..."
+              className="w-full rounded-xl border border-[#D0D5DD] bg-[#F9FAFB] py-2.5 pr-4 pl-10 text-sm text-[#101828] placeholder:text-[#98A2B3] focus:border-[#0B5D38] focus:bg-white focus:ring-2 focus:ring-[#0B5D38]/15 focus:outline-none"
+            />
+          </div>
+
+          <div className="max-h-72 space-y-1 overflow-y-auto">
+            {[
+              { label: 'Create New Invoice', path: '/invoices/new', tag: 'Action' },
+              { label: 'Create New Quotation', path: '/quotes/new', tag: 'Action' },
+              { label: 'Dashboard Overview', path: '/', tag: 'Workspace' },
+              { label: 'Invoices Ledger', path: '/invoices', tag: 'Sales & Billing' },
+              { label: 'Quotes & Proformas', path: '/quotes', tag: 'Sales & Billing' },
+              { label: 'Customers Directory', path: '/customers', tag: 'CRM' },
+              { label: 'Payments & Transfers', path: '/payments', tag: 'Collections' },
+              { label: 'Official Receipts', path: '/receipts', tag: 'Collections' },
+              { label: 'Debtor Ledger', path: '/debtors', tag: 'Collections' },
+              { label: 'Reports & Tax Summaries', path: '/reports', tag: 'Finance' },
+              { label: 'Workspace Settings', path: '/settings', tag: 'System' },
+            ]
+              .filter(
+                (item) =>
+                  isRouteFeatureEnabled(item.path, featureFlags) &&
+                  item.label.toLowerCase().includes(cmdQuery.trim().toLowerCase()),
+              )
+              .map((item) => (
+                <button
+                  key={item.path}
+                  type="button"
+                  onClick={() => {
+                    setCmdPaletteOpen(false);
+                    navigate(orgPath(activeOrgUuid, item.path));
+                  }}
+                  className="flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-left text-sm font-medium text-[#101828] transition hover:bg-[#EAF6EF] hover:text-[#0B5D38]"
+                >
+                  <span>{item.label}</span>
+                  <span className="rounded-full bg-[#F2F4F7] px-2.5 py-0.5 text-[11px] font-semibold text-[#52635A]">
+                    {item.tag}
+                  </span>
+                </button>
+              ))}
+
+            {cmdQuery.trim() !== '' && (
+              <button
+                type="button"
+                onClick={() => {
+                  const q = cmdQuery.trim();
+                  setCmdPaletteOpen(false);
+                  navigate(orgPath(activeOrgUuid, `/invoices?search=${encodeURIComponent(q)}`));
+                }}
+                className="flex w-full items-center justify-between rounded-xl border border-[#CDE7D8] bg-[#F4FBF7] px-3.5 py-2.5 text-left text-sm font-semibold text-[#0B5D38] transition hover:bg-[#E7F5ED]"
+              >
+                <span>Search invoices for “{cmdQuery.trim()}”</span>
+                <span className="text-xs font-bold">Enter ↵</span>
+              </button>
+            )}
+          </div>
+        </div>
       </ModalDialog>
 
       <UpgradeModal

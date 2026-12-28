@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { EmptyState } from '../components/EmptyState';
 import { ModalDialog } from '../components/ModalDialog';
 import { PageHeader } from '../components/PageHeader';
 import {
@@ -156,14 +157,14 @@ const TASK_STATUS_LABEL: Record<TaskStatus, string> = {
 };
 
 const TASK_STATUS_STYLE: Record<TaskStatus, string> = {
-  todo: 'bg-[#F8F9FA] text-[#4B5563] border-[#EBECEE]',
+  todo: 'bg-[#F9FAFB] text-[#4B5563] border-[#EAECF0]',
   in_progress: 'bg-sky-50 text-sky-700 border-sky-200',
   review: 'bg-amber-50 text-amber-700 border-amber-200',
   done: 'bg-emerald-50 text-emerald-700 border-emerald-200',
 };
 
 const PRIORITY_STYLE: Record<string, string> = {
-  low: 'bg-[#F8F9FA] text-[#6B7280] border-[#EBECEE]',
+  low: 'bg-[#F9FAFB] text-[#667085] border-[#EAECF0]',
   medium: 'bg-sky-50 text-sky-700 border-sky-200',
   high: 'bg-amber-50 text-amber-700 border-amber-200',
   urgent: 'bg-rose-50 text-rose-700 border-rose-200',
@@ -667,8 +668,68 @@ export function OperationsPage() {
 
   if (loading) {
     return (
-      <div className="py-16 text-center text-sm text-[#787D86]">
-        Loading operations, workforce, and calendar...
+      <div className="space-y-6" aria-busy="true" aria-label="Loading operations workspace">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-2">
+            <div className="h-7 w-60 animate-pulse rounded-lg bg-[#F2F4F7]" />
+            <div className="h-4 w-96 max-w-full animate-pulse rounded bg-[#F2F4F7]" />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <div className="h-9 w-36 animate-pulse rounded-lg bg-[#F2F4F7]" />
+            <div className="h-9 w-36 animate-pulse rounded-lg bg-[#F2F4F7]" />
+            <div className="h-9 w-28 animate-pulse rounded-lg bg-[#F2F4F7]" />
+            <div className="h-9 w-28 animate-pulse rounded-lg bg-[#F2F4F7]" />
+          </div>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, idx) => (
+            <div key={idx} className={`${CARD_CLASS} space-y-3 p-5`}>
+              <div className="flex items-center justify-between">
+                <div className="h-3.5 w-28 animate-pulse rounded bg-[#F2F4F7]" />
+                <div className="h-4 w-4 animate-pulse rounded bg-[#F2F4F7]" />
+              </div>
+              <div className="h-7 w-16 animate-pulse rounded bg-[#F2F4F7]" />
+              <div className="h-3 w-32 animate-pulse rounded bg-[#F2F4F7]" />
+            </div>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap gap-2 border-b border-[#EAECF0] pb-3">
+          {Array.from({ length: 4 }).map((_, idx) => (
+            <div key={idx} className="h-9 w-36 animate-pulse rounded-lg bg-[#F2F4F7]" />
+          ))}
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {Array.from({ length: 3 }).map((_, idx) => (
+            <div key={idx} className={`${CARD_CLASS} space-y-3 p-5`}>
+              <div className="flex items-start justify-between gap-2">
+                <div className="h-4 w-36 animate-pulse rounded bg-[#F2F4F7]" />
+                <div className="h-5 w-16 animate-pulse rounded-full bg-[#F2F4F7]" />
+              </div>
+              <div className="h-3 w-full animate-pulse rounded bg-[#F2F4F7]" />
+              <div className="flex items-center justify-between border-t border-[#EAECF0] pt-3">
+                <div className="h-3 w-20 animate-pulse rounded bg-[#F2F4F7]" />
+                <div className="h-3.5 w-24 animate-pulse rounded bg-[#F2F4F7]" />
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className={`${CARD_CLASS} overflow-hidden`}>
+          <div className="divide-y divide-[#EAECF0] px-4">
+            {Array.from({ length: 5 }).map((_, idx) => (
+              <div key={idx} className="flex items-center justify-between gap-4 py-3.5">
+                <div className="h-4 w-44 animate-pulse rounded bg-[#F2F4F7]" />
+                <div className="h-3.5 w-24 animate-pulse rounded bg-[#F2F4F7]" />
+                <div className="h-3.5 w-24 animate-pulse rounded bg-[#F2F4F7]" />
+                <div className="h-5 w-16 animate-pulse rounded-full bg-[#F2F4F7]" />
+                <div className="h-7 w-28 animate-pulse rounded-lg bg-[#F2F4F7]" />
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     );
   }
@@ -682,17 +743,17 @@ export function OperationsPage() {
         />
         <div className={`${CARD_CLASS} mx-auto max-w-2xl p-8`}>
           <div className="flex flex-col items-start gap-4 sm:flex-row">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#EBECEE] bg-[#F8F9FA] text-[#1B212D]">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#EAECF0] bg-[#F9FAFB] text-[#101828]">
               <FolderKanban className="h-6 w-6" />
             </div>
             <div className="space-y-2">
               <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">
                 <ShieldAlert className="h-3.5 w-3.5" /> Module Disabled
               </div>
-              <h2 className="text-lg font-bold text-[#1B212D]">
+              <h2 className="text-lg font-bold text-[#101828]">
                 Business Operations module is disabled
               </h2>
-              <p className="text-sm text-[#6B7280]">
+              <p className="text-sm text-[#667085]">
                 Enable Business Operations to manage projects, assign team tasks, review internal
                 approvals, and coordinate company announcements.
               </p>
@@ -707,7 +768,7 @@ export function OperationsPage() {
                   {enablingModule ? 'Enabling...' : 'Enable Operations Module'}
                 </button>
                 <Link to={orgPath(business?.uuid, '/settings')} className={BTN_SECONDARY}>
-                  <Settings className="h-4 w-4 text-[#787D86]" /> Settings
+                  <Settings className="h-4 w-4 text-[#667085]" /> Settings
                 </Link>
               </div>
             </div>
@@ -738,7 +799,7 @@ export function OperationsPage() {
               }}
               className={BTN_SECONDARY}
             >
-              <Megaphone className="h-4 w-4 text-[#787D86]" /> Post Announcement
+              <Megaphone className="h-4 w-4 text-[#667085]" /> Post Announcement
             </button>
             <button
               type="button"
@@ -747,7 +808,7 @@ export function OperationsPage() {
               }}
               className={BTN_SECONDARY}
             >
-              <ClipboardCheck className="h-4 w-4 text-[#787D86]" /> Request Approval
+              <ClipboardCheck className="h-4 w-4 text-[#667085]" /> Request Approval
             </button>
             <button
               type="button"
@@ -774,27 +835,27 @@ export function OperationsPage() {
       {/* KPI Row */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className={`${CARD_CLASS} p-5`}>
-          <div className="flex items-center justify-between text-xs font-medium text-[#787D86]">
+          <div className="flex items-center justify-between text-xs font-medium text-[#667085]">
             <span>Active Projects</span>
-            <FolderKanban className="h-4 w-4 text-[#787D86]" />
+            <FolderKanban className="h-4 w-4 text-[#667085]" />
           </div>
-          <div className="mt-2.5 text-2xl font-bold text-[#1B212D] tabular-nums">
+          <div className="mt-2.5 text-2xl font-bold text-[#101828] tabular-nums">
             {summary?.active_projects_count ?? 0}
           </div>
-          <div className="mt-1 text-xs text-[#787D86] tabular-nums">
+          <div className="mt-1 text-xs text-[#667085] tabular-nums">
             {projects.length} total project(s)
           </div>
         </div>
 
         <div className={`${CARD_CLASS} p-5`}>
-          <div className="flex items-center justify-between text-xs font-medium text-[#787D86]">
+          <div className="flex items-center justify-between text-xs font-medium text-[#667085]">
             <span>Open Tasks</span>
-            <Briefcase className="h-4 w-4 text-[#787D86]" />
+            <Briefcase className="h-4 w-4 text-[#667085]" />
           </div>
-          <div className="mt-2.5 text-2xl font-bold text-[#1B212D] tabular-nums">
+          <div className="mt-2.5 text-2xl font-bold text-[#101828] tabular-nums">
             {summary?.open_tasks_count ?? 0}
           </div>
-          <div className="mt-1 text-xs text-[#787D86] tabular-nums">
+          <div className="mt-1 text-xs text-[#667085] tabular-nums">
             {summary?.my_open_tasks_count ?? 0} assigned to you
           </div>
         </div>
@@ -807,25 +868,25 @@ export function OperationsPage() {
           <div className="mt-2.5 text-2xl font-bold text-amber-700 tabular-nums">
             {summary?.pending_approvals_count ?? 0}
           </div>
-          <div className="mt-1 text-xs text-[#787D86]">Awaiting reviewer sign-off</div>
+          <div className="mt-1 text-xs text-[#667085]">Awaiting reviewer sign-off</div>
         </div>
 
         <div className={`${CARD_CLASS} p-5`}>
-          <div className="flex items-center justify-between text-xs font-medium text-[#787D86]">
+          <div className="flex items-center justify-between text-xs font-medium text-[#667085]">
             <span>Workforce &amp; Depts</span>
-            <Users className="h-4 w-4 text-[#787D86]" />
+            <Users className="h-4 w-4 text-[#667085]" />
           </div>
-          <div className="mt-2.5 text-2xl font-bold text-[#1B212D] tabular-nums">
+          <div className="mt-2.5 text-2xl font-bold text-[#101828] tabular-nums">
             {employees.length}
           </div>
-          <div className="mt-1 text-xs text-[#787D86] tabular-nums">
+          <div className="mt-1 text-xs text-[#667085] tabular-nums">
             Across {summary?.departments_count ?? 0} department(s)
           </div>
         </div>
       </div>
 
       {/* Tab Bar */}
-      <div className="flex flex-wrap gap-2 border-b border-[#EBECEE] pb-3">
+      <div className="flex flex-wrap gap-2 border-b border-[#EAECF0] pb-3">
         {(
           [
             { id: 'projects_tasks', label: 'Projects & Tasks' },
@@ -840,8 +901,8 @@ export function OperationsPage() {
             onClick={() => setActiveTab(tab.id)}
             className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
               activeTab === tab.id
-                ? 'bg-[#C8EE44] text-[#1B212D]'
-                : 'bg-[#F8F9FA] text-[#6B7280] hover:bg-[#EFF0F2] hover:text-[#1B212D]'
+                ? 'bg-[#0B5D38] text-white'
+                : 'bg-[#F9FAFB] text-[#667085] hover:bg-[#EAECF0] hover:text-[#101828]'
             }`}
           >
             {tab.label}
@@ -855,18 +916,32 @@ export function OperationsPage() {
           {/* Projects Cards */}
           <div>
             <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-[#1B212D]">Projects</h2>
+              <h2 className="text-sm font-semibold text-[#101828]">Projects</h2>
               <button
                 type="button"
                 onClick={() => setShowProjectModal(true)}
-                className="text-xs font-semibold text-[#1E7E45] hover:underline"
+                className="text-xs font-semibold text-[#0B5D38] hover:underline"
               >
                 + Add Project
               </button>
             </div>
             {projects.length === 0 ? (
-              <div className={`${CARD_CLASS} p-6 text-center text-sm text-[#787D86]`}>
-                No projects yet. Create a project to organize deliverables and budgets.
+              <div className={CARD_CLASS}>
+                <EmptyState
+                  compact
+                  icon={FolderKanban}
+                  title="No projects yet"
+                  description="Create a project to organize deliverables, team tasks, and budgets."
+                  action={
+                    <button
+                      type="button"
+                      onClick={() => setShowProjectModal(true)}
+                      className={BTN_PRIMARY}
+                    >
+                      <Plus className="h-4 w-4" /> New Project
+                    </button>
+                  }
+                />
               </div>
             ) : (
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -874,23 +949,23 @@ export function OperationsPage() {
                   <div key={proj.id} className={`${CARD_CLASS} p-5`}>
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <h3 className="text-sm font-bold text-[#1B212D]">{proj.name}</h3>
+                        <h3 className="text-sm font-bold text-[#101828]">{proj.name}</h3>
                         {proj.code && (
-                          <div className="font-mono text-[11px] text-[#787D86]">{proj.code}</div>
+                          <div className="font-mono text-[11px] text-[#667085]">{proj.code}</div>
                         )}
                       </div>
-                      <span className="rounded-full border border-[#EBECEE] bg-[#F8F9FA] px-2.5 py-0.5 text-[11px] font-semibold capitalize text-[#4B5563]">
+                      <span className="rounded-full border border-[#EAECF0] bg-[#F9FAFB] px-2.5 py-0.5 text-[11px] font-semibold capitalize text-[#4B5563]">
                         {proj.status.replace(/_/g, ' ')}
                       </span>
                     </div>
                     {proj.description && (
-                      <p className="mt-2 line-clamp-2 text-xs text-[#6B7280]">{proj.description}</p>
+                      <p className="mt-2 line-clamp-2 text-xs text-[#667085]">{proj.description}</p>
                     )}
-                    <div className="mt-4 flex items-center justify-between border-t border-[#EBECEE] pt-3 text-xs">
-                      <span className="text-[#787D86] tabular-nums">
+                    <div className="mt-4 flex items-center justify-between border-t border-[#EAECF0] pt-3 text-xs">
+                      <span className="text-[#667085] tabular-nums">
                         {proj.tasks_count ?? 0} task(s)
                       </span>
-                      <span className="font-semibold text-[#1B212D] tabular-nums">
+                      <span className="font-semibold text-[#101828] tabular-nums">
                         {formatNaira(proj.budget_kobo)}
                       </span>
                     </div>
@@ -942,10 +1017,10 @@ export function OperationsPage() {
               </div>
             </div>
 
-            <div className="overflow-hidden rounded-xl border border-[#EBECEE] bg-white">
+            <div className="overflow-hidden rounded-xl border border-[#EAECF0] bg-white">
               <div tabIndex={0} role="region" aria-label="Operational tasks" className="overflow-x-auto">
                 <table className="w-full min-w-[760px] text-left text-sm">
-                  <thead className="border-b border-[#EBECEE] bg-[#F8F9FA] text-xs font-semibold uppercase tracking-wide text-[#787D86]">
+                  <thead className="border-b border-[#EAECF0] bg-[#F9FAFB] text-[11px] font-medium uppercase tracking-wider text-[#667085]">
                     <tr>
                       <th className="px-4 py-3">Task</th>
                       <th className="px-4 py-3">Project</th>
@@ -956,22 +1031,37 @@ export function OperationsPage() {
                       <th className="px-4 py-3 text-right">Advance Status</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#EBECEE]">
+                  <tbody className="divide-y divide-[#EAECF0]">
                     {tasks.length === 0 ? (
                       <tr>
-                        <td colSpan={7} className="px-4 py-10 text-center text-sm text-[#787D86]">
-                          No tasks found. Click &ldquo;New Task&rdquo; to assign work.
+                        <td colSpan={7}>
+                          <EmptyState
+                            compact
+                            icon={Briefcase}
+                            tone="neutral"
+                            title="No tasks found"
+                            description="Assign a new operational task or adjust your status and project filters."
+                            action={
+                              <button
+                                type="button"
+                                onClick={() => setShowTaskModal(true)}
+                                className={BTN_PRIMARY}
+                              >
+                                <Plus className="h-4 w-4" /> New Task
+                              </button>
+                            }
+                          />
                         </td>
                       </tr>
                     ) : (
                       tasks.map((task) => {
                         const nextStatus = NEXT_TASK_STATUS[task.status];
                         return (
-                          <tr key={task.id} className="hover:bg-[#FAFAFA]">
+                          <tr key={task.id} className="hover:bg-[#F9FAFB]">
                             <td className="px-4 py-3">
-                              <div className="font-semibold text-[#1B212D]">{task.title}</div>
+                              <div className="font-semibold text-[#101828]">{task.title}</div>
                               {task.description && (
-                                <div className="line-clamp-1 text-xs text-[#787D86]">
+                                <div className="line-clamp-1 text-xs text-[#667085]">
                                   {task.description}
                                 </div>
                               )}
@@ -993,7 +1083,7 @@ export function OperationsPage() {
                                 {task.priority}
                               </span>
                             </td>
-                            <td className="px-4 py-3 text-xs text-[#6B7280] tabular-nums">
+                            <td className="px-4 py-3 text-xs text-[#667085] tabular-nums">
                               {formatDate(task.due_date)}
                             </td>
                             <td className="px-4 py-3">
@@ -1010,7 +1100,7 @@ export function OperationsPage() {
                                 type="button"
                                 disabled={busyTaskId === task.id}
                                 onClick={() => handleCycleTaskStatus(task)}
-                                className="rounded-lg border border-[#E5E7EB] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#1B212D] hover:bg-[#F8F9FA] disabled:opacity-50"
+                                className="rounded-lg border border-[#D0D5DD] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#101828] hover:bg-[#F9FAFB] disabled:opacity-50"
                               >
                                 {busyTaskId === task.id
                                   ? 'Updating...'
@@ -1058,10 +1148,10 @@ export function OperationsPage() {
             </button>
           </div>
 
-          <div className="overflow-hidden rounded-xl border border-[#EBECEE] bg-white">
+          <div className="overflow-hidden rounded-xl border border-[#EAECF0] bg-white">
             <div tabIndex={0} role="region" aria-label="Approvals inbox" className="overflow-x-auto">
               <table className="w-full min-w-[760px] text-left text-sm">
-                <thead className="border-b border-[#EBECEE] bg-[#F8F9FA] text-xs font-semibold uppercase tracking-wide text-[#787D86]">
+                <thead className="border-b border-[#EAECF0] bg-[#F9FAFB] text-[11px] font-medium uppercase tracking-wider text-[#667085]">
                   <tr>
                     <th className="px-4 py-3">Request</th>
                     <th className="px-4 py-3">Subject</th>
@@ -1071,20 +1161,35 @@ export function OperationsPage() {
                     <th className="px-4 py-3 text-right">Decision</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#EBECEE]">
+                <tbody className="divide-y divide-[#EAECF0]">
                   {approvals.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="px-4 py-10 text-center text-sm text-[#787D86]">
-                        No approval requests match this filter.
+                      <td colSpan={6}>
+                        <EmptyState
+                          compact
+                          icon={ClipboardCheck}
+                          tone="neutral"
+                          title="No approval requests match this filter"
+                          description="Submit a spend or operational request for review, or switch the status filter."
+                          action={
+                            <button
+                              type="button"
+                              onClick={() => setShowApprovalModal(true)}
+                              className={BTN_PRIMARY}
+                            >
+                              <Plus className="h-4 w-4" /> Submit Approval Request
+                            </button>
+                          }
+                        />
                       </td>
                     </tr>
                   ) : (
                     approvals.map((item) => (
-                      <tr key={item.id} className="hover:bg-[#FAFAFA]">
+                      <tr key={item.id} className="hover:bg-[#F9FAFB]">
                         <td className="px-4 py-3">
-                          <div className="font-semibold text-[#1B212D]">{item.title}</div>
+                          <div className="font-semibold text-[#101828]">{item.title}</div>
                           {item.description && (
-                            <div className="text-xs text-[#787D86]">{item.description}</div>
+                            <div className="text-xs text-[#667085]">{item.description}</div>
                           )}
                         </td>
                         <td className="px-4 py-3 font-mono text-xs text-[#4B5563]">
@@ -1094,11 +1199,11 @@ export function OperationsPage() {
                           <div>
                             {employeeNameMap.get(item.requested_by) ?? `User #${item.requested_by}`}
                           </div>
-                          <div className="text-[#787D86] tabular-nums">
+                          <div className="text-[#667085] tabular-nums">
                             {formatDate(item.created_at)}
                           </div>
                         </td>
-                        <td className="px-4 py-3 text-right font-semibold text-[#1B212D] tabular-nums">
+                        <td className="px-4 py-3 text-right font-semibold text-[#101828] tabular-nums">
                           {item.amount_kobo > 0 ? formatNaira(item.amount_kobo) : '—'}
                         </td>
                         <td className="px-4 py-3">
@@ -1110,7 +1215,7 @@ export function OperationsPage() {
                             {item.status}
                           </span>
                           {item.decision_note && (
-                            <div className="mt-1 text-[11px] text-[#6B7280]">
+                            <div className="mt-1 text-[11px] text-[#667085]">
                               {item.decision_note}
                             </div>
                           )}
@@ -1124,7 +1229,7 @@ export function OperationsPage() {
                                   setDecisionNote('');
                                   setDecideTarget({ approval: item, decision: 'approved' });
                                 }}
-                                className="inline-flex items-center gap-1 rounded-lg bg-[#F1FBEF] px-2.5 py-1.5 text-xs font-semibold text-[#1E7E45] hover:bg-[#E2F6DE]"
+                                className="inline-flex items-center gap-1 rounded-lg bg-[#F4FBF7] px-2.5 py-1.5 text-xs font-semibold text-[#067647] hover:bg-[#E2F6DE]"
                               >
                                 <CheckCircle2 className="h-3.5 w-3.5" /> Approve
                               </button>
@@ -1140,7 +1245,7 @@ export function OperationsPage() {
                               </button>
                             </div>
                           ) : (
-                            <span className="text-xs text-[#787D86] tabular-nums">
+                            <span className="text-xs text-[#667085] tabular-nums">
                               {formatDate(item.reviewed_at)}
                             </span>
                           )}
@@ -1159,51 +1264,66 @@ export function OperationsPage() {
       {activeTab === 'workforce' && (
         <div className="space-y-6">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-[#1B212D]">Departments</h2>
+            <h2 className="text-sm font-semibold text-[#101828]">Departments</h2>
             <button
               type="button"
               onClick={() => setShowDeptModal(true)}
               className={BTN_SECONDARY}
             >
-              <Plus className="h-4 w-4 text-[#787D86]" /> New Department
+              <Plus className="h-4 w-4 text-[#667085]" /> New Department
             </button>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {departments.length === 0 ? (
-              <div className={`${CARD_CLASS} col-span-full p-6 text-center text-sm text-[#787D86]`}>
-                No departments defined yet.
+              <div className={`${CARD_CLASS} col-span-full`}>
+                <EmptyState
+                  compact
+                  icon={Users}
+                  tone="neutral"
+                  title="No departments defined yet"
+                  description="Organize your workforce into functional teams with dedicated leads."
+                  action={
+                    <button
+                      type="button"
+                      onClick={() => setShowDeptModal(true)}
+                      className={BTN_SECONDARY}
+                    >
+                      <Plus className="h-4 w-4 text-[#667085]" /> New Department
+                    </button>
+                  }
+                />
               </div>
             ) : (
               departments.map((dept) => (
                 <div key={dept.id} className={`${CARD_CLASS} p-5`}>
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <h3 className="text-sm font-bold text-[#1B212D]">{dept.name}</h3>
-                      <div className="font-mono text-xs text-[#787D86]">{dept.code}</div>
+                      <h3 className="text-sm font-bold text-[#101828]">{dept.name}</h3>
+                      <div className="font-mono text-xs text-[#667085]">{dept.code}</div>
                     </div>
-                    <span className="rounded-full bg-[#F8F9FA] px-2.5 py-0.5 text-xs font-semibold text-[#1B212D] tabular-nums">
+                    <span className="rounded-full bg-[#F9FAFB] px-2.5 py-0.5 text-xs font-semibold text-[#101828] tabular-nums">
                       {dept.employees_count ?? 0} staff
                     </span>
                   </div>
                   {dept.description && (
-                    <p className="mt-2 text-xs text-[#6B7280]">{dept.description}</p>
+                    <p className="mt-2 text-xs text-[#667085]">{dept.description}</p>
                   )}
-                  <div className="mt-3 border-t border-[#EBECEE] pt-2.5 text-xs text-[#787D86]">
-                    Lead: <span className="font-medium text-[#1B212D]">{dept.manager?.name ?? 'Unassigned'}</span>
+                  <div className="mt-3 border-t border-[#EAECF0] pt-2.5 text-xs text-[#667085]">
+                    Lead: <span className="font-medium text-[#101828]">{dept.manager?.name ?? 'Unassigned'}</span>
                   </div>
                 </div>
               ))
             )}
           </div>
 
-          <div className="overflow-hidden rounded-xl border border-[#EBECEE] bg-white">
-            <div className="border-b border-[#EBECEE] px-5 py-3.5">
-              <h2 className="text-sm font-semibold text-[#1B212D]">Employee Directory</h2>
+          <div className="overflow-hidden rounded-xl border border-[#EAECF0] bg-white">
+            <div className="border-b border-[#EAECF0] px-5 py-3.5">
+              <h2 className="text-sm font-semibold text-[#101828]">Employee Directory</h2>
             </div>
             <div tabIndex={0} role="region" aria-label="Employee directory" className="overflow-x-auto">
               <table className="w-full min-w-[780px] text-left text-sm">
-                <thead className="border-b border-[#EBECEE] bg-[#F8F9FA] text-xs font-semibold uppercase tracking-wide text-[#787D86]">
+                <thead className="border-b border-[#EAECF0] bg-[#F9FAFB] text-[11px] font-medium uppercase tracking-wider text-[#667085]">
                   <tr>
                     <th className="px-4 py-3">Employee</th>
                     <th className="px-4 py-3">Department</th>
@@ -1213,37 +1333,37 @@ export function OperationsPage() {
                     <th className="px-4 py-3 text-right">Profile</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#EBECEE]">
+                <tbody className="divide-y divide-[#EAECF0]">
                   {employees.map((emp) => (
-                    <tr key={emp.user_id} className="hover:bg-[#FAFAFA]">
+                    <tr key={emp.user_id} className="hover:bg-[#F9FAFB]">
                       <td className="px-4 py-3">
-                        <div className="font-semibold text-[#1B212D]">{emp.name}</div>
-                        <div className="text-xs text-[#787D86]">{emp.email}</div>
+                        <div className="font-semibold text-[#101828]">{emp.name}</div>
+                        <div className="text-xs text-[#667085]">{emp.email}</div>
                       </td>
                       <td className="px-4 py-3 text-xs text-[#4B5563]">
                         {emp.department ? `${emp.department.name} (${emp.department.code})` : '—'}
                       </td>
                       <td className="px-4 py-3 text-xs">
-                        <div className="font-medium text-[#1B212D]">{emp.job_title || emp.role}</div>
+                        <div className="font-medium text-[#101828]">{emp.job_title || emp.role}</div>
                         {emp.employee_code && (
-                          <div className="font-mono text-[#787D86]">{emp.employee_code}</div>
+                          <div className="font-mono text-[#667085]">{emp.employee_code}</div>
                         )}
                       </td>
                       <td className="px-4 py-3">
-                        <span className="rounded-full border border-[#EBECEE] bg-[#F8F9FA] px-2.5 py-0.5 text-[11px] font-semibold capitalize text-[#4B5563]">
+                        <span className="rounded-full border border-[#EAECF0] bg-[#F9FAFB] px-2.5 py-0.5 text-[11px] font-semibold capitalize text-[#4B5563]">
                           {emp.employment_type.replace(/_/g, ' ')}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-xs text-[#6B7280] tabular-nums">
+                      <td className="px-4 py-3 text-xs text-[#667085] tabular-nums">
                         {formatDate(emp.joined_at)}
                       </td>
                       <td className="px-4 py-3 text-right">
                         <button
                           type="button"
                           onClick={() => openEditEmployeeModal(emp)}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E7EB] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#1B212D] hover:bg-[#F8F9FA]"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-[#D0D5DD] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#101828] hover:bg-[#F9FAFB]"
                         >
-                          <Pencil className="h-3.5 w-3.5 text-[#787D86]" /> Edit Profile
+                          <Pencil className="h-3.5 w-3.5 text-[#667085]" /> Edit Profile
                         </button>
                       </td>
                     </tr>
@@ -1261,32 +1381,47 @@ export function OperationsPage() {
           {/* Announcements */}
           <div className="space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-[#1B212D]">Company Announcements</h2>
+              <h2 className="text-sm font-semibold text-[#101828]">Company Announcements</h2>
               <button
                 type="button"
                 onClick={() => setShowAnnouncementModal(true)}
                 className={BTN_SECONDARY}
               >
-                <Megaphone className="h-4 w-4 text-[#787D86]" /> New Announcement
+                <Megaphone className="h-4 w-4 text-[#667085]" /> New Announcement
               </button>
             </div>
             {announcements.length === 0 ? (
-              <div className={`${CARD_CLASS} p-8 text-center text-sm text-[#787D86]`}>
-                No announcements published yet.
+              <div className={CARD_CLASS}>
+                <EmptyState
+                  compact
+                  icon={Megaphone}
+                  tone="neutral"
+                  title="No announcements published yet"
+                  description="Broadcast company memos and updates to everyone in the workspace."
+                  action={
+                    <button
+                      type="button"
+                      onClick={() => setShowAnnouncementModal(true)}
+                      className={BTN_SECONDARY}
+                    >
+                      <Megaphone className="h-4 w-4 text-[#667085]" /> New Announcement
+                    </button>
+                  }
+                />
               </div>
             ) : (
               announcements.map((ann) => (
                 <div key={ann.id} className={`${CARD_CLASS} p-5`}>
                   <div className="flex items-start justify-between gap-2">
-                    <h3 className="text-sm font-bold text-[#1B212D]">{ann.title}</h3>
+                    <h3 className="text-sm font-bold text-[#101828]">{ann.title}</h3>
                     {ann.pinned && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#C8EE44] px-2.5 py-0.5 text-[10px] font-bold text-[#1B212D]">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#F4FBF7] px-2.5 py-0.5 text-[10px] font-bold text-[#0B5D38]">
                         <Pin className="h-3 w-3" /> Pinned
                       </span>
                     )}
                   </div>
                   <p className="mt-2 whitespace-pre-line text-sm text-[#4B5563]">{ann.body}</p>
-                  <div className="mt-3 flex items-center justify-between border-t border-[#EBECEE] pt-2.5 text-xs text-[#787D86]">
+                  <div className="mt-3 flex items-center justify-between border-t border-[#EAECF0] pt-2.5 text-xs text-[#667085]">
                     <span>By {ann.author?.name ?? 'Team'}</span>
                     <span className="tabular-nums">{formatDate(ann.published_at ?? ann.created_at)}</span>
                   </div>
@@ -1298,8 +1433,8 @@ export function OperationsPage() {
           {/* Operational Calendar */}
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="flex items-center gap-2 text-sm font-semibold text-[#1B212D]">
-                <CalendarDays className="h-4 w-4 text-[#787D86]" /> Operational Schedule
+              <h2 className="flex items-center gap-2 text-sm font-semibold text-[#101828]">
+                <CalendarDays className="h-4 w-4 text-[#667085]" /> Operational Schedule
               </h2>
               <div className="w-48">
                 <label htmlFor={calendarTypeFilterId} className="sr-only">
@@ -1320,25 +1455,29 @@ export function OperationsPage() {
               </div>
             </div>
 
-            <div className={`${CARD_CLASS} divide-y divide-[#EBECEE]`}>
+            <div className={`${CARD_CLASS} divide-y divide-[#EAECF0]`}>
               {filteredCalendarEvents.length === 0 ? (
-                <div className="p-8 text-center text-sm text-[#787D86]">
-                  No upcoming events in the active window.
-                </div>
+                <EmptyState
+                  compact
+                  icon={CalendarDays}
+                  tone="neutral"
+                  title="No upcoming events in the active window"
+                  description="Task deadlines, pending approvals, lead follow-ups, and invoice due dates will appear here."
+                />
               ) : (
                 filteredCalendarEvents.map((ev) => (
                   <div key={ev.id} className="flex items-center justify-between gap-3 p-4">
                     <div className="min-w-0">
-                      <div className="truncate text-sm font-semibold text-[#1B212D]">{ev.title}</div>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[#787D86]">
-                        <span className="rounded bg-[#F8F9FA] px-1.5 py-0.5 font-medium capitalize text-[#4B5563]">
+                      <div className="truncate text-sm font-semibold text-[#101828]">{ev.title}</div>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[#667085]">
+                        <span className="rounded bg-[#F9FAFB] px-1.5 py-0.5 font-medium capitalize text-[#4B5563]">
                           {ev.type.replace(/_/g, ' ')}
                         </span>
                         <span className="capitalize">{ev.status.replace(/_/g, ' ')}</span>
                       </div>
                     </div>
                     <div className="shrink-0 text-right">
-                      <div className="text-xs font-semibold text-[#1B212D] tabular-nums">
+                      <div className="text-xs font-semibold text-[#101828] tabular-nums">
                         {formatDate(ev.date)}
                       </div>
                       <span
@@ -1736,7 +1875,7 @@ export function OperationsPage() {
         <form onSubmit={handleDecideApproval} className="space-y-4">
           <div className={`${SUBTLE_PANEL_CLASS} p-3 text-xs text-[#4B5563]`}>
             You are about to mark this request as{' '}
-            <span className="font-bold capitalize text-[#1B212D]">
+            <span className="font-bold capitalize text-[#101828]">
               {decideTarget?.decision}
             </span>
             .
@@ -2024,7 +2163,7 @@ export function OperationsPage() {
               type="checkbox"
               checked={annPinned}
               onChange={(e) => setAnnPinned(e.target.checked)}
-              className="h-4 w-4 rounded border-[#D1D5DB]"
+              className="h-4 w-4 rounded border-[#D0D5DD] accent-[#0B5D38]"
             />
             Pin this announcement to the top of Operations Overview
           </label>

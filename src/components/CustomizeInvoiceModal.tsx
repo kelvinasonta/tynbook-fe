@@ -110,7 +110,7 @@ export function CustomizeInvoiceModal({
       ) : (
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
           {/* Left: Live Invoice Sheet Preview */}
-          <div className="max-h-[72vh] overflow-auto rounded-xl border border-[#EBECEE] bg-[#F8F9FA] p-3 sm:p-5">
+          <div className="max-h-[72vh] overflow-auto rounded-xl border border-[#EAECF0] bg-[#F9FAFB] p-3 sm:p-5">
             <DocumentTemplateSheet
               template={draft}
               business={business}
@@ -120,7 +120,7 @@ export function CustomizeInvoiceModal({
           </div>
 
           {/* Right: Zoho-style Customization Controls */}
-          <div className="flex max-h-[72vh] flex-col justify-between gap-4 overflow-y-auto rounded-xl border border-[#EBECEE] bg-white p-4">
+          <div className="flex max-h-[72vh] flex-col justify-between gap-4 overflow-y-auto rounded-xl border border-[#EAECF0] bg-white p-4">
             <div className="space-y-4">
               {error && (
                 <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
@@ -164,8 +164,8 @@ export function CustomizeInvoiceModal({
                       onClick={() => setDraft({ ...draft, style: opt.value })}
                       className={`rounded-lg border px-2 py-1.5 text-xs font-medium transition ${
                         draft.style === opt.value
-                          ? 'border-[#0B5D38] bg-[#ECFDF3] text-[#0B5D38]'
-                          : 'border-[#E5E7EB] bg-white text-[#4B5563] hover:bg-[#F9FAFB]'
+                          ? 'border-[#0B5D38] bg-[#F4FBF7] text-[#0B5D38]'
+                          : 'border-[#D0D5DD] bg-white text-[#4B5563] hover:bg-[#F9FAFB]'
                       }`}
                     >
                       {opt.label}
@@ -187,7 +187,7 @@ export function CustomizeInvoiceModal({
                       type="color"
                       value={draft.primary_color}
                       onChange={(e) => setDraft({ ...draft, primary_color: e.target.value })}
-                      className="h-8 w-8 shrink-0 cursor-pointer rounded border border-[#E5E7EB] p-0.5"
+                      className="h-8 w-8 shrink-0 cursor-pointer rounded border border-[#D0D5DD] p-0.5"
                     />
                     <input
                       value={draft.primary_color}
@@ -203,7 +203,7 @@ export function CustomizeInvoiceModal({
                       type="color"
                       value={draft.accent_color}
                       onChange={(e) => setDraft({ ...draft, accent_color: e.target.value })}
-                      className="h-8 w-8 shrink-0 cursor-pointer rounded border border-[#E5E7EB] p-0.5"
+                      className="h-8 w-8 shrink-0 cursor-pointer rounded border border-[#D0D5DD] p-0.5"
                     />
                     <input
                       value={draft.accent_color}
@@ -214,8 +214,8 @@ export function CustomizeInvoiceModal({
                 </div>
               </div>
 
-              <div className="space-y-2 rounded-xl border border-[#EBECEE] bg-[#F9FAFB] p-3 text-xs">
-                <div className="font-semibold text-[#1B212D]">Show / Hide Sections</div>
+              <div className="space-y-2 rounded-xl border border-[#EAECF0] bg-[#F9FAFB] p-3 text-xs">
+                <div className="font-semibold text-[#101828]">Show / Hide Sections</div>
                 {[
                   { key: 'show_logo', label: 'Organization Logo' },
                   { key: 'show_business_details', label: 'Business Address & TIN' },

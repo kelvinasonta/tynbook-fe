@@ -16,6 +16,7 @@ import {
 import { useEffect, useId, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { DocumentTemplateSheet } from '../components/DocumentTemplateSheet';
+import { EmptyState } from '../components/EmptyState';
 import { ModalDialog } from '../components/ModalDialog';
 import { PageHeader } from '../components/PageHeader';
 import { Pagination } from '../components/Pagination';
@@ -211,7 +212,7 @@ export function ReceiptsPage() {
                   <Send className="h-4 w-4" /> Send Thank-You &amp; Receipt
                 </button>
                 <button type="button" onClick={() => void handleDownloadPdf()} className={BTN_SECONDARY}>
-                  <Download className="h-4 w-4 text-[#787D86]" /> Download PDF
+                  <Download className="h-4 w-4 text-[#667085]" /> Download PDF
                 </button>
                 <button type="button" onClick={() => window.print()} className={BTN_PRIMARY}>
                   <Printer className="h-4 w-4" /> Print Receipt
@@ -255,27 +256,49 @@ export function ReceiptsPage() {
         <div className={`${CARD_CLASS} no-print min-w-0 overflow-hidden`}>
           <div tabIndex={0} role="region" aria-label="Issued receipts" className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-[#EBECEE] bg-[#F8F9FA] text-xs font-semibold uppercase tracking-wide text-[#787D86]">
+              <thead className="border-b border-[#EAECF0] bg-[#F9FAFB] text-[11px] font-medium uppercase tracking-wider text-[#667085]">
                 <tr>
-                  <th className="px-5 py-3">Receipt #</th>
-                  <th className="px-4 py-3">Paid Date</th>
-                  <th className="px-4 py-3">Payer / Customer</th>
-                  <th className="px-4 py-3">Invoice</th>
-                  <th className="px-4 py-3 text-right">Amount Paid</th>
-                  <th className="px-5 py-3 text-right">Actions</th>
+                  <th className="px-5 py-2.5">Receipt #</th>
+                  <th className="px-4 py-2.5">Paid Date</th>
+                  <th className="px-4 py-2.5">Payer / Customer</th>
+                  <th className="px-4 py-2.5">Invoice</th>
+                  <th className="px-4 py-2.5 text-right">Amount Paid</th>
+                  <th className="px-5 py-2.5 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#F1F2F4]">
+              <tbody className="divide-y divide-[#EAECF0]">
                 {loading ? (
-                  <tr>
-                    <td colSpan={6} className="px-5 py-10 text-center text-[#787D86]">
-                      Loading verified receipts...
-                    </td>
-                  </tr>
+                  [0, 1, 2, 3, 4].map((i) => (
+                    <tr key={i}>
+                      <td className="px-5 py-3.5"><div className="h-3.5 w-24 animate-pulse rounded bg-[#F2F4F7]" /></td>
+                      <td className="px-4 py-3.5"><div className="h-3 w-20 animate-pulse rounded bg-[#F2F4F7]" /></td>
+                      <td className="px-4 py-3.5"><div className="h-3.5 w-36 animate-pulse rounded bg-[#F2F4F7]" /></td>
+                      <td className="px-4 py-3.5"><div className="h-3 w-24 animate-pulse rounded bg-[#F2F4F7]" /></td>
+                      <td className="px-4 py-3.5 text-right"><div className="ml-auto h-3.5 w-20 animate-pulse rounded bg-[#F2F4F7]" /></td>
+                      <td className="px-5 py-3.5 text-right"><div className="ml-auto h-7 w-16 animate-pulse rounded-lg bg-[#F2F4F7]" /></td>
+                    </tr>
+                  ))
                 ) : receipts.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-5 py-10 text-center text-[#787D86]">
-                      No receipts match your search.
+                    <td colSpan={6}>
+                      <EmptyState
+                        compact
+                        icon={Search}
+                        title="No receipts match your search"
+                        description="Try searching by receipt number, payment reference, or customer name."
+                        action={
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSearch('');
+                              setPage(1);
+                            }}
+                            className={BTN_SECONDARY}
+                          >
+                            Clear Search
+                          </button>
+                        }
+                      />
                     </td>
                   </tr>
                 ) : (
@@ -289,16 +312,16 @@ export function ReceiptsPage() {
                           setPreviewOpen(true);
                         }}
                         className={`cursor-pointer transition ${
-                          isSelected ? 'bg-[#F1FBEF]/60' : 'hover:bg-[#FAFAFA]'
+                          isSelected ? 'bg-[#F4FBF7]/60' : 'hover:bg-[#F9FAFB]'
                         }`}
                       >
                         <td className="px-5 py-3.5">
-                          <div className="font-mono text-xs font-semibold text-[#1B212D]">
+                          <div className="font-mono text-xs font-semibold text-[#101828]">
                             {r.receipt_number}
                           </div>
                           <div className="mt-0.5 text-[10px] font-semibold">
                             {r.outstanding_balance_kobo === 0 ? (
-                              <span className="text-[#1E7E45]">Settled in full</span>
+                              <span className="text-[#0B5D38]">Settled in full</span>
                             ) : (
                               <span className="text-amber-700 tabular-nums">
                                 Bal: {formatNaira(r.outstanding_balance_kobo)}
@@ -306,18 +329,18 @@ export function ReceiptsPage() {
                             )}
                           </div>
                         </td>
-                        <td className="px-4 py-3.5 text-xs text-[#787D86] tabular-nums">
+                        <td className="px-4 py-3.5 text-xs text-[#667085] tabular-nums">
                           {formatDate(r.paid_at)}
                         </td>
                         <td className="px-4 py-3.5">
-                          <div className="font-medium text-[#1B212D]">
+                          <div className="font-medium text-[#101828]">
                             {getCustomerDisplayName(r.customer, r.payer_name || '—')}
                           </div>
-                          <div className="font-mono text-[11px] text-[#787D86]">
+                          <div className="font-mono text-[11px] text-[#667085]">
                             {r.payment_method.replace('_', ' ').toUpperCase()} · {r.payment_reference || 'N/A'}
                           </div>
                         </td>
-                        <td className="px-4 py-3.5 font-mono text-xs text-[#29A073]">
+                        <td className="px-4 py-3.5 font-mono text-xs text-[#0B5D38]">
                           <Link
                             to={orgPath(business?.uuid, `/invoices/${r.invoice?.uuid ?? r.invoice_id}`)}
                             onClick={(e) => e.stopPropagation()}
@@ -326,7 +349,7 @@ export function ReceiptsPage() {
                             {r.invoice?.invoice_number ?? `#${r.invoice_id}`}
                           </Link>
                         </td>
-                        <td className="px-4 py-3.5 text-right font-bold text-[#1B212D] tabular-nums">
+                        <td className="px-4 py-3.5 text-right font-bold text-[#101828] tabular-nums">
                           {formatNaira(r.amount_paid_kobo)}
                         </td>
                         <td className="px-5 py-3.5 text-right">
@@ -381,12 +404,12 @@ export function ReceiptsPage() {
             </div>
 
             {/* Delivery Status Chips */}
-            <div className="no-print flex flex-wrap gap-1.5 border-t border-[#F1F2F4] pt-3 text-[11px]">
+            <div className="no-print flex flex-wrap gap-1.5 border-t border-[#EAECF0] pt-3 text-[11px]">
               <span
                 className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-medium ${
                   activeReceipt.email_sent_at
-                    ? 'bg-[#F1FBEF] text-[#1E7E45]'
-                    : 'bg-[#F8F9FA] text-[#787D86]'
+                    ? 'bg-[#F4FBF7] text-[#067647]'
+                    : 'bg-[#F9FAFB] text-[#667085]'
                 }`}
               >
                 <Mail className="h-3 w-3" />
@@ -395,8 +418,8 @@ export function ReceiptsPage() {
               <span
                 className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-medium ${
                   activeReceipt.whatsapp_sent_at
-                    ? 'bg-[#F1FBEF] text-[#1E7E45]'
-                    : 'bg-[#F8F9FA] text-[#787D86]'
+                    ? 'bg-[#F4FBF7] text-[#067647]'
+                    : 'bg-[#F9FAFB] text-[#667085]'
                 }`}
               >
                 <MessageCircle className="h-3 w-3" />
@@ -405,8 +428,8 @@ export function ReceiptsPage() {
               <span
                 className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-medium ${
                   activeReceipt.sms_sent_at
-                    ? 'bg-[#F1FBEF] text-[#1E7E45]'
-                    : 'bg-[#F8F9FA] text-[#787D86]'
+                    ? 'bg-[#F4FBF7] text-[#067647]'
+                    : 'bg-[#F9FAFB] text-[#667085]'
                 }`}
               >
                 <MessageSquare className="h-3 w-3" />
@@ -418,9 +441,9 @@ export function ReceiptsPage() {
               <div className="flex flex-wrap gap-2">
                 <button type="button" onClick={copyShareUrl} className={`${BTN_SECONDARY} min-w-0 flex-1`}>
                   {copiedLink ? (
-                    <Check className="h-4 w-4 text-[#29A073]" />
+                    <Check className="h-4 w-4 text-[#0B5D38]" />
                   ) : (
-                    <Copy className="h-4 w-4 text-[#787D86]" />
+                    <Copy className="h-4 w-4 text-[#667085]" />
                   )}
                   {copiedLink ? 'Receipt Link Copied' : 'Copy Shareable Receipt Link'}
                 </button>
@@ -432,7 +455,7 @@ export function ReceiptsPage() {
                   aria-label="Rotate receipt link token"
                   className={BTN_SECONDARY}
                 >
-                  <RefreshCw className={`h-4 w-4 text-[#787D86] ${rotating ? 'animate-spin' : ''}`} />
+                  <RefreshCw className={`h-4 w-4 text-[#667085] ${rotating ? 'animate-spin' : ''}`} />
                 </button>
               </div>
 
@@ -477,14 +500,14 @@ export function ReceiptsPage() {
           </div>
         )}
         <form onSubmit={handleSendConfirmations} className="space-y-4">
-          <div className="space-y-2 rounded-xl border border-[#EBECEE] bg-[#F8F9FA] p-3 text-xs">
-            <div className="font-semibold text-[#1B212D]">Delivery Channels</div>
+          <div className="space-y-2 rounded-xl border border-[#EAECF0] bg-[#F9FAFB] p-3 text-xs">
+            <div className="font-semibold text-[#101828]">Delivery Channels</div>
             <label className="flex items-center gap-2">
               <input
                 type="checkbox"
                 checked={sendChannels.email}
                 onChange={(e) => setSendChannels({ ...sendChannels, email: e.target.checked })}
-                className="rounded accent-[#1B212D]"
+                className="rounded accent-[#0B5D38]"
               />
               <span>Email (with PDF receipt attached)</span>
             </label>
@@ -493,7 +516,7 @@ export function ReceiptsPage() {
                 type="checkbox"
                 checked={sendChannels.whatsapp}
                 onChange={(e) => setSendChannels({ ...sendChannels, whatsapp: e.target.checked })}
-                className="rounded accent-[#1B212D]"
+                className="rounded accent-[#0B5D38]"
               />
               <span>WhatsApp confirmation + share link</span>
             </label>
@@ -502,7 +525,7 @@ export function ReceiptsPage() {
                 type="checkbox"
                 checked={sendChannels.sms}
                 onChange={(e) => setSendChannels({ ...sendChannels, sms: e.target.checked })}
-                className="rounded accent-[#1B212D]"
+                className="rounded accent-[#0B5D38]"
               />
               <span>SMS (via Termii when configured)</span>
             </label>

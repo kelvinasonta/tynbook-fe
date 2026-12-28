@@ -222,7 +222,7 @@ export function CustomerImportModal({
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'collectng-customers-sample.csv';
+    link.download = 'tynbook-customers-sample.csv';
     link.click();
     URL.revokeObjectURL(url);
   };
@@ -377,13 +377,13 @@ export function CustomerImportModal({
     <ModalDialog
       open={open}
       onClose={handleClose}
-      maxWidthClass="max-w-2xl"
+      maxWidthClass="max-w-2xl lg:max-w-5xl"
       title="Customers - Select File"
       subtitle="Import customers from Excel (.xlsx), CSV, or TSV in three quick steps."
     >
       <div className="space-y-6">
         {/* 3-Step Stepper */}
-        <div className="flex items-center justify-center gap-3 border-b border-[#EBECEE] pb-4 text-xs">
+        <div className="flex items-center justify-center gap-3 border-b border-[#EAECF0] pb-4 text-xs">
           {(
             [
               { num: 1, label: 'Configure' },
@@ -399,19 +399,19 @@ export function CustomerImportModal({
                   <span
                     className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-bold ${
                       isDone
-                        ? 'bg-[#C8EE44] text-[#1B212D]'
+                        ? 'bg-[#F4FBF7] text-[#0B5D38]'
                         : isActive
-                          ? 'bg-[#1B212D] text-white'
-                          : 'bg-[#EBECEE] text-[#787D86]'
+                          ? 'bg-[#0B5D38] text-white'
+                          : 'bg-[#EAECF0] text-[#667085]'
                     }`}
                   >
                     {isDone ? <Check className="h-3.5 w-3.5" /> : s.num}
                   </span>
-                  <span className={isActive || isDone ? 'font-semibold text-[#1B212D]' : 'text-[#9CA3AF]'}>
+                  <span className={isActive || isDone ? 'font-semibold text-[#101828]' : 'text-[#9CA3AF]'}>
                     {s.label}
                   </span>
                 </div>
-                {idx < 2 && <div className="h-px w-8 bg-[#E5E7EB] sm:w-12" />}
+                {idx < 2 && <div className="h-px w-8 bg-[#EAECF0] sm:w-12" />}
               </div>
             );
           })}
@@ -445,31 +445,31 @@ export function CustomerImportModal({
                   }}
                   className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 py-8 text-center transition ${
                     dragActive
-                      ? 'border-[#29A073] bg-[#F1FBEF]'
-                      : 'border-[#D0D5DD] bg-[#F8F9FA] hover:border-[#1B212D]'
+                      ? 'border-[#0B5D38] bg-[#F4FBF7]'
+                      : 'border-[#D0D5DD] bg-[#F9FAFB] hover:border-[#0B5D38]'
                   }`}
                 >
-                  <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-full border border-[#EBECEE] bg-white shadow-xs">
-                    <UploadCloud className="h-5 w-5 text-[#1B212D]" />
+                  <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-full border border-[#EAECF0] bg-white shadow-xs">
+                    <UploadCloud className="h-5 w-5 text-[#101828]" />
                   </div>
-                  <div className="text-sm font-semibold text-[#1B212D]">
+                  <div className="text-sm font-semibold text-[#101828]">
                     Drag and drop file to import
                   </div>
                   <span className={`${BTN_PRIMARY} mt-3`}>Choose File</span>
-                  <div className="mt-3 text-[11px] text-[#6B7280]">
+                  <div className="mt-3 text-[11px] text-[#667085]">
                     Maximum File Size: 5 MB · File Format: CSV, TSV, or XLSX
                   </div>
                 </label>
               ) : (
-                <div className="flex items-center justify-between gap-3 rounded-xl border border-[#EBECEE] bg-[#F8F9FA] px-4 py-3">
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-[#EAECF0] bg-[#F9FAFB] px-4 py-3">
                   <div className="flex min-w-0 items-center gap-3">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#EBECEE] bg-white text-[#29A073]">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#EAECF0] bg-white text-[#0B5D38]">
                       <FileSpreadsheet className="h-5 w-5" />
                     </div>
                     <div className="min-w-0">
-                      <div className="truncate text-xs font-semibold text-[#1B212D]">{file.name}</div>
-                      <div className="mt-0.5 flex items-center gap-2 text-[11px] text-[#6B7280] tabular-nums">
-                        <span className="rounded bg-white px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#1B212D]">
+                      <div className="truncate text-xs font-semibold text-[#101828]">{file.name}</div>
+                      <div className="mt-0.5 flex items-center gap-2 text-[11px] text-[#667085] tabular-nums">
+                        <span className="rounded bg-white px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#101828]">
                           {fileExt}
                         </span>
                         <span>{formatBytes(file.size)}</span>
@@ -480,19 +480,19 @@ export function CustomerImportModal({
                     type="button"
                     onClick={() => handleFileSelect(null)}
                     aria-label="Remove selected file"
-                    className="rounded-lg p-1.5 text-[#6B7280] transition hover:bg-white hover:text-[#1B212D]"
+                    className="rounded-lg p-1.5 text-[#667085] transition hover:bg-white hover:text-[#101828]"
                   >
                     <X className="h-4 w-4" />
                   </button>
                 </div>
               )}
 
-              <p className="mt-2.5 text-xs text-[#6B7280]">
+              <p className="mt-2.5 text-xs text-[#667085]">
                 Download a{' '}
                 <button
                   type="button"
                   onClick={downloadSampleCsv}
-                  className="inline-flex items-center gap-1 font-semibold text-[#29A073] hover:underline"
+                  className="inline-flex items-center gap-1 font-semibold text-[#0B5D38] hover:underline"
                 >
                   <Download className="h-3 w-3" /> sample csv file
                 </button>{' '}
@@ -501,8 +501,8 @@ export function CustomerImportModal({
             </div>
 
             {/* Duplicate Handling */}
-            <div className="grid gap-3 border-t border-[#EBECEE] pt-4 sm:grid-cols-[160px_1fr]">
-              <div className="text-xs font-semibold text-[#1B212D]">
+            <div className="grid gap-3 border-t border-[#EAECF0] pt-4 sm:grid-cols-[160px_1fr]">
+              <div className="text-xs font-semibold text-[#101828]">
                 Duplicate Handling <span className="text-rose-600">*</span>
               </div>
               <div className="space-y-3">
@@ -514,11 +514,11 @@ export function CustomerImportModal({
                       value={opt.value}
                       checked={duplicateMode === opt.value}
                       onChange={() => setDuplicateMode(opt.value)}
-                      className="mt-0.5 h-4 w-4 accent-[#1B212D]"
+                      className="mt-0.5 h-4 w-4 accent-[#0B5D38]"
                     />
                     <div className="text-xs">
-                      <div className="font-semibold text-[#1B212D]">{opt.title}</div>
-                      <div className="mt-0.5 text-[#6B7280]">{opt.description}</div>
+                      <div className="font-semibold text-[#101828]">{opt.title}</div>
+                      <div className="mt-0.5 text-[#667085]">{opt.description}</div>
                     </div>
                   </label>
                 ))}
@@ -526,7 +526,7 @@ export function CustomerImportModal({
             </div>
 
             {/* Character Encoding */}
-            <div className="grid items-center gap-3 border-t border-[#EBECEE] pt-4 sm:grid-cols-[160px_1fr]">
+            <div className="grid items-center gap-3 border-t border-[#EAECF0] pt-4 sm:grid-cols-[160px_1fr]">
               <label htmlFor={encodingId} className={LABEL_CLASS}>
                 Character Encoding
               </label>
@@ -573,8 +573,8 @@ export function CustomerImportModal({
 
             <div className={`${SUBTLE_PANEL_CLASS} flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs text-[#4B5563]`}>
               <div>
-                Detected <strong className="font-semibold text-[#1B212D]">{headers.length}</strong> column(s) across{' '}
-                <strong className="font-semibold text-[#1B212D]">{totalRows}</strong> row(s).
+                Detected <strong className="font-semibold text-[#101828]">{headers.length}</strong> column(s) across{' '}
+                <strong className="font-semibold text-[#101828]">{totalRows}</strong> row(s).
               </div>
               <label className="inline-flex cursor-pointer items-center gap-1.5 font-medium text-[#344054]">
                 <input
@@ -587,9 +587,9 @@ export function CustomerImportModal({
               </label>
             </div>
 
-            <div className="overflow-x-auto rounded-xl border border-[#EBECEE]">
+            <div className="overflow-x-auto rounded-xl border border-[#EAECF0]">
               <table className="w-full min-w-[460px] text-left text-xs">
-                <thead className="border-b border-[#EAECF0] bg-[#F9FAFB] text-[11px] font-semibold uppercase tracking-wide text-[#667085]">
+                <thead className="border-b border-[#EAECF0] bg-[#F9FAFB] text-[11px] font-medium uppercase tracking-wider text-[#667085]">
                   <tr>
                     <th className="px-4 py-2.5">TynBook Field</th>
                     <th className="px-4 py-2.5">Select File Column</th>
@@ -603,7 +603,7 @@ export function CustomerImportModal({
                     const sampleVal = headerIdx >= 0 ? previewRows[0]?.[headerIdx] || '—' : '—';
                     return (
                       <tr key={tf.value}>
-                        <td className="px-4 py-2.5 font-semibold text-[#1B212D]">
+                        <td className="px-4 py-2.5 font-semibold text-[#101828]">
                           {tf.label}
                           {tf.required && <span className="ml-1 text-rose-600">*</span>}
                         </td>
@@ -627,7 +627,7 @@ export function CustomerImportModal({
                             ))}
                           </select>
                         </td>
-                        <td className="max-w-[180px] truncate px-4 py-2.5 text-[#6B7280]">
+                        <td className="max-w-[180px] truncate px-4 py-2.5 text-[#667085]">
                           {sampleVal}
                         </td>
                       </tr>
@@ -642,25 +642,25 @@ export function CustomerImportModal({
         {/* STEP 3: PREVIEW */}
         {step === 3 && (
           <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#EBECEE] bg-[#F8F9FA] px-4 py-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#EAECF0] bg-[#F9FAFB] px-4 py-3 text-xs">
               <div>
-                Ready to import <strong className="font-bold text-[#1B212D] tabular-nums">{totalRows}</strong> customer row(s)
+                Ready to import <strong className="font-bold text-[#101828] tabular-nums">{totalRows}</strong> customer row(s)
               </div>
-              <div className="text-[#6B7280]">
+              <div className="text-[#667085]">
                 Duplicates:{' '}
-                <strong className="font-semibold text-[#1B212D]">
+                <strong className="font-semibold text-[#101828]">
                   {DUPLICATE_OPTIONS.find((d) => d.value === duplicateMode)?.title}
                 </strong>
               </div>
             </div>
 
-            <div className="overflow-hidden rounded-xl border border-[#EBECEE]">
-              <div className="border-b border-[#EBECEE] bg-[#F9FAFB] px-3.5 py-2 text-[11px] font-semibold uppercase tracking-wide text-[#6B7280]">
+            <div className="overflow-hidden rounded-xl border border-[#EAECF0]">
+              <div className="border-b border-[#EAECF0] bg-[#F9FAFB] px-3.5 py-2 text-[11px] font-semibold uppercase tracking-wide text-[#667085]">
                 Mapped Preview (first {previewRows.length} row(s))
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="border-b border-[#EAECF0] bg-white text-[11px] font-semibold text-[#1B212D]">
+                  <thead className="border-b border-[#EAECF0] bg-[#F9FAFB] text-[11px] font-medium uppercase tracking-wider text-[#667085]">
                     <tr>
                       {activeMappedColumns.map((col) => (
                         <th key={`${col.header}-${col.idx}`} className="px-3 py-2 whitespace-nowrap">
@@ -709,14 +709,14 @@ export function CustomerImportModal({
         )}
 
         {result && (
-          <div className="space-y-2 rounded-xl border border-[#EBECEE] bg-[#F8F9FA] p-4 text-xs">
-            <div className="flex flex-wrap items-center gap-2 font-semibold text-[#1B212D]">
+          <div className="space-y-2 rounded-xl border border-[#EAECF0] bg-[#F9FAFB] p-4 text-xs">
+            <div className="flex flex-wrap items-center gap-2 font-semibold text-[#101828]">
               <CheckCircle2 className="h-4 w-4 text-emerald-600" />
               <span>Imported {result.imported_count}</span>
               <span className="text-[#9CA3AF]">·</span>
               <span>Updated {result.updated_count}</span>
               <span className="text-[#9CA3AF]">·</span>
-              <span className="text-[#6B7280]">Skipped {result.skipped_count}</span>
+              <span className="text-[#667085]">Skipped {result.skipped_count}</span>
             </div>
             {result.errors.length > 0 && (
               <ul className="max-h-28 list-disc space-y-1 overflow-y-auto pl-4 text-rose-700">
@@ -729,7 +729,7 @@ export function CustomerImportModal({
         )}
 
         {/* Wizard Footer */}
-        <div className="flex items-center justify-between gap-3 border-t border-[#EBECEE] pt-4">
+        <div className="flex items-center justify-between gap-3 border-t border-[#EAECF0] pt-4">
           <div>
             {step > 1 && (
               <button

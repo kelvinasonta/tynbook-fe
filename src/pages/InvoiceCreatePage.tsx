@@ -15,6 +15,7 @@ import {
   Send,
   ShieldAlert,
   SlidersHorizontal,
+  Sparkles,
   Trash2,
   UserPlus,
   X,
@@ -28,6 +29,7 @@ import { resolveInvoicePreferences } from '../lib/invoicePreferences';
 import { DocumentHeader } from '../components/DocumentHeader';
 import { DocumentTemplateSheet } from '../components/DocumentTemplateSheet';
 import { InfoTooltip } from '../components/InfoTooltip';
+import { InvoiceAiDraftModal, type AiDraftResult } from '../components/InvoiceAiDraftModal';
 import { ModalDialog } from '../components/ModalDialog';
 import {
   BTN_MINT,
@@ -65,6 +67,8 @@ interface LineDraft {
   hsn_sac_code: string;
 }
 
+const AI_INVOICE_DRAFT_ENABLED = import.meta.env.VITE_AI_INVOICING_ENABLED === 'true';
+
 function resolveInitialDocType(modeParam: string | null): DocumentType {
   if (modeParam === 'quotation' || modeParam === 'quote') return 'quotation';
   if (modeParam === 'proforma') return 'proforma';
@@ -92,6 +96,7 @@ export function InvoiceCreatePage({ forcedMode }: { forcedMode?: DocumentType } 
   const [templates, setTemplates] = useState<DocumentTemplate[]>([]);
   const [templateId, setTemplateId] = useState('');
   const [showCustomizeModal, setShowCustomizeModal] = useState(false);
+  const [showAiModal, setShowAiModal] = useState(false);
   const [showAdvancedOptions, setShowAdvancedOptions] = useState(false);
   const [showPaymentInstructions, setShowPaymentInstructions] = useState(false);
   const [showNotes, setShowNotes] = useState(false);
@@ -590,6 +595,68 @@ export function InvoiceCreatePage({ forcedMode }: { forcedMode?: DocumentType } 
     }
   };
 
+  const handleApplyAiDraft = (res: AiDraftResult) => {
+    const { draft } = res;
+    if (!forcedMode && draft.document_type) {
+      setDocumentType(draft.document_type);
+    }
+    if (draft.customer_id) {
+      setCustomerId(String(draft.customer_id));
+    }
+    if (draft.issue_date) {
+      setIssueDate(draft.issue_date);
+    }
+    if (draft.due_date) {
+      setDueDate(draft.due_date);
+    }
+    setVatRate(String(draft.vat_rate ?? 0));
+    setWhtRate(String(draft.wht_rate ?? 0));
+    if (draft.wht_category) {
+      setWhtCategory(draft.wht_category);
+    }
+    setDiscountType(draft.discount_type ?? 'none');
+    setDiscountValue(String(draft.discount_value ?? 0));
+    if (draft.lpo_number) {
+      setLpoNumber(draft.lpo_number);
+    }
+    if (draft.notes) {
+      setNotes(draft.notes);
+      setShowNotes(true);
+    }
+    if (draft.payment_instructions) {
+      setPaymentInstructions(draft.payment_instructions);
+      setShowPaymentInstructions(true);
+    }
+    setChaserPaused(Boolean(draft.chaser_paused));
+    if (draft.scheduled_send_at) {
+      const parsed = new Date(draft.scheduled_send_at);
+      if (!Number.isNaN(parsed.getTime())) {
+        const pad = (n: number) => String(n).padStart(2, '0');
+        setScheduledSendAt(
+          `${parsed.getFullYear()}-${pad(parsed.getMonth() + 1)}-${pad(parsed.getDate())}T${pad(parsed.getHours())}:${pad(parsed.getMinutes())}`
+        );
+      }
+    }
+    if (draft.items.length > 0) {
+      setItems(
+        draft.items.map((it) => ({
+          catalog_item_id: it.catalog_item_id ? String(it.catalog_item_id) : '',
+          description: it.description,
+          quantity: String(it.quantity),
+          unit_price_naira: it.unit_price_kobo > 0 ? String(it.unit_price_kobo / 100) : '',
+          discount_naira: it.discount_kobo > 0 ? String(it.discount_kobo / 100) : '0',
+          tax_treatment: it.tax_treatment ?? 'taxable',
+          vat_rate: '',
+          hsn_sac_code: '',
+        }))
+      );
+    }
+    pushToast({
+      title: 'AI draft applied — review the details before issuing.',
+      severity: 'success',
+    });
+  };
+
   const handleQuickAddCustomer = async (e: React.FormEvent) => {
     e.preventDefault();
     setCustomerError(null);
@@ -672,12 +739,12 @@ export function InvoiceCreatePage({ forcedMode }: { forcedMode?: DocumentType } 
           <Link
             to={orgPath(business?.uuid, isQuoteOrProforma ? '/quotes' : '/invoices')}
             aria-label="Back"
-            className="shrink-0 rounded-lg border border-[#E5E7EB] bg-white p-2 text-[#1B212D] transition hover:bg-[#F8F9FA]"
+            className="shrink-0 rounded-lg border border-[#EAECF0] bg-white p-2 text-[#101828] transition hover:bg-[#F9FAFB]"
           >
             <ArrowLeft className="h-4 w-4" />
           </Link>
           <div className="min-w-0">
-            <h1 className="text-xl font-bold tracking-tight text-[#1B212D] sm:text-2xl">
+            <h1 className="text-xl font-bold tracking-tight text-[#101828] sm:text-2xl">
               {documentType === 'quotation'
                 ? 'New Quotation'
                 : documentType === 'proforma'
@@ -685,7 +752,7 @@ export function InvoiceCreatePage({ forcedMode }: { forcedMode?: DocumentType } 
                   : 'New Invoice'}
               : <span className="font-mono">{draftCode}</span>
             </h1>
-            <p className="text-xs text-[#787D86]">
+            <p className="text-xs text-[#667085]">
               {documentType === 'quotation'
                 ? 'Prepare a price estimate or proposal. Does not post to receivables or tax ledgers.'
                 : documentType === 'proforma'
@@ -695,14 +762,26 @@ export function InvoiceCreatePage({ forcedMode }: { forcedMode?: DocumentType } 
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setShowCustomizeModal(true)}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-[#EBECEE] bg-white px-3 py-2 text-xs font-semibold text-[#1B212D] shadow-xs transition hover:bg-[#F9FAFB]"
-        >
-          <SlidersHorizontal className="h-3.5 w-3.5 text-[#0B5D38]" />
-          Customize
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {AI_INVOICE_DRAFT_ENABLED && (
+            <button
+              type="button"
+              onClick={() => setShowAiModal(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#CDEFD2] bg-[#F4FBF7] px-3 py-2 text-xs font-semibold text-[#062C1C] shadow-xs transition hover:border-[#0B5D38] hover:bg-[#E8F5EE]"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-[#0B5D38]" />
+              Draft with AI
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setShowCustomizeModal(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAECF0] bg-white px-3 py-2 text-xs font-semibold text-[#101828] shadow-xs transition hover:bg-[#F9FAFB]"
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5 text-[#0B5D38]" />
+            Customize
+          </button>
+        </div>
       </div>
 
       {documentType === 'proforma' && (
@@ -737,43 +816,43 @@ export function InvoiceCreatePage({ forcedMode }: { forcedMode?: DocumentType } 
           {/* Metadata Strip */}
           <div className={`${SUBTLE_PANEL_CLASS} grid gap-5 p-5 sm:grid-cols-2`}>
             <div className="space-y-1 text-xs">
-              <div className="text-sm font-bold text-[#1B212D]">
+              <div className="text-sm font-bold text-[#101828]">
                 {isQuoteOrProforma ? 'Proposal Reference' : 'Invoice Number'}
               </div>
-              <div className="font-mono font-semibold text-[#1B212D]">{draftCode}</div>
-              <div className="text-[#787D86] tabular-nums">Issued Date: {formatDate(issueDate)}</div>
-              <div className="text-[#787D86] tabular-nums">
+              <div className="font-mono font-semibold text-[#101828]">{draftCode}</div>
+              <div className="text-[#667085] tabular-nums">Issued Date: {formatDate(issueDate)}</div>
+              <div className="text-[#667085] tabular-nums">
                 {isQuoteOrProforma ? 'Valid Until' : 'Due Date'}: {formatDate(dueDate)}
               </div>
               {lpoNumber.trim() && (
-                <div className="font-mono text-[#1B212D]">LPO: {lpoNumber.trim()}</div>
+                <div className="font-mono text-[#101828]">LPO: {lpoNumber.trim()}</div>
               )}
               {internalApprovalRef.trim() && (
-                <div className="font-mono text-[#787D86]">
+                <div className="font-mono text-[#667085]">
                   Approval Ref: {internalApprovalRef.trim()}
                 </div>
               )}
             </div>
 
             <div className="space-y-1 text-xs sm:text-right">
-              <div className="text-sm font-bold text-[#1B212D]">Billed to</div>
+              <div className="text-sm font-bold text-[#101828]">Billed to</div>
               {selectedCustomer ? (
                 <>
-                  <div className="font-semibold text-[#1B212D]">
+                  <div className="font-semibold text-[#101828]">
                     {getCustomerDisplayName(selectedCustomer)}
                   </div>
                   {getValidCompanyName(selectedCustomer.company_name) &&
                     getValidCompanyName(selectedCustomer.company_name) !== selectedCustomer.name?.trim() && (
-                      <div className="text-[#787D86]">
+                      <div className="text-[#667085]">
                         {getValidCompanyName(selectedCustomer.company_name)}
                       </div>
                     )}
-                  <div className="text-[#787D86]">
+                  <div className="text-[#667085]">
                     {selectedCustomer.address || selectedCustomer.phone}
                   </div>
                 </>
               ) : (
-                <div className="text-[#787D86]">Select a customer from the right panel</div>
+                <div className="text-[#667085]">Select a customer from the right panel</div>
               )}
             </div>
           </div>
@@ -782,17 +861,17 @@ export function InvoiceCreatePage({ forcedMode }: { forcedMode?: DocumentType } 
           <div>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="text-sm font-bold text-[#1B212D]">Products, Services &amp; Line Items</h2>
-                <p className="text-xs text-[#787D86]">
+                <h2 className="text-sm font-bold text-[#101828]">Products, Services &amp; Line Items</h2>
+                <p className="text-xs text-[#667085]">
                   Select from your catalog or type custom line items with optional per-line discount.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowCatalogModal(true)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E7EB] bg-white px-3 py-1.5 text-xs font-semibold text-[#1B212D] transition hover:bg-[#F8F9FA]"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#EAECF0] bg-white px-3 py-1.5 text-xs font-semibold text-[#101828] transition hover:bg-[#F9FAFB]"
               >
-                <Package className="h-3.5 w-3.5 text-[#29A073]" />
+                <Package className="h-3.5 w-3.5 text-[#0B5D38]" />
                 Manage Catalog ({catalogItems.length})
               </button>
             </div>
@@ -801,7 +880,7 @@ export function InvoiceCreatePage({ forcedMode }: { forcedMode?: DocumentType } 
               {computedItems.map((it, idx) => (
                 <div
                   key={idx}
-                  className="space-y-2 rounded-xl border border-[#EBECEE] bg-[#FAFAFA]/60 p-3"
+                  className="space-y-2 rounded-xl border border-[#EAECF0] bg-[#F9FAFB]/60 p-3"
                 >
                   {catalogItems.length > 0 && (
                     <div className="flex min-w-0 items-center gap-2">
@@ -809,7 +888,7 @@ export function InvoiceCreatePage({ forcedMode }: { forcedMode?: DocumentType } 
                         aria-label={`Item ${idx + 1} catalog selection`}
                         value={it.catalog_item_id}
                         onChange={(e) => handleSelectCatalogItem(idx, e.target.value)}
-                        className="w-full min-w-0 rounded-lg border border-[#EBECEE] bg-white px-2.5 py-1.5 text-xs text-[#4B5563] focus:border-[#1B212D] focus:outline-none"
+                        className="w-full min-w-0 rounded-lg border border-[#EAECF0] bg-white px-2.5 py-1.5 text-xs text-[#4B5563] focus:border-[#0B5D38] focus:outline-none"
                       >
                         <option value="">Pick from product/service catalog…</option>
                         {catalogItems.map((c) => (
@@ -922,7 +1001,7 @@ export function InvoiceCreatePage({ forcedMode }: { forcedMode?: DocumentType } 
                           next[idx] = { ...next[idx], tax_treatment: e.target.value as TaxTreatment };
                           setItems(next);
                         }}
-                        className="max-w-full min-w-0 rounded-lg border border-[#EBECEE] bg-white px-2.5 py-1 text-xs font-medium text-[#4B5563]"
+                        className="max-w-full min-w-0 rounded-lg border border-[#EAECF0] bg-white px-2.5 py-1 text-xs font-medium text-[#4B5563]"
                       >
                         <option value="taxable">Standard VAT (Taxable)</option>
                         <option value="zero_rated">Zero-Rated (0% VAT)</option>
@@ -942,7 +1021,7 @@ export function InvoiceCreatePage({ forcedMode }: { forcedMode?: DocumentType } 
                             next[idx] = { ...next[idx], vat_rate: e.target.value };
                             setItems(next);
                           }}
-                          className="w-24 rounded-lg border border-[#EBECEE] bg-white px-2 py-1 font-mono text-xs text-[#1B212D] tabular-nums"
+                          className="w-24 rounded-lg border border-[#EAECF0] bg-white px-2 py-1 font-mono text-xs text-[#101828] tabular-nums"
                         />
                       )}
                       <div className="flex items-center gap-1">
@@ -955,7 +1034,7 @@ export function InvoiceCreatePage({ forcedMode }: { forcedMode?: DocumentType } 
                             next[idx] = { ...next[idx], hsn_sac_code: e.target.value };
                             setItems(next);
                           }}
-                          className="w-full max-w-[9rem] rounded-lg border border-[#EBECEE] bg-white px-2.5 py-1 font-mono text-xs text-[#1B212D]"
+                          className="w-full max-w-[9rem] rounded-lg border border-[#EAECF0] bg-white px-2.5 py-1 font-mono text-xs text-[#101828]"
                         />
                         <InfoTooltip
                           label="About HSN / SAC code"
@@ -963,7 +1042,7 @@ export function InvoiceCreatePage({ forcedMode }: { forcedMode?: DocumentType } 
                         />
                       </div>
                     </div>
-                    <span className="font-semibold text-[#1B212D] tabular-nums">
+                    <span className="font-semibold text-[#101828] tabular-nums">
                       Line Amount: {formatNaira(it.line_total_kobo)}
                     </span>
                   </div>
@@ -971,7 +1050,7 @@ export function InvoiceCreatePage({ forcedMode }: { forcedMode?: DocumentType } 
               ))}
             </div>
 
-            <div className="mt-4 flex flex-wrap items-start justify-between gap-6 border-t border-[#F1F2F4] pt-4">
+            <div className="mt-4 flex flex-wrap items-start justify-between gap-6 border-t border-[#EAECF0] pt-4">
               <button
                 type="button"
                 onClick={() =>
@@ -989,20 +1068,20 @@ export function InvoiceCreatePage({ forcedMode }: { forcedMode?: DocumentType } 
                     },
                   ])
                 }
-                className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#29A073] transition hover:text-[#1E7E45]"
+                className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0B5D38] transition hover:text-[#08472A]"
               >
                 <Plus className="h-4 w-4" /> Add Item
               </button>
 
               <div className="w-full max-w-xs space-y-2 text-sm">
-                <div className="flex justify-between text-[#787D86]">
+                <div className="flex justify-between text-[#667085]">
                   <span>Subtotal</span>
-                  <span className="font-semibold text-[#1B212D] tabular-nums">
+                  <span className="font-semibold text-[#101828] tabular-nums">
                     {formatNaira(subtotalKobo)}
                   </span>
                 </div>
                 {discountKobo > 0 && (
-                  <div className="flex justify-between text-[#787D86]">
+                  <div className="flex justify-between text-[#667085]">
                     <span>
                       Discount
                       {discountType === 'percent' ? ` (${parsedDiscVal}%)` : ''}
@@ -1015,34 +1094,34 @@ export function InvoiceCreatePage({ forcedMode }: { forcedMode?: DocumentType } 
                 {(discountKobo > 0 || nonTaxableSubtotalKobo > 0) && (
                   <div className="flex justify-between text-[#4B5563]">
                     <span>Taxable Subtotal</span>
-                    <span className="font-medium text-[#1B212D] tabular-nums">
+                    <span className="font-medium text-[#101828] tabular-nums">
                       {formatNaira(taxableSubtotalKobo)}
                     </span>
                   </div>
                 )}
                 {nonTaxableSubtotalKobo > 0 && (
-                  <div className="flex justify-between text-[#787D86]">
+                  <div className="flex justify-between text-[#667085]">
                     <span>Non-Taxable / Exempt</span>
-                    <span className="font-medium text-[#1B212D] tabular-nums">
+                    <span className="font-medium text-[#101828] tabular-nums">
                       {formatNaira(nonTaxableSubtotalKobo)}
                     </span>
                   </div>
                 )}
-                <div className="flex justify-between text-[#787D86]">
+                <div className="flex justify-between text-[#667085]">
                   <span>{invoicePrefs.enable_per_item_vat ? 'VAT (Per-Item)' : `VAT (${vatRate || 0}%)`}</span>
-                  <span className="font-medium text-[#1B212D] tabular-nums">
+                  <span className="font-medium text-[#101828] tabular-nums">
                     +{formatNaira(vatKobo)}
                   </span>
                 </div>
                 {documentType !== 'quotation' && invoicePrefs.enable_wht && (
-                  <div className="flex justify-between text-[#787D86]">
+                  <div className="flex justify-between text-[#667085]">
                     <span>Withholding Tax ({whtRate || 0}%)</span>
-                    <span className="font-medium text-[#1B212D] tabular-nums">
+                    <span className="font-medium text-[#101828] tabular-nums">
                       -{formatNaira(whtKobo)}
                     </span>
                   </div>
                 )}
-                <div className="flex justify-between border-t border-[#EBECEE] pt-2.5 text-base font-bold text-[#1B212D]">
+                <div className="flex justify-between border-t border-[#EAECF0] pt-2.5 text-base font-bold text-[#101828]">
                   <span>Total Net Payable</span>
                   <span className="tabular-nums">{formatNaira(netPayableKobo)}</span>
                 </div>
@@ -1051,7 +1130,7 @@ export function InvoiceCreatePage({ forcedMode }: { forcedMode?: DocumentType } 
           </div>
 
           {/* Payment Instructions & Notes */}
-          <div className="space-y-3 border-t border-[#F1F2F4] pt-4">
+          <div className="space-y-3 border-t border-[#EAECF0] pt-4">
             <div className="flex flex-wrap items-center gap-4 text-xs">
               <label className="inline-flex cursor-pointer items-center gap-2 font-medium text-[#4B5563]">
                 <input
@@ -1123,11 +1202,11 @@ export function InvoiceCreatePage({ forcedMode }: { forcedMode?: DocumentType } 
           {/* Client Details Card */}
           <div className={`${CARD_CLASS} space-y-4 p-5`}>
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold text-[#1B212D]">Client Details</h2>
+              <h2 className="text-sm font-bold text-[#101828]">Client Details</h2>
               <button
                 type="button"
                 onClick={() => setShowNewCustomer(true)}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#29A073] hover:underline"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#0B5D38] hover:underline"
               >
                 <UserPlus className="h-3.5 w-3.5" /> New
               </button>
@@ -1257,28 +1336,28 @@ export function InvoiceCreatePage({ forcedMode }: { forcedMode?: DocumentType } 
             </div>
 
             {selectedCustomer && (
-              <div className="space-y-3 border-t border-[#F1F2F4] pt-3">
+              <div className="space-y-3 border-t border-[#EAECF0] pt-3">
                 <div className="flex items-center gap-3">
                   <UserAvatar name={getCustomerDisplayName(selectedCustomer)} />
                   <div className="min-w-0">
-                    <div className="truncate text-sm font-semibold text-[#1B212D]">
+                    <div className="truncate text-sm font-semibold text-[#101828]">
                       {selectedCustomer.name}
                     </div>
-                    <div className="truncate text-xs text-[#787D86]">
+                    <div className="truncate text-xs text-[#667085]">
                       {selectedCustomer.email || selectedCustomer.phone}
                     </div>
                   </div>
                 </div>
                 <div className="space-y-0.5 text-xs">
-                  <div className="flex items-center gap-1.5 font-semibold text-[#1B212D]">
+                  <div className="flex items-center gap-1.5 font-semibold text-[#101828]">
                     <span>{getCustomerDisplayName(selectedCustomer)}</span>
                     <CheckCircle2 className="h-3.5 w-3.5 text-sky-500" />
                   </div>
                   {selectedCustomer.address && (
-                    <div className="text-[#787D86]">{selectedCustomer.address}</div>
+                    <div className="text-[#667085]">{selectedCustomer.address}</div>
                   )}
                   {selectedCustomer.tin && (
-                    <div className="font-mono text-[11px] text-[#787D86]">
+                    <div className="font-mono text-[11px] text-[#667085]">
                       TIN: {selectedCustomer.tin}
                     </div>
                   )}
@@ -1297,7 +1376,7 @@ export function InvoiceCreatePage({ forcedMode }: { forcedMode?: DocumentType } 
 
           {/* Basic Info, References, Discount & Actions */}
           <div className={`${CARD_CLASS} space-y-4 p-5`}>
-            <h2 className="text-sm font-bold text-[#1B212D]">Document Settings</h2>
+            <h2 className="text-sm font-bold text-[#101828]">Document Settings</h2>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
@@ -1372,8 +1451,8 @@ export function InvoiceCreatePage({ forcedMode }: { forcedMode?: DocumentType } 
 
             {/* Discount Configuration */}
             {invoicePrefs.enable_discount && (
-              <div className="rounded-xl border border-[#EBECEE] bg-[#F8F9FA] p-3 space-y-2">
-                <div className="text-xs font-semibold text-[#1B212D]">Document Discount</div>
+              <div className="rounded-xl border border-[#EAECF0] bg-[#F9FAFB] p-3 space-y-2">
+                <div className="text-xs font-semibold text-[#101828]">Document Discount</div>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   <select
                     aria-label="Discount type"
@@ -1402,7 +1481,7 @@ export function InvoiceCreatePage({ forcedMode }: { forcedMode?: DocumentType } 
               </div>
             )}
 
-            <div className="rounded-xl border border-[#EBECEE] bg-[#F8F9FA]">
+            <div className="rounded-xl border border-[#EAECF0] bg-[#F9FAFB]">
               <button
                 type="button"
                 onClick={() => setShowAdvancedOptions((v) => !v)}
@@ -1410,7 +1489,7 @@ export function InvoiceCreatePage({ forcedMode }: { forcedMode?: DocumentType } 
                 className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left"
               >
                 <div className="min-w-0">
-                  <div className="text-xs font-semibold text-[#1B212D]">
+                  <div className="text-xs font-semibold text-[#101828]">
                     Tax, Rules &amp; Template Options
                   </div>
                   <div className="truncate text-[11px] text-[#667085]">
@@ -1429,7 +1508,7 @@ export function InvoiceCreatePage({ forcedMode }: { forcedMode?: DocumentType } 
               </button>
 
               {showAdvancedOptions && (
-                <div className="space-y-3 border-t border-[#EBECEE] bg-white p-3.5 rounded-b-xl">
+                <div className="space-y-3 border-t border-[#EAECF0] bg-white p-3.5 rounded-b-xl">
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div className={documentType === 'quotation' || !invoicePrefs.enable_wht ? 'sm:col-span-2' : ''}>
                       <label htmlFor={vatId} className={LABEL_CLASS}>
@@ -1487,8 +1566,8 @@ export function InvoiceCreatePage({ forcedMode }: { forcedMode?: DocumentType } 
                   </div>
 
                   {!isQuoteOrProforma && (
-                    <div className="rounded-xl border border-[#EBECEE] bg-[#F8F9FA] p-3 space-y-2.5 text-xs">
-                      <div className="font-semibold text-[#1B212D]">
+                    <div className="rounded-xl border border-[#EAECF0] bg-[#F9FAFB] p-3 space-y-2.5 text-xs">
+                      <div className="font-semibold text-[#101828]">
                         Early Discount &amp; Overdue Late Fee Rules
                       </div>
                       <label className="flex items-center gap-2 text-[#4B5563]">
@@ -1496,7 +1575,7 @@ export function InvoiceCreatePage({ forcedMode }: { forcedMode?: DocumentType } 
                           type="checkbox"
                           checked={earlyDiscountEnabled}
                           onChange={(e) => setEarlyDiscountEnabled(e.target.checked)}
-                          className="rounded accent-[#1B212D]"
+                          className="rounded accent-[#0B5D38]"
                         />
                         Offer early payment discount
                       </label>
@@ -1531,7 +1610,7 @@ export function InvoiceCreatePage({ forcedMode }: { forcedMode?: DocumentType } 
                           type="checkbox"
                           checked={lateFeeEnabled}
                           onChange={(e) => setLateFeeEnabled(e.target.checked)}
-                          className="rounded accent-[#1B212D]"
+                          className="rounded accent-[#0B5D38]"
                         />
                         Apply overdue late fee after grace days
                       </label>
@@ -1585,29 +1664,66 @@ export function InvoiceCreatePage({ forcedMode }: { forcedMode?: DocumentType } 
                   )}
 
                   {documentType === 'invoice' && (
-                    <label className="flex items-start gap-2.5 rounded-lg bg-[#F8F9FA] p-2.5 text-xs text-[#4B5563]">
-                      <input
-                        type="checkbox"
-                        checked={chaserPaused}
-                        onChange={(e) => setChaserPaused(e.target.checked)}
-                        className="mt-0.5 rounded border-[#D1D5DB] accent-[#1B212D]"
-                      />
-                      <span>Pause automated payment reminders for this invoice</span>
-                    </label>
+                    <div className="rounded-xl border border-[#EAECF0] bg-[#F9FAFB] p-3.5 text-xs">
+                      <div className="flex items-center justify-between gap-3">
+                        <div>
+                          <div className="font-semibold text-[#101828]">
+                            Reminders &amp; Chasers
+                          </div>
+                          <p className="mt-0.5 text-[11px] text-[#667085]">
+                            {chaserPaused
+                              ? 'Off — no automated reminders or overdue chasers will be sent.'
+                              : 'On — automated payment reminders & overdue chasers will run on schedule.'}
+                          </p>
+                        </div>
+                        <div
+                          role="group"
+                          aria-label="Automated reminders and chasers"
+                          className="inline-flex shrink-0 rounded-lg border border-[#D0D5DD] bg-white p-0.5"
+                        >
+                          <button
+                            type="button"
+                            aria-pressed={!chaserPaused}
+                            onClick={() => setChaserPaused(false)}
+                            className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
+                              !chaserPaused
+                                ? 'bg-[#0B5D38] text-white shadow-2xs'
+                                : 'text-[#667085] hover:text-[#101828]'
+                            }`}
+                          >
+                            On
+                          </button>
+                          <button
+                            type="button"
+                            aria-pressed={chaserPaused}
+                            onClick={() => setChaserPaused(true)}
+                            className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
+                              chaserPaused
+                                ? 'bg-[#101828] text-white shadow-2xs'
+                                : 'text-[#667085] hover:text-[#101828]'
+                            }`}
+                          >
+                            Off
+                          </button>
+                        </div>
+                      </div>
+                    </div>
                   )}
 
-                  <div className="space-y-2 rounded-lg bg-[#F8F9FA] p-3 text-xs text-[#4B5563]">
+                  <div className="space-y-2 rounded-lg bg-[#F9FAFB] p-3 text-xs text-[#4B5563]">
                     <label className="flex items-start gap-2.5">
                       <input
                         type="checkbox"
                         checked={markSent}
                         onChange={(e) => setMarkSent(e.target.checked)}
-                        className="mt-0.5 rounded border-[#D1D5DB] accent-[#1B212D]"
+                        className="mt-0.5 rounded border-[#D1D5DB] accent-[#0B5D38]"
                       />
                       <span>
                         {isQuoteOrProforma
                           ? 'Mark as Sent immediately upon creation'
-                          : 'Send immediately & activate payment reminders'}
+                          : chaserPaused
+                            ? 'Send invoice immediately (reminders off)'
+                            : 'Send immediately & activate payment reminders'}
                       </span>
                     </label>
 
@@ -1705,7 +1821,7 @@ export function InvoiceCreatePage({ forcedMode }: { forcedMode?: DocumentType } 
                       type="checkbox"
                       checked={creditOverride}
                       onChange={(e) => setCreditOverride(e.target.checked)}
-                      className="rounded border-amber-400 accent-[#1B212D]"
+                      className="rounded border-amber-400 accent-[#0B5D38]"
                     />
                     Authorize Credit Override
                   </label>
@@ -1723,7 +1839,7 @@ export function InvoiceCreatePage({ forcedMode }: { forcedMode?: DocumentType } 
                     value={creditReason}
                     onChange={(e) => setCreditReason(e.target.value)}
                     placeholder="e.g. LPO backed by post-dated cheque or MD verbal sign-off..."
-                    className="w-full rounded-lg border border-amber-300 bg-white px-2.5 py-1.5 text-xs text-[#1B212D]"
+                    className="w-full rounded-lg border border-amber-300 bg-white px-2.5 py-1.5 text-xs text-[#101828]"
                   />
                 </div>
 
@@ -1765,14 +1881,14 @@ export function InvoiceCreatePage({ forcedMode }: { forcedMode?: DocumentType } 
                   aria-label="More send options"
                   aria-expanded={sendMenuOpen}
                   onClick={() => setSendMenuOpen((v) => !v)}
-                  className="inline-flex items-center justify-center rounded-r-xl border-l border-white/20 bg-[#1B212D] px-3 py-3 text-white transition hover:bg-[#2C3545] disabled:opacity-50"
+                  className="inline-flex items-center justify-center rounded-r-xl border-l border-white/20 bg-[#0B5D38] px-3 py-3 text-white transition hover:bg-[#08472A] disabled:opacity-50"
                 >
                   <ChevronDown className="h-4 w-4" />
                 </button>
               </div>
 
               {sendMenuOpen && (
-                <div className="absolute bottom-full right-0 z-30 mb-1.5 w-full rounded-xl border border-[#EBECEE] bg-white p-1.5 shadow-lg">
+                <div className="absolute bottom-full right-0 z-30 mb-1.5 w-full rounded-xl border border-[#EAECF0] bg-white p-1.5 shadow-lg">
                   <button
                     type="button"
                     disabled={submitting}
@@ -1780,7 +1896,7 @@ export function InvoiceCreatePage({ forcedMode }: { forcedMode?: DocumentType } 
                       setSendMenuOpen(false);
                       void submitDocument(false);
                     }}
-                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-medium text-[#1B212D] transition hover:bg-[#F8F9FA]"
+                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-medium text-[#101828] transition hover:bg-[#F9FAFB]"
                   >
                     <Clock className="h-3.5 w-3.5 text-[#667085]" />
                     <div>
@@ -1797,7 +1913,7 @@ export function InvoiceCreatePage({ forcedMode }: { forcedMode?: DocumentType } 
                         setSendMenuOpen(false);
                         setShowScheduleModal(true);
                       }}
-                      className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-medium text-[#1B212D] transition hover:bg-[#F8F9FA]"
+                      className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-medium text-[#101828] transition hover:bg-[#F9FAFB]"
                     >
                       <CalendarClock className="h-3.5 w-3.5 text-[#0B5D38]" />
                       <div>
@@ -1814,7 +1930,7 @@ export function InvoiceCreatePage({ forcedMode }: { forcedMode?: DocumentType } 
                       setSendMenuOpen(false);
                       void submitDocument(false, false, { printAfterSave: true });
                     }}
-                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-medium text-[#1B212D] transition hover:bg-[#F8F9FA]"
+                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-medium text-[#101828] transition hover:bg-[#F9FAFB]"
                   >
                     <Printer className="h-3.5 w-3.5 text-[#667085]" />
                     <div>
@@ -1832,7 +1948,7 @@ export function InvoiceCreatePage({ forcedMode }: { forcedMode?: DocumentType } 
                 onClick={() => setShowPreview(true)}
                 className={BTN_SECONDARY}
               >
-                <Eye className="h-4 w-4 text-[#29A073]" /> Preview
+                <Eye className="h-4 w-4 text-[#0B5D38]" /> Preview
               </button>
               <button
                 type="button"
@@ -1862,7 +1978,7 @@ export function InvoiceCreatePage({ forcedMode }: { forcedMode?: DocumentType } 
         maxWidthClass="max-w-3xl"
       >
         <div className="space-y-5">
-          <div className="overflow-x-auto rounded-xl border border-[#EBECEE] p-3 sm:p-5">
+          <div className="overflow-x-auto rounded-xl border border-[#EAECF0] p-3 sm:p-5">
             <DocumentTemplateSheet
               template={selectedTemplate}
               business={business}
@@ -1906,7 +2022,7 @@ export function InvoiceCreatePage({ forcedMode }: { forcedMode?: DocumentType } 
             {catalogError}
           </div>
         )}
-        <form onSubmit={handleCreateCatalogItem} className="space-y-3 border-b border-[#EBECEE] pb-4">
+        <form onSubmit={handleCreateCatalogItem} className="space-y-3 border-b border-[#EAECF0] pb-4">
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
             <select
               aria-label="Catalog item type"
@@ -1965,25 +2081,25 @@ export function InvoiceCreatePage({ forcedMode }: { forcedMode?: DocumentType } 
 
         <div className="mt-4 max-h-64 space-y-2 overflow-y-auto">
           {catalogItems.length === 0 ? (
-            <p className="py-4 text-center text-xs text-[#787D86]">
+            <p className="py-4 text-center text-xs text-[#667085]">
               No saved catalog items yet. Add products or services above.
             </p>
           ) : (
             catalogItems.map((item) => (
               <div
                 key={item.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#EBECEE] px-3 py-2 text-xs"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#EAECF0] px-3 py-2 text-xs"
               >
                 <div className="min-w-0">
-                  <div className="font-semibold text-[#1B212D]">{item.name}</div>
-                  <div className="text-[#787D86]">
+                  <div className="font-semibold text-[#101828]">{item.name}</div>
+                  <div className="text-[#667085]">
                     {item.type.toUpperCase()}
                     {item.sku ? ` · ${item.sku}` : ''}
                     {item.unit ? ` · per ${item.unit}` : ''}
                   </div>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                  <span className="font-semibold text-[#1B212D] tabular-nums">
+                  <span className="font-semibold text-[#101828] tabular-nums">
                     {formatNaira(item.unit_price_kobo)}
                   </span>
                   <button
@@ -2090,12 +2206,29 @@ export function InvoiceCreatePage({ forcedMode }: { forcedMode?: DocumentType } 
         onClose={() => setShowCustomizeModal(false)}
       />
 
+      {AI_INVOICE_DRAFT_ENABLED && (
+        <InvoiceAiDraftModal
+          open={showAiModal}
+          onClose={() => setShowAiModal(false)}
+          defaultDocumentType={documentType}
+          onApply={handleApplyAiDraft}
+          onQuickAddCustomer={(suggestedName) => {
+            setNewCustomer((prev) => ({
+              ...prev,
+              name: suggestedName,
+              company_name: suggestedName,
+            }));
+            setShowNewCustomer(true);
+          }}
+        />
+      )}
+
       <ModalDialog
         open={showScheduleModal}
         onClose={() => setShowScheduleModal(false)}
         maxWidthClass="max-w-sm"
         title="Schedule Invoice Send"
-        subtitle="Choose when this invoice should be automatically issued and sent."
+        subtitle="Automatically issue and email this invoice PDF to the customer at the chosen time."
       >
         <form
           onSubmit={(e) => {
@@ -2104,8 +2237,13 @@ export function InvoiceCreatePage({ forcedMode }: { forcedMode?: DocumentType } 
               pushToast({ title: 'Please select a date and time.', severity: 'error' });
               return;
             }
+            const parsed = new Date(scheduledSendAt);
+            if (Number.isNaN(parsed.getTime()) || parsed.getTime() <= Date.now()) {
+              pushToast({ title: 'Please choose a future date and time.', severity: 'error' });
+              return;
+            }
             setShowScheduleModal(false);
-            void submitDocument(false, false, { scheduledSendAt });
+            void submitDocument(false, false, { scheduledSendAt: parsed.toISOString() });
           }}
           className="space-y-4"
         >
@@ -2118,6 +2256,9 @@ export function InvoiceCreatePage({ forcedMode }: { forcedMode?: DocumentType } 
               onChange={(e) => setScheduledSendAt(e.target.value)}
               className={INPUT_CLASS}
             />
+            <p className="mt-1.5 text-[11px] text-[#667085]">
+              Uses your local timezone ({Intl.DateTimeFormat().resolvedOptions().timeZone}). The invoice will be issued and emailed automatically.
+            </p>
           </div>
           <div className="flex justify-end gap-2">
             <button

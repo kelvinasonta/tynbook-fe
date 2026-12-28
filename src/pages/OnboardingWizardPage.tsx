@@ -28,6 +28,7 @@ import { useAuth } from '../context/useAuth';
 import { useToast } from '../context/useToast';
 import { ApiError, apiFetch } from '../lib/api';
 import { formatCurrency, nairaToKobo } from '../lib/format';
+import { orgPath } from '../lib/workspaceRoute';
 import type {
   Customer,
   DocumentTemplate,
@@ -64,8 +65,8 @@ const NIGERIAN_BANKS = [
 ];
 
 const BRAND_SWATCHES = [
-  { label: 'Midnight', primary: '#1B212D', accent: '#C8EE44' },
-  { label: 'Emerald', primary: '#065F46', accent: '#34D399' },
+  { label: 'TynBook Green', primary: '#0B5D38', accent: '#9FE624' },
+  { label: 'Midnight', primary: '#101828', accent: '#9FE624' },
   { label: 'Royal Blue', primary: '#1E3A8A', accent: '#60A5FA' },
   { label: 'Burgundy', primary: '#881337', accent: '#FBBF24' },
   { label: 'Slate', primary: '#334155', accent: '#38BDF8' },
@@ -95,26 +96,26 @@ function StepHeader({
   highlight?: boolean;
 }) {
   return (
-    <div className="flex items-start justify-between gap-4 border-b border-[#F0F1F3] pb-5">
+    <div className="flex items-start justify-between gap-4 border-b border-[#EAECF0] pb-5">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-[#929EAE] tabular-nums">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-[#667085] tabular-nums">
             Step {step} of {total}
           </span>
           {optional && (
-            <span className="rounded-full bg-[#F5F6F8] px-2 py-0.5 text-[10px] font-semibold text-[#787D86]">
+            <span className="rounded-full bg-[#F9FAFB] px-2 py-0.5 text-[10px] font-semibold text-[#667085]">
               Optional
             </span>
           )}
         </div>
-        <h2 className="mt-1 text-lg font-bold tracking-tight text-[#1B212D]">{title}</h2>
-        <p className="mt-1 text-xs leading-relaxed text-[#787D86]">{description}</p>
+        <h2 className="mt-1 text-lg font-bold tracking-tight text-[#101828]">{title}</h2>
+        <p className="mt-1 text-xs leading-relaxed text-[#667085]">{description}</p>
       </div>
       <div
         className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border ${
           highlight
-            ? 'border-[#C8EE44] bg-[#C8EE44] text-[#1B212D]'
-            : 'border-[#EBECEE] bg-[#F8F9FA] text-[#1B212D]'
+            ? 'border-[#0B5D38] bg-[#0B5D38] text-white'
+            : 'border-[#EAECF0] bg-[#F9FAFB] text-[#101828]'
         }`}
       >
         {icon}
@@ -151,8 +152,8 @@ export function OnboardingWizardPage() {
 
   // Step 3: Branding / Logo
   const [brandColors, setBrandColors] = useState({
-    brand_color: '#1B212D',
-    accent_color: '#C8EE44',
+    brand_color: '#0B5D38',
+    accent_color: '#9FE624',
   });
 
   // Step 4: Currency & Tax
@@ -228,8 +229,8 @@ export function OnboardingWizardPage() {
       });
 
       setBrandColors({
-        brand_color: b.brand_color || '#1B212D',
-        accent_color: b.accent_color || '#C8EE44',
+        brand_color: b.brand_color || '#0B5D38',
+        accent_color: b.accent_color || '#9FE624',
       });
 
       setTaxForm({
@@ -259,14 +260,16 @@ export function OnboardingWizardPage() {
         receipt_template_id: defRec,
       });
 
-      if (res.first_customer && !selectedCustomerId) {
-        setSelectedCustomerId(res.first_customer.id);
+      if (res.first_customer) {
+        const firstCustomerId = res.first_customer.id;
+        setSelectedCustomerId((prev) => prev ?? firstCustomerId);
       }
-      if (res.latest_invoice && !createdInvoice) {
-        setCreatedInvoice(res.latest_invoice);
+      if (res.latest_invoice) {
+        const latestInvoice = res.latest_invoice;
+        setCreatedInvoice((prev) => prev ?? latestInvoice);
       }
     },
-    [createdInvoice, selectedCustomerId, setBusiness]
+    [setBusiness]
   );
 
   useEffect(() => {
@@ -526,7 +529,7 @@ export function OnboardingWizardPage() {
         method: 'POST',
       });
       syncFromPayload(completeRes);
-      navigate('/', { replace: true });
+      navigate(orgPath(completeRes.business?.uuid ?? business?.uuid, '/'), { replace: true });
     } catch (err) {
       pushToast({
         title: err instanceof ApiError ? err.message : 'Unable to complete onboarding.',
@@ -550,10 +553,10 @@ export function OnboardingWizardPage() {
   if (loading || !status) {
     return (
       <div className="mx-auto max-w-6xl space-y-6 animate-pulse">
-        <div className="h-36 rounded-2xl bg-[#1B212D]/90" />
+        <div className="h-36 rounded-2xl bg-[#101828]/90" />
         <div className="grid gap-6 lg:grid-cols-12">
-          <div className="h-[460px] rounded-2xl border border-[#EBECEE] bg-white lg:col-span-4" />
-          <div className="h-[460px] rounded-2xl border border-[#EBECEE] bg-white lg:col-span-8" />
+          <div className="h-[460px] rounded-2xl border border-[#EAECF0] bg-white lg:col-span-4" />
+          <div className="h-[460px] rounded-2xl border border-[#EAECF0] bg-white lg:col-span-8" />
         </div>
       </div>
     );
@@ -575,14 +578,14 @@ export function OnboardingWizardPage() {
       <div className="mx-auto max-w-3xl space-y-6 py-6">
         <div className={`${CARD_CLASS} overflow-hidden p-0 shadow-sm`}>
           <div
-            className="relative overflow-hidden bg-[#1B212D] px-6 py-9 text-white sm:px-9"
+            className="relative overflow-hidden bg-[#101828] px-6 py-9 text-white sm:px-9"
             style={{
               backgroundImage:
-                'radial-gradient(rgba(200, 238, 68, 0.14) 1px, transparent 1px)',
+                'radial-gradient(rgba(159, 230, 36, 0.14) 1px, transparent 1px)',
               backgroundSize: '20px 20px',
             }}
           >
-            <div className="inline-flex items-center gap-2 rounded-full border border-[#C8EE44]/30 bg-[#C8EE44]/15 px-3.5 py-1 text-xs font-semibold text-[#C8EE44]">
+            <div className="inline-flex items-center gap-2 rounded-full border border-[#9FE624]/30 bg-[#9FE624]/15 px-3.5 py-1 text-xs font-semibold text-[#9FE624]">
               <Rocket className="h-3.5 w-3.5" />
               Workspace Ready — First Invoice Created
             </div>
@@ -595,44 +598,44 @@ export function OnboardingWizardPage() {
           </div>
 
           <div className="space-y-6 p-6 sm:p-9">
-            <div className="grid gap-4 rounded-2xl border border-[#EBECEE] bg-[#F8F9FA] p-5 sm:grid-cols-3">
+            <div className="grid gap-4 rounded-2xl border border-[#EAECF0] bg-[#F9FAFB] p-5 sm:grid-cols-3">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#929EAE]">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#667085]">
                   Invoice Number
                 </p>
-                <p className="mt-1.5 font-mono text-base font-bold text-[#1B212D]">
+                <p className="mt-1.5 font-mono text-base font-bold text-[#101828]">
                   {createdInvoice.invoice_number}
                 </p>
               </div>
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#929EAE]">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#667085]">
                   Net Payable
                 </p>
-                <p className="mt-1.5 text-base font-bold tabular-nums text-[#29A073]">
+                <p className="mt-1.5 text-base font-bold tabular-nums text-[#0B5D38]">
                   {formatCurrency(createdInvoice.net_payable_kobo, activeCurrency)}
                 </p>
               </div>
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#929EAE]">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#667085]">
                   Status
                 </p>
-                <span className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold capitalize text-[#29A073]">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#29A073]" />
+                <span className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-[#F4FBF7] px-2.5 py-0.5 text-xs font-semibold capitalize text-[#067647]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#0B5D38]" />
                   {createdInvoice.status}
                 </span>
               </div>
             </div>
 
             {publicInvoiceLink && (
-              <div className="rounded-2xl border border-[#EBECEE] bg-white p-4 sm:p-5">
-                <p className="text-xs font-semibold text-[#1B212D]">
+              <div className="rounded-2xl border border-[#EAECF0] bg-white p-4 sm:p-5">
+                <p className="text-xs font-semibold text-[#101828]">
                   Client Payment &amp; Transfer-Proof Link
                 </p>
-                <p className="mt-0.5 text-[11px] text-[#787D86]">
+                <p className="mt-0.5 text-[11px] text-[#667085]">
                   Share this link via WhatsApp or email so your client can view the invoice and submit transfer proof.
                 </p>
                 <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <code className="w-full min-w-0 truncate rounded-xl border border-[#EBECEE] bg-[#F8F9FA] px-3.5 py-2.5 text-xs text-[#1B212D] sm:w-auto sm:flex-1">
+                  <code className="w-full min-w-0 truncate rounded-xl border border-[#EAECF0] bg-[#F9FAFB] px-3.5 py-2.5 text-xs text-[#101828] sm:w-auto sm:flex-1">
                     {publicInvoiceLink}
                   </code>
                   <button
@@ -655,13 +658,13 @@ export function OnboardingWizardPage() {
               </div>
             )}
 
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#F0F1F3] pt-5">
-              <Link to={`/invoices/${createdInvoice.uuid}`} className={BTN_SECONDARY}>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#EAECF0] pt-5">
+              <Link to={orgPath(business?.uuid, `/invoices/${createdInvoice.uuid}`)} className={BTN_SECONDARY}>
                 Open Invoice Detail &amp; PDF
               </Link>
               <button
                 type="button"
-                onClick={() => navigate('/', { replace: true })}
+                onClick={() => navigate(orgPath(business?.uuid, '/'), { replace: true })}
                 className={BTN_MINT}
               >
                 Go to Business Dashboard
@@ -678,16 +681,16 @@ export function OnboardingWizardPage() {
     <div className="mx-auto max-w-6xl space-y-6 pb-8">
       {/* Hero Banner */}
       <div
-        className="relative overflow-hidden rounded-2xl border border-[#2A3140] bg-[#1B212D] px-5 py-6 text-white shadow-sm sm:px-7 sm:py-7"
+        className="relative overflow-hidden rounded-2xl border border-[#2A3140] bg-[#101828] px-5 py-6 text-white shadow-sm sm:px-7 sm:py-7"
         style={{
           backgroundImage:
-            'radial-gradient(rgba(200, 238, 68, 0.12) 1px, transparent 1px)',
+            'radial-gradient(rgba(159, 230, 36, 0.12) 1px, transparent 1px)',
           backgroundSize: '22px 22px',
         }}
       >
         <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0 max-w-2xl">
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-[#C8EE44]/30 bg-[#C8EE44]/15 px-3 py-1 text-[11px] font-semibold text-[#C8EE44]">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-[#9FE624]/30 bg-[#9FE624]/15 px-3 py-1 text-[11px] font-semibold text-[#9FE624]">
               <Sparkles className="h-3.5 w-3.5" />
               5-Minute Guided Business Setup
             </div>
@@ -702,14 +705,14 @@ export function OnboardingWizardPage() {
           <div className="flex flex-col gap-3 rounded-xl border border-white/10 bg-white/[0.04] p-4 sm:min-w-[290px]">
             <div className="flex items-baseline justify-between gap-4">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#929EAE]">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#98A2B3]">
                   Setup Progress
                 </p>
                 <p className="mt-0.5 text-xs text-[#B3B9C4]">
                   {status.completed_steps_count} of {status.total_steps_count} steps complete
                 </p>
               </div>
-              <p className="text-2xl font-bold text-[#C8EE44] tabular-nums">
+              <p className="text-2xl font-bold text-[#9FE624] tabular-nums">
                 {status.completion_percent}%
               </p>
             </div>
@@ -725,7 +728,7 @@ export function OnboardingWizardPage() {
                     title={step.label}
                     className={`h-1.5 flex-1 rounded-full transition-all ${
                       step.completed
-                        ? 'bg-[#C8EE44]'
+                        ? 'bg-[#9FE624]'
                         : isCurrent
                           ? 'bg-white'
                           : 'bg-white/15'
@@ -736,7 +739,7 @@ export function OnboardingWizardPage() {
             </div>
 
             <div className="flex items-center justify-between pt-0.5">
-              <span className="text-[11px] font-medium text-[#929EAE]">
+              <span className="text-[11px] font-medium text-[#98A2B3]">
                 Currently on Step {activeStep} of {status.total_steps_count}
               </span>
               <button
@@ -765,11 +768,11 @@ export function OnboardingWizardPage() {
         {/* Left Step Rail */}
         <aside className="min-w-0 lg:sticky lg:top-6 lg:col-span-4">
           <div className={`${CARD_CLASS} p-4 sm:p-5`}>
-            <div className="flex items-center justify-between border-b border-[#F0F1F3] px-1 pb-3">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-[#929EAE]">
+            <div className="flex items-center justify-between border-b border-[#EAECF0] px-1 pb-3">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[#667085]">
                 Setup Checklist
               </p>
-              <span className="rounded-full bg-[#F5F6F8] px-2 py-0.5 text-[11px] font-semibold text-[#1B212D] tabular-nums">
+              <span className="rounded-full bg-[#F9FAFB] px-2 py-0.5 text-[11px] font-semibold text-[#101828] tabular-nums">
                 {status.completed_steps_count}/{status.total_steps_count}
               </span>
             </div>
@@ -787,7 +790,7 @@ export function OnboardingWizardPage() {
                       <span
                         aria-hidden="true"
                         className={`absolute left-[23px] top-9 bottom-[-8px] w-px ${
-                          step.completed ? 'bg-emerald-200' : 'bg-[#EBECEE]'
+                          step.completed ? 'bg-emerald-200' : 'bg-[#EAECF0]'
                         }`}
                       />
                     )}
@@ -797,21 +800,21 @@ export function OnboardingWizardPage() {
                       onClick={() => clickable && setActiveStep(stepNum)}
                       className={`group relative flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-left text-xs transition ${
                         isCurrent
-                          ? 'bg-[#1B212D] font-semibold text-white shadow-xs'
+                          ? 'bg-[#0B5D38] font-semibold text-white shadow-xs'
                           : clickable
-                            ? 'text-[#1B212D] hover:bg-[#F5F6F8]'
-                            : 'cursor-default text-[#29A073]'
+                            ? 'text-[#101828] hover:bg-[#F9FAFB]'
+                            : 'cursor-default text-[#0B5D38]'
                       }`}
                     >
                       <span
                         className={`relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-bold transition ${
                           step.completed
                             ? isCurrent
-                              ? 'bg-[#C8EE44] text-[#1B212D]'
-                              : 'bg-emerald-100 text-[#29A073] ring-2 ring-white'
+                              ? 'bg-white text-[#0B5D38]'
+                              : 'bg-[#F4FBF7] text-[#0B5D38] ring-2 ring-white'
                             : isCurrent
-                              ? 'bg-[#C8EE44] text-[#1B212D]'
-                              : 'bg-[#F0F1F3] text-[#787D86] ring-2 ring-white group-hover:bg-[#E4E7EC]'
+                              ? 'bg-white text-[#0B5D38]'
+                              : 'bg-[#EAECF0] text-[#667085] ring-2 ring-white group-hover:bg-[#E4E7EC]'
                         }`}
                       >
                         {step.completed ? <Check className="h-3.5 w-3.5 stroke-[2.5]" /> : stepNum}
@@ -821,10 +824,10 @@ export function OnboardingWizardPage() {
                         <p
                           className={`mt-0.5 text-[10px] ${
                             isCurrent
-                              ? 'text-[#C8EE44]'
+                              ? 'text-white/80'
                               : step.completed
-                                ? 'text-[#29A073]'
-                                : 'text-[#929EAE]'
+                                ? 'text-[#0B5D38]'
+                                : 'text-[#667085]'
                           }`}
                         >
                           {step.completed
@@ -837,7 +840,7 @@ export function OnboardingWizardPage() {
                         </p>
                       </div>
                       {isCurrent && (
-                        <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[#C8EE44]" />
+                        <ArrowRight className="h-3.5 w-3.5 shrink-0 text-white" />
                       )}
                     </button>
                   </li>
@@ -845,7 +848,7 @@ export function OnboardingWizardPage() {
               })}
             </ol>
 
-            <p className="mt-4 border-t border-[#F0F1F3] px-1 pt-3 text-[11px] leading-relaxed text-[#929EAE]">
+            <p className="mt-4 border-t border-[#EAECF0] px-1 pt-3 text-[11px] leading-relaxed text-[#667085]">
               Everything you configure here can be updated anytime from Settings.
             </p>
           </div>
@@ -947,7 +950,7 @@ export function OnboardingWizardPage() {
                   </div>
                 </div>
 
-                <div className="flex justify-end border-t border-[#F0F1F3] pt-5">
+                <div className="flex justify-end border-t border-[#EAECF0] pt-5">
                   <button type="submit" disabled={saving} className={BTN_PRIMARY}>
                     {saving ? 'Saving...' : 'Save & Continue'}
                     <ArrowRight className="h-4 w-4" />
@@ -969,7 +972,7 @@ export function OnboardingWizardPage() {
 
                 <div className="grid gap-5 sm:grid-cols-2">
                   <div className="min-w-0 space-y-4">
-                    <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#D8DBE0] bg-[#FAFAFA] px-4 py-8 text-center transition hover:border-[#1B212D]">
+                    <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#D0D5DD] bg-[#F9FAFB] px-4 py-8 text-center transition hover:border-[#0B5D38]">
                       {business?.logo_url ? (
                         <img
                           src={business.logo_url}
@@ -977,16 +980,16 @@ export function OnboardingWizardPage() {
                           className="mb-3 h-16 w-auto max-w-[160px] object-contain"
                         />
                       ) : (
-                        <Upload className="mb-2 h-8 w-8 text-[#929EAE]" />
+                        <Upload className="mb-2 h-8 w-8 text-[#667085]" />
                       )}
-                      <span className="text-xs font-semibold text-[#1B212D]">
+                      <span className="text-xs font-semibold text-[#101828]">
                         {uploadingLogo
                           ? 'Uploading...'
                           : business?.logo_url
                             ? 'Click to replace logo'
                             : 'Choose logo file'}
                       </span>
-                      <span className="mt-1 text-[11px] text-[#787D86]">
+                      <span className="mt-1 text-[11px] text-[#667085]">
                         PNG, JPG, or WEBP (recommended transparent PNG)
                       </span>
                       <input
@@ -1019,8 +1022,8 @@ export function OnboardingWizardPage() {
                               }
                               className={`inline-flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
                                 selected
-                                  ? 'border-[#1B212D] bg-[#F5F6F8] text-[#1B212D]'
-                                  : 'border-[#EBECEE] text-[#787D86] hover:border-[#C8CDD5]'
+                                  ? 'border-[#0B5D38] bg-[#F4FBF7] text-[#0B5D38]'
+                                  : 'border-[#EAECF0] text-[#667085] hover:border-[#D0D5DD]'
                               }`}
                             >
                               <span
@@ -1036,8 +1039,8 @@ export function OnboardingWizardPage() {
                   </div>
 
                   {/* Mini Live Brand Preview */}
-                  <div className="min-w-0 overflow-x-auto rounded-xl border border-[#EBECEE] bg-white p-4 shadow-2xs">
-                    <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-[#929EAE]">
+                  <div className="min-w-0 overflow-x-auto rounded-xl border border-[#EAECF0] bg-white p-4 shadow-2xs">
+                    <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-[#667085]">
                       Live Letterhead Preview
                     </p>
                     <div
@@ -1054,7 +1057,7 @@ export function OnboardingWizardPage() {
                             />
                           ) : (
                             <div
-                              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-xs font-bold text-[#1B212D]"
+                              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-xs font-bold text-[#101828]"
                               style={{ backgroundColor: brandColors.accent_color }}
                             >
                               {(infoForm.name || business?.name || 'C').slice(0, 2).toUpperCase()}
@@ -1068,14 +1071,14 @@ export function OnboardingWizardPage() {
                           </div>
                         </div>
                         <span
-                          className="shrink-0 rounded-md px-2 py-0.5 text-[10px] font-bold text-[#1B212D]"
+                          className="shrink-0 rounded-md px-2 py-0.5 text-[10px] font-bold text-[#101828]"
                           style={{ backgroundColor: brandColors.accent_color }}
                         >
                           INVOICE
                         </span>
                       </div>
                     </div>
-                    <div className="mt-3 space-y-1 break-words text-[11px] text-[#787D86]">
+                    <div className="mt-3 space-y-1 break-words text-[11px] text-[#667085]">
                       <p className="break-all">{infoForm.email || business?.email}</p>
                       <p>{infoForm.phone || business?.phone}</p>
                       <p>{infoForm.address || business?.address}</p>
@@ -1083,7 +1086,7 @@ export function OnboardingWizardPage() {
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#F0F1F3] pt-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#EAECF0] pt-4">
                   <button
                     type="button"
                     onClick={() => setActiveStep(2)}
@@ -1175,8 +1178,8 @@ export function OnboardingWizardPage() {
                 </div>
 
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="rounded-xl border border-[#EBECEE] bg-[#F8F9FA] p-4 space-y-3">
-                    <label className="flex items-center justify-between gap-2 text-xs font-semibold text-[#1B212D]">
+                  <div className="rounded-xl border border-[#EAECF0] bg-[#F9FAFB] p-4 space-y-3">
+                    <label className="flex items-center justify-between gap-2 text-xs font-semibold text-[#101828]">
                       <span>Charge VAT on Invoices (7.5% standard)</span>
                       <input
                         type="checkbox"
@@ -1188,10 +1191,10 @@ export function OnboardingWizardPage() {
                             default_vat_rate: e.target.checked ? '7.5' : '0',
                           })
                         }
-                        className="h-4 w-4 rounded accent-[#1B212D]"
+                        className="h-4 w-4 rounded accent-[#0B5D38]"
                       />
                     </label>
-                    <p className="text-[11px] text-[#787D86]">
+                    <p className="text-[11px] text-[#667085]">
                       Turn off if your business qualifies as VAT-exempt (small business threshold).
                     </p>
                     {taxForm.vat_registered && (
@@ -1212,8 +1215,8 @@ export function OnboardingWizardPage() {
                     )}
                   </div>
 
-                  <div className="rounded-xl border border-[#EBECEE] bg-[#F8F9FA] p-4 space-y-3">
-                    <label className="flex items-center justify-between gap-2 text-xs font-semibold text-[#1B212D]">
+                  <div className="rounded-xl border border-[#EAECF0] bg-[#F9FAFB] p-4 space-y-3">
+                    <label className="flex items-center justify-between gap-2 text-xs font-semibold text-[#101828]">
                       <span>Clients Deduct Withholding Tax (WHT)</span>
                       <input
                         type="checkbox"
@@ -1225,10 +1228,10 @@ export function OnboardingWizardPage() {
                             default_wht_rate: e.target.checked ? '5' : '0',
                           })
                         }
-                        className="h-4 w-4 rounded accent-[#1B212D]"
+                        className="h-4 w-4 rounded accent-[#0B5D38]"
                       />
                     </label>
-                    <p className="text-[11px] text-[#787D86]">
+                    <p className="text-[11px] text-[#667085]">
                       Enable if corporate clients deduct 5% or 10% WHT when paying your invoices.
                     </p>
                     {taxForm.wht_agent && (
@@ -1240,8 +1243,8 @@ export function OnboardingWizardPage() {
                             onClick={() => setTaxForm({ ...taxForm, default_wht_rate: preset })}
                             className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${
                               taxForm.default_wht_rate === preset
-                                ? 'border-[#1B212D] bg-[#1B212D] text-white'
-                                : 'border-[#EBECEE] bg-white text-[#1B212D]'
+                                ? 'border-[#0B5D38] bg-[#0B5D38] text-white'
+                                : 'border-[#EAECF0] bg-white text-[#101828]'
                             }`}
                           >
                             {preset}%
@@ -1273,7 +1276,7 @@ export function OnboardingWizardPage() {
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#F0F1F3] pt-5">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#EAECF0] pt-5">
                   <button
                     type="button"
                     onClick={() => setActiveStep(3)}
@@ -1320,8 +1323,8 @@ export function OnboardingWizardPage() {
                         onClick={() => setBankForm({ ...bankForm, bank_name: bank })}
                         className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
                           bankForm.bank_name === bank
-                            ? 'border-[#1B212D] bg-[#1B212D] text-white'
-                            : 'border-[#EBECEE] bg-[#F8F9FA] text-[#1B212D] hover:border-[#C8CDD5]'
+                            ? 'border-[#0B5D38] bg-[#0B5D38] text-white'
+                            : 'border-[#EAECF0] bg-[#F9FAFB] text-[#101828] hover:border-[#D0D5DD]'
                         }`}
                       >
                         {bank}
@@ -1378,7 +1381,7 @@ export function OnboardingWizardPage() {
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#F0F1F3] pt-5">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#EAECF0] pt-5">
                   <button
                     type="button"
                     onClick={() => setActiveStep(4)}
@@ -1424,8 +1427,8 @@ export function OnboardingWizardPage() {
                             }
                             className={`flex w-full items-center justify-between rounded-xl border px-3.5 py-2.5 text-left text-xs transition ${
                               active
-                                ? 'border-[#1B212D] bg-[#1B212D] text-white'
-                                : 'border-[#EBECEE] bg-white text-[#1B212D] hover:bg-[#F8F9FA]'
+                                ? 'border-[#0B5D38] bg-[#0B5D38] text-white'
+                                : 'border-[#EAECF0] bg-white text-[#101828] hover:bg-[#F9FAFB]'
                             }`}
                           >
                             <span>
@@ -1434,7 +1437,7 @@ export function OnboardingWizardPage() {
                                 {tpl.style}
                               </span>
                             </span>
-                            {active && <CheckCircle2 className="h-4 w-4 text-[#C8EE44]" />}
+                            {active && <CheckCircle2 className="h-4 w-4 text-white" />}
                           </button>
                         );
                       })}
@@ -1458,8 +1461,8 @@ export function OnboardingWizardPage() {
                             }
                             className={`flex w-full items-center justify-between rounded-xl border px-3.5 py-2.5 text-left text-xs transition ${
                               active
-                                ? 'border-[#1B212D] bg-[#1B212D] text-white'
-                                : 'border-[#EBECEE] bg-white text-[#1B212D] hover:bg-[#F8F9FA]'
+                                ? 'border-[#0B5D38] bg-[#0B5D38] text-white'
+                                : 'border-[#EAECF0] bg-white text-[#101828] hover:bg-[#F9FAFB]'
                             }`}
                           >
                             <span>
@@ -1468,7 +1471,7 @@ export function OnboardingWizardPage() {
                                 {tpl.style}
                               </span>
                             </span>
-                            {active && <CheckCircle2 className="h-4 w-4 text-[#C8EE44]" />}
+                            {active && <CheckCircle2 className="h-4 w-4 text-white" />}
                           </button>
                         );
                       })}
@@ -1478,13 +1481,13 @@ export function OnboardingWizardPage() {
 
                 {/* Live Template Preview Card */}
                 {selectedInvoiceTemplate && selectedReceiptTemplate && (
-                  <div className="rounded-xl border border-[#EBECEE] bg-[#F8F9FA] p-4">
+                  <div className="rounded-xl border border-[#EAECF0] bg-[#F9FAFB] p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <span className="font-semibold text-[#1B212D]">
+                      <span className="font-semibold text-[#101828]">
                         Active Pair: {selectedInvoiceTemplate.name} ({selectedInvoiceTemplate.style}) +{' '}
                         {selectedReceiptTemplate.name} ({selectedReceiptTemplate.style})
                       </span>
-                      <span className="text-[11px] text-[#787D86]">
+                      <span className="text-[11px] text-[#667085]">
                         Bank: {bankForm.bank_name || 'Pending'} · Currency: {activeCurrency}
                       </span>
                     </div>
@@ -1541,7 +1544,7 @@ export function OnboardingWizardPage() {
                     <span>
                       The free <strong>Starter</strong> plan includes 1 owner seat. Skip for now to send your first invoice, or upgrade to Growth/Business to invite employees.
                     </span>
-                    <Link to="/billing" className="font-semibold underline">
+                    <Link to={orgPath(business?.uuid, '/billing')} className="font-semibold underline">
                       View Plans
                     </Link>
                   </div>
@@ -1549,7 +1552,7 @@ export function OnboardingWizardPage() {
 
                 <form
                   onSubmit={(e) => void handleInviteTeammate(e)}
-                  className="grid gap-3 rounded-xl border border-[#EBECEE] bg-[#F8F9FA] p-4 sm:grid-cols-12"
+                  className="grid gap-3 rounded-xl border border-[#EAECF0] bg-[#F9FAFB] p-4 sm:grid-cols-12"
                 >
                   <div className="sm:col-span-4">
                     <label className={LABEL_CLASS}>Teammate Name *</label>
@@ -1621,17 +1624,17 @@ export function OnboardingWizardPage() {
                 )}
 
                 {invitations.length > 0 && (
-                  <div className="rounded-xl border border-[#EBECEE] p-3">
-                    <p className="mb-2 text-xs font-semibold text-[#1B212D]">
+                  <div className="rounded-xl border border-[#EAECF0] p-3">
+                    <p className="mb-2 text-xs font-semibold text-[#101828]">
                       Pending &amp; Sent Invitations ({invitations.length})
                     </p>
-                    <ul className="divide-y divide-[#F0F1F3] text-xs">
+                    <ul className="divide-y divide-[#EAECF0] text-xs">
                       {invitations.slice(0, 5).map((inv) => (
                         <li key={inv.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                           <span className="min-w-0 break-all">
                             <strong>{inv.name}</strong> ({inv.email})
                           </span>
-                          <span className="shrink-0 rounded-full bg-[#F5F6F8] px-2 py-0.5 text-[11px] font-medium capitalize text-[#1B212D]">
+                          <span className="shrink-0 rounded-full bg-[#F9FAFB] px-2 py-0.5 text-[11px] font-medium capitalize text-[#101828]">
                             {inv.role} · {inv.status}
                           </span>
                         </li>
@@ -1640,7 +1643,7 @@ export function OnboardingWizardPage() {
                   </div>
                 )}
 
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#F0F1F3] pt-5">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#EAECF0] pt-5">
                   <button
                     type="button"
                     onClick={() => setActiveStep(6)}
@@ -1691,7 +1694,7 @@ export function OnboardingWizardPage() {
                       <select
                         value={selectedCustomerId ?? ''}
                         onChange={(e) => setSelectedCustomerId(Number(e.target.value))}
-                        className="w-full min-w-0 rounded-lg border border-emerald-300 bg-white px-3 py-2 text-xs font-medium text-[#1B212D] sm:w-auto sm:max-w-full"
+                        className="w-full min-w-0 rounded-lg border border-emerald-300 bg-white px-3 py-2 text-xs font-medium text-[#101828] sm:w-auto sm:max-w-full"
                       >
                         {customers.map((c) => (
                           <option key={c.id} value={c.id}>
@@ -1762,7 +1765,7 @@ export function OnboardingWizardPage() {
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#F0F1F3] pt-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#EAECF0] pt-5">
                     <button
                       type="button"
                       onClick={() => setActiveStep(7)}
@@ -1869,7 +1872,7 @@ export function OnboardingWizardPage() {
                             setLineItems((prev) => prev.filter((_, i) => i !== idx))
                           }
                           aria-label="Remove line item"
-                          className="inline-flex items-center justify-center rounded-lg border border-[#EBECEE] px-2 text-[#787D86] hover:text-rose-600 disabled:opacity-40 sm:col-span-1"
+                          className="inline-flex items-center justify-center rounded-lg border border-[#EAECF0] px-2 text-[#667085] hover:text-rose-600 disabled:opacity-40 sm:col-span-1"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
@@ -1883,7 +1886,7 @@ export function OnboardingWizardPage() {
                           { description: '', quantity: '1', unitPrice: '25000' },
                         ])
                       }
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#1B212D] hover:underline"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#0B5D38] hover:underline"
                     >
                       <Plus className="h-3.5 w-3.5" />
                       Add Another Item
@@ -1902,38 +1905,38 @@ export function OnboardingWizardPage() {
                 </div>
 
                 {/* Live Totals Box */}
-                <div className="rounded-xl border border-[#EBECEE] bg-[#F8F9FA] p-4 text-xs">
-                  <div className="flex justify-between py-1 text-[#787D86]">
+                <div className="rounded-xl border border-[#EAECF0] bg-[#F9FAFB] p-4 text-xs">
+                  <div className="flex justify-between py-1 text-[#667085]">
                     <span>Subtotal</span>
-                    <span className="font-semibold text-[#1B212D] tabular-nums">
+                    <span className="font-semibold text-[#101828] tabular-nums">
                       {formatCurrency(invoiceTotals.subtotalKobo, activeCurrency)}
                     </span>
                   </div>
                   {taxForm.vat_registered && (
-                    <div className="flex justify-between py-1 text-[#787D86]">
+                    <div className="flex justify-between py-1 text-[#667085]">
                       <span>VAT ({taxForm.default_vat_rate}%)</span>
-                      <span className="font-semibold text-[#1B212D] tabular-nums">
+                      <span className="font-semibold text-[#101828] tabular-nums">
                         {formatCurrency(invoiceTotals.vatKobo, activeCurrency)}
                       </span>
                     </div>
                   )}
                   {taxForm.wht_agent && invoiceTotals.whtKobo > 0 && (
-                    <div className="flex justify-between py-1 text-[#787D86]">
+                    <div className="flex justify-between py-1 text-[#667085]">
                       <span>Less WHT ({taxForm.default_wht_rate}%)</span>
                       <span className="font-semibold text-amber-700 tabular-nums">
                         -{formatCurrency(invoiceTotals.whtKobo, activeCurrency)}
                       </span>
                     </div>
                   )}
-                  <div className="mt-2 flex justify-between border-t border-[#E5E7EB] pt-2 text-sm font-bold text-[#1B212D]">
+                  <div className="mt-2 flex justify-between border-t border-[#EAECF0] pt-2 text-sm font-bold text-[#101828]">
                     <span>Net Payable by Customer</span>
-                    <span className="text-[#29A073] tabular-nums">
+                    <span className="text-[#0B5D38] tabular-nums">
                       {formatCurrency(invoiceTotals.netPayableKobo, activeCurrency)}
                     </span>
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#F0F1F3] pt-5">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#EAECF0] pt-5">
                   <button
                     type="button"
                     onClick={() => setActiveStep(8)}

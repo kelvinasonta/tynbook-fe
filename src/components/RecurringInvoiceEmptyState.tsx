@@ -26,7 +26,7 @@ export function RecurringInvoiceEmptyState({
 }: RecurringInvoiceEmptyStateProps) {
   return (
     <div className="space-y-6">
-      <div className="relative overflow-hidden rounded-2xl border border-[#EAECF0] bg-white p-7 shadow-xs sm:p-10">
+      <div className="relative overflow-hidden rounded-2xl border border-[#EAECF0] bg-white p-7 shadow-[0_14px_36px_-10px_rgba(16,24,40,0.09),0_4px_14px_-4px_rgba(16,24,40,0.05)] sm:p-10">
         <div className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full bg-[#ECFDF3]/80 blur-3xl" />
 
         <div className="relative grid items-center gap-8 lg:grid-cols-[1.15fr_0.85fr]">
@@ -159,7 +159,7 @@ export function RecurringInvoiceEmptyState({
             <Link
               key={card.to}
               to={orgPath(businessUuid, card.to)}
-              className="group flex flex-col justify-between rounded-2xl border border-[#EAECF0] bg-white p-5 transition hover:border-[#D0D5DD] hover:shadow-xs"
+              className="group flex flex-col justify-between rounded-2xl border border-[#EAECF0] bg-white p-5 shadow-[0_8px_24px_-8px_rgba(16,24,40,0.07),0_2px_8px_-2px_rgba(16,24,40,0.04)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#D0D5DD] hover:shadow-[0_14px_32px_-8px_rgba(16,24,40,0.11),0_4px_12px_-2px_rgba(16,24,40,0.06)]"
             >
               <div>
                 <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#F9FAFB] text-[#0B5D38] ring-1 ring-[#EAECF0]">

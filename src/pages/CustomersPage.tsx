@@ -55,6 +55,7 @@ export function CustomersPage() {
   const { business, hasPermission } = useAuth();
   const { pushToast } = useToast();
   const canCreate = hasPermission('customers.create');
+  const canDelete = hasPermission('customers.delete');
   const [searchParams, setSearchParams] = useSearchParams();
   const initialSearch = searchParams.get('search') ?? '';
   const viewParam = searchParams.get('view') ?? 'all';
@@ -72,10 +73,13 @@ export function CustomersPage() {
   const [importOpen, setImportOpen] = useState(false);
   const [connectingProvider, setConnectingProvider] = useState<'google' | 'microsoft' | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [confirmBulkDeleteOpen, setConfirmBulkDeleteOpen] = useState(false);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
   const importToastShownRef = useRef(false);
 
-  const viewsStorageKey = `collectng_customer_views_${business?.uuid ?? 'default'}`;
-  const favStorageKey = `collectng_customer_view_favs_${business?.uuid ?? 'default'}`;
+  const viewsStorageKey = `tynbook_customer_views_${business?.uuid ?? 'default'}`;
+  const favStorageKey = `tynbook_customer_view_favs_${business?.uuid ?? 'default'}`;
 
   const [customViews, setCustomViews] = useState<CustomerViewOption[]>(() => {
     try {
@@ -194,6 +198,56 @@ export function CustomersPage() {
     setNewViewSearch('');
     setShowNewViewModal(false);
     handleSelectView(created);
+  };
+
+  const allVisibleSelected =
+    customers.length > 0 && customers.every((c) => selectedIds.includes(c.id));
+
+  const toggleSelectAllVisible = () => {
+    if (allVisibleSelected) {
+      const visibleSet = new Set(customers.map((c) => c.id));
+      setSelectedIds((prev) => prev.filter((id) => !visibleSet.has(id)));
+      return;
+    }
+    setSelectedIds((prev) => Array.from(new Set([...prev, ...customers.map((c) => c.id)])));
+  };
+
+  const toggleSelectOne = (id: number) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((existing) => existing !== id) : [...prev, id]
+    );
+  };
+
+  const handleBulkDelete = async () => {
+    if (selectedIds.length === 0) return;
+    setBulkDeleting(true);
+    try {
+      const res = await apiFetch<{ message: string; deleted_count: number; skipped_count: number }>(
+        '/customers/bulk-delete',
+        {
+          method: 'POST',
+          body: JSON.stringify({ ids: selectedIds }),
+        }
+      );
+      pushToast({
+        title: res.message,
+        severity: res.deleted_count > 0 ? 'success' : 'info',
+      });
+      setSelectedIds([]);
+      setConfirmBulkDeleteOpen(false);
+      if (customers.every((c) => selectedIds.includes(c.id)) && page > 1) {
+        setPage(1);
+      } else {
+        setReloadTick((t) => t + 1);
+      }
+    } catch (err: unknown) {
+      pushToast({
+        title: err instanceof Error ? err.message : 'Unable to delete selected customers.',
+        severity: 'error',
+      });
+    } finally {
+      setBulkDeleting(false);
+    }
   };
 
   const handleDeleteCustomView = (id: string) => {
@@ -320,12 +374,12 @@ export function CustomersPage() {
               onClick={() => setExportOpen(true)}
               className={BTN_SECONDARY}
             >
-              <Download className="h-4 w-4 text-[#787D86]" />
+              <Download className="h-4 w-4 text-[#667085]" />
               Export
             </button>
             {canCreate && (
               <button type="button" onClick={() => setImportOpen(true)} className={BTN_SECONDARY}>
-                <Upload className="h-4 w-4 text-[#6B7280]" /> Import File
+                <Upload className="h-4 w-4 text-[#667085]" /> Import File
               </button>
             )}
             {canCreate && (
@@ -442,9 +496,31 @@ export function CustomersPage() {
               />
             </search>
           </div>
+          {canDelete && selectedIds.length > 0 && (
+            <div className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs">
+              <span className="font-semibold text-rose-900 tabular-nums">
+                {selectedIds.length} selected
+              </span>
+              <button
+                type="button"
+                onClick={() => setConfirmBulkDeleteOpen(true)}
+                className="inline-flex items-center gap-1 rounded-md bg-rose-600 px-2.5 py-1 font-semibold text-white transition hover:bg-rose-700"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Delete Selected
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedIds([])}
+                className="font-medium text-rose-700 hover:underline"
+              >
+                Clear
+              </button>
+            </div>
+          )}
           {meta && meta.total > 0 && (
-            <div className="text-xs text-[#787D86] tabular-nums">
-              <span className="font-semibold text-[#1B212D]">{meta.total}</span> customer(s) in directory
+            <div className="text-xs text-[#667085] tabular-nums">
+              <span className="font-semibold text-[#101828]">{meta.total}</span> customer(s) in directory
             </div>
           )}
         </div>
@@ -455,22 +531,22 @@ export function CustomersPage() {
         <div className="px-6 py-14">
           <div className="mx-auto flex max-w-md flex-col items-center text-center">
             {/* TynBook Editorial Empty-State Illustration */}
-            <div className="relative mb-5 flex h-24 w-28 items-end justify-center rounded-2xl bg-[#F8F9FA] pb-3">
+            <div className="relative mb-5 flex h-24 w-28 items-end justify-center rounded-2xl bg-[#F9FAFB] pb-3">
               <div className="flex h-16 w-16 items-center justify-center rounded-full bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
                 <UserRound className="h-8 w-8 text-[#9CA3AF]" strokeWidth={1.75} />
               </div>
               <span
                 aria-hidden="true"
-                className="absolute right-3 bottom-2 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-[#C8EE44] text-[#1B212D] shadow-sm"
+                className="absolute right-3 bottom-2 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-[#0B5D38] text-white shadow-sm"
               >
                 <Plus className="h-4 w-4" strokeWidth={2.5} />
               </span>
             </div>
 
-            <h3 className="text-base font-bold tracking-tight text-[#1B212D]">
+            <h3 className="text-base font-bold tracking-tight text-[#101828]">
               Every invoice starts with a customer
             </h3>
-            <p className="mt-1.5 text-sm text-[#6B7280]">
+            <p className="mt-1.5 text-sm text-[#667085]">
               Add your clients, billing contacts, payment terms, and credit limits in one place.
             </p>
 
@@ -482,20 +558,20 @@ export function CustomersPage() {
               )}
               {canCreate && (
                 <button type="button" onClick={() => setImportOpen(true)} className={BTN_SECONDARY}>
-                  <Upload className="h-4 w-4 text-[#6B7280]" /> Import File
+                  <Upload className="h-4 w-4 text-[#667085]" /> Import File
                 </button>
               )}
             </div>
 
             {canCreate && (
               <div className="mt-5 flex flex-col items-center gap-2.5">
-                <span className="text-xs text-[#787D86]">or import contacts from</span>
+                <span className="text-xs text-[#667085]">or import contacts from</span>
                 <div className="flex flex-wrap items-center justify-center gap-2">
                   <button
                     type="button"
                     disabled={connectingProvider !== null}
                     onClick={() => void handleOAuthConnect('google')}
-                    className="inline-flex items-center gap-2 rounded-lg border border-[#EBECEE] bg-white px-3 py-1.5 text-xs font-semibold text-[#1B212D] transition hover:border-[#D0D5DD] hover:bg-[#F8F9FA] disabled:opacity-50"
+                    className="inline-flex items-center gap-2 rounded-lg border border-[#D0D5DD] bg-white px-3 py-1.5 text-xs font-semibold text-[#101828] transition hover:border-[#D0D5DD] hover:bg-[#F9FAFB] disabled:opacity-50"
                   >
                     <img src="/icons/import/google-workspace.svg" alt="" className="h-4 w-4 object-contain" />
                     {connectingProvider === 'google' ? 'Connecting...' : 'Google Workspace'}
@@ -504,7 +580,7 @@ export function CustomersPage() {
                     type="button"
                     disabled={connectingProvider !== null}
                     onClick={() => void handleOAuthConnect('microsoft')}
-                    className="inline-flex items-center gap-2 rounded-lg border border-[#EBECEE] bg-white px-3 py-1.5 text-xs font-semibold text-[#1B212D] transition hover:border-[#D0D5DD] hover:bg-[#F8F9FA] disabled:opacity-50"
+                    className="inline-flex items-center gap-2 rounded-lg border border-[#D0D5DD] bg-white px-3 py-1.5 text-xs font-semibold text-[#101828] transition hover:border-[#D0D5DD] hover:bg-[#F9FAFB] disabled:opacity-50"
                   >
                     <img src="/icons/import/microsoft-365.svg" alt="" className="h-4 w-4 object-contain" />
                     {connectingProvider === 'microsoft' ? 'Connecting...' : 'Microsoft 365'}
@@ -519,12 +595,12 @@ export function CustomersPage() {
           {!loading && customers.length === 0 ? (
             <div className="px-6 py-14">
               <div className="mx-auto flex max-w-sm flex-col items-center text-center">
-                <p className="text-sm font-semibold text-[#1B212D]">
+                <p className="text-sm font-semibold text-[#101828]">
                   {search.trim()
                     ? `No customers match “${search.trim()}”`
                     : `No customers match "${activeView.label}"`}
                 </p>
-                <p className="mt-1 text-xs text-[#6B7280]">
+                <p className="mt-1 text-xs text-[#667085]">
                   {search.trim()
                     ? 'Try another name, company, or phone number, or reset your view filter.'
                     : 'Try switching back to All Customers to view your full directory.'}
@@ -564,9 +640,21 @@ export function CustomersPage() {
               {/* Mobile Card View */}
               <div className="divide-y divide-[#EAECF0] md:hidden">
                 {loading ? (
-                  <div className="px-4 py-10 text-center text-sm text-[#787D86]">
-                    Loading customers...
-                  </div>
+                  [0, 1, 2, 3].map((i) => (
+                    <div key={i} className="space-y-2.5 p-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-3">
+                          <div className="h-8 w-8 animate-pulse rounded-full bg-[#F2F4F7]" />
+                          <div className="space-y-1.5">
+                            <div className="h-3.5 w-32 animate-pulse rounded bg-[#F2F4F7]" />
+                            <div className="h-3 w-24 animate-pulse rounded bg-[#F2F4F7]" />
+                          </div>
+                        </div>
+                        <div className="h-5 w-16 animate-pulse rounded bg-[#F2F4F7]" />
+                      </div>
+                      <div className="h-3 w-48 animate-pulse rounded bg-[#F2F4F7]" />
+                    </div>
+                  ))
                 ) : (
                   customers.map((c) => (
                     <div
@@ -576,13 +664,23 @@ export function CustomersPage() {
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex min-w-0 items-center gap-3">
+                          {canDelete && (
+                            <input
+                              type="checkbox"
+                              aria-label={`Select ${getCustomerDisplayName(c)}`}
+                              checked={selectedIds.includes(c.id)}
+                              onClick={(e) => e.stopPropagation()}
+                              onChange={() => toggleSelectOne(c.id)}
+                              className="h-4 w-4 shrink-0 rounded border-[#D0D5DD] accent-[#0B5D38]"
+                            />
+                          )}
                           <UserAvatar name={getCustomerDisplayName(c)} size="sm" />
                           <div className="min-w-0">
-                            <div className="truncate font-semibold text-[#1B212D]">
+                            <div className="truncate font-semibold text-[#101828]">
                               {getCustomerDisplayName(c)}
                             </div>
                             {getValidCompanyName(c.company_name) && (
-                              <div className="truncate text-xs text-[#787D86]">
+                              <div className="truncate text-xs text-[#667085]">
                                 {getValidCompanyName(c.company_name)}
                               </div>
                             )}
@@ -603,7 +701,7 @@ export function CustomersPage() {
                           {c.phone}
                           {c.email ? ` · ${c.email}` : ''}
                         </span>
-                        <span className="shrink-0 tabular-nums text-[#787D86]">
+                        <span className="shrink-0 tabular-nums text-[#667085]">
                           Net {c.payment_terms_days}d ·{' '}
                           {c.credit_limit_kobo > 0 ? formatNaira(c.credit_limit_kobo) : 'Unlimited'}
                         </span>
@@ -618,6 +716,17 @@ export function CustomersPage() {
                 <table className="w-full text-left text-sm">
                   <thead className="border-b border-[#EAECF0] bg-[#F9FAFB] text-[11px] font-medium uppercase tracking-wider text-[#667085]">
                     <tr>
+                      {canDelete && (
+                        <th className="w-10 py-2.5 pl-4 pr-1">
+                          <input
+                            type="checkbox"
+                            aria-label="Select all customers on page"
+                            checked={allVisibleSelected}
+                            onChange={toggleSelectAllVisible}
+                            className="h-4 w-4 rounded border-[#D0D5DD] accent-[#0B5D38]"
+                          />
+                        </th>
+                      )}
                       <th className="px-5 py-2.5">Customer</th>
                       <th className="px-4 py-2.5">Contact</th>
                       <th className="px-4 py-2.5">Terms</th>
@@ -627,11 +736,34 @@ export function CustomersPage() {
                   </thead>
                   <tbody className="divide-y divide-[#EAECF0]">
                     {loading ? (
-                      <tr>
-                        <td colSpan={5} className="px-5 py-10 text-center text-[#787D86]">
-                          Loading customers...
-                        </td>
-                      </tr>
+                      [0, 1, 2, 3, 4].map((i) => (
+                        <tr key={i}>
+                          <td className="px-5 py-3.5">
+                            <div className="flex items-center gap-3">
+                              <div className="h-8 w-8 animate-pulse rounded-full bg-[#F2F4F7]" />
+                              <div className="space-y-1.5">
+                                <div className="h-3.5 w-36 animate-pulse rounded bg-[#F2F4F7]" />
+                                <div className="h-3 w-24 animate-pulse rounded bg-[#F2F4F7]" />
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-4 py-3.5">
+                            <div className="space-y-1.5">
+                              <div className="h-3 w-28 animate-pulse rounded bg-[#F2F4F7]" />
+                              <div className="h-3 w-36 animate-pulse rounded bg-[#F2F4F7]" />
+                            </div>
+                          </td>
+                          <td className="px-4 py-3.5">
+                            <div className="h-3 w-14 animate-pulse rounded bg-[#F2F4F7]" />
+                          </td>
+                          <td className="px-4 py-3.5 text-right">
+                            <div className="ml-auto h-3 w-20 animate-pulse rounded bg-[#F2F4F7]" />
+                          </td>
+                          <td className="px-5 py-3.5 text-right">
+                            <div className="ml-auto h-5 w-24 animate-pulse rounded bg-[#F2F4F7]" />
+                          </td>
+                        </tr>
+                      ))
                     ) : (
                       customers.map((c) => (
                         <tr
@@ -639,15 +771,29 @@ export function CustomersPage() {
                           onClick={() => navigate(orgPath(business?.uuid, `/customers/${c.uuid}`))}
                           className="cursor-pointer transition hover:bg-[#F9FAFB]"
                         >
+                          {canDelete && (
+                            <td
+                              className="w-10 py-3.5 pl-4 pr-1"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <input
+                                type="checkbox"
+                                aria-label={`Select ${getCustomerDisplayName(c)}`}
+                                checked={selectedIds.includes(c.id)}
+                                onChange={() => toggleSelectOne(c.id)}
+                                className="h-4 w-4 rounded border-[#D0D5DD] accent-[#0B5D38]"
+                              />
+                            </td>
+                          )}
                           <td className="px-5 py-3.5">
                             <div className="flex items-center gap-3">
                               <UserAvatar name={getCustomerDisplayName(c)} size="sm" />
                               <div>
-                                <div className="font-semibold text-[#1B212D]">
+                                <div className="font-semibold text-[#101828]">
                                   {getCustomerDisplayName(c)}
                                 </div>
                                 {getValidCompanyName(c.company_name) && (
-                                  <div className="text-xs text-[#787D86]">
+                                  <div className="text-xs text-[#667085]">
                                     {getValidCompanyName(c.company_name)}
                                   </div>
                                 )}
@@ -656,7 +802,7 @@ export function CustomersPage() {
                           </td>
                           <td className="px-4 py-3.5 text-xs text-[#4B5563]">
                             <div>{c.phone}</div>
-                            <div className="text-[#787D86]">{c.email || '—'}</div>
+                            <div className="text-[#667085]">{c.email || '—'}</div>
                           </td>
                           <td className="px-4 py-3.5 text-xs text-[#4B5563] tabular-nums">
                             Net {c.payment_terms_days}d
@@ -763,6 +909,39 @@ export function CustomersPage() {
             </button>
           </div>
         </form>
+      </ModalDialog>
+
+      <ModalDialog
+        open={confirmBulkDeleteOpen}
+        onClose={() => !bulkDeleting && setConfirmBulkDeleteOpen(false)}
+        title="Delete Selected Customers"
+        subtitle="Customers with existing invoices or quotes will be safely skipped."
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-[#4B5563]">
+            Permanently delete <span className="font-semibold text-[#101828]">{selectedIds.length}</span>{' '}
+            selected customer(s) from this workspace?
+          </p>
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              disabled={bulkDeleting}
+              onClick={() => setConfirmBulkDeleteOpen(false)}
+              className={BTN_SECONDARY}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={bulkDeleting}
+              onClick={() => void handleBulkDelete()}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-rose-700 disabled:opacity-50"
+            >
+              <Trash2 className="h-4 w-4" />
+              {bulkDeleting ? 'Deleting...' : 'Delete Customers'}
+            </button>
+          </div>
+        </div>
       </ModalDialog>
     </div>
   );

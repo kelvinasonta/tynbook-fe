@@ -32,6 +32,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { orgPath } from '../../lib/workspaceRoute';
 import { ModalDialog } from '../../components/ModalDialog';
 import { Pagination } from '../../components/Pagination';
 import {
@@ -410,7 +411,7 @@ function statusPillClass(status: string): string {
     normalized === 'completed' ||
     normalized === 'published'
   ) {
-    return 'border-[#CDEFD2] bg-[#F1FBEF] text-[#1E7E45]';
+    return 'border-[#ABEFC6] bg-[#F4FBF7] text-[#067647]';
   }
   if (
     normalized === 'suspended' ||
@@ -432,7 +433,7 @@ function statusPillClass(status: string): string {
   if (normalized === 'open' || normalized === 'info' || normalized === 'trialing') {
     return 'border-sky-200 bg-sky-50 text-sky-700';
   }
-  return 'border-[#E5E7EB] bg-[#F3F4F6] text-[#4B5563]';
+  return 'border-[#EAECF0] bg-[#F3F4F6] text-[#4B5563]';
 }
 
 function StatusPill({ value }: { value: string }) {
@@ -460,12 +461,12 @@ function KpiCard({
 }) {
   const toneClass =
     tone === 'mint'
-      ? 'text-[#1E7E45]'
+      ? 'text-[#067647]'
       : tone === 'danger'
         ? 'text-rose-700'
         : tone === 'amber'
           ? 'text-amber-700'
-          : 'text-[#787D86]';
+          : 'text-[#667085]';
 
   return (
     <div className={`${CARD_CLASS} min-w-0 p-5`}>
@@ -473,8 +474,8 @@ function KpiCard({
         <span className="truncate">{label}</span>
         <Icon className="h-4 w-4 shrink-0" />
       </div>
-      <div className="mt-2.5 break-words text-2xl font-bold text-[#1B212D] tabular-nums">{value}</div>
-      <div className="mt-1 text-xs text-[#787D86] tabular-nums">{subtext}</div>
+      <div className="mt-2.5 break-words text-2xl font-bold text-[#101828] tabular-nums">{value}</div>
+      <div className="mt-1 text-xs text-[#667085] tabular-nums">{subtext}</div>
     </div>
   );
 }
@@ -606,13 +607,17 @@ export function AdminConsolePage() {
     integrations: {
       paystack_mode: 'test',
       reverb_enabled: true,
-      mail_from_address: 'noreply@collectng.ng',
+      mail_from_address: 'noreply@tynbook.ng',
       mail_from_name: 'TynBook',
       termii_sender_id: 'TynBook',
       whatsapp_api_version: 'v21.0',
       registration_enabled: true,
     },
   });
+  const [paymentProviders, setPaymentProviders] = useState<
+    Array<{ key: 'paystack' | 'bachs' | 'flutterwave'; label: string; configured: boolean; active: boolean }>
+  >([]);
+  const [activePaymentProvider, setActivePaymentProvider] = useState<'paystack' | 'bachs' | 'flutterwave'>('paystack');
 
   // Support Desk state
   const [tickets, setTickets] = useState<SupportTicketItem[]>([]);
@@ -779,7 +784,11 @@ export function AdminConsolePage() {
     } else if (tab === 'templates') {
       Promise.all([
         apiFetch<{ templates: GlobalTemplateItem[] }>('/admin/templates'),
-        apiFetch<{ settings: Partial<PlatformSettingsMap> }>('/admin/settings'),
+        apiFetch<{
+          settings: Partial<PlatformSettingsMap>;
+          active_payment_provider?: 'paystack' | 'bachs' | 'flutterwave';
+          payment_providers?: Array<{ key: 'paystack' | 'bachs' | 'flutterwave'; label: string; configured: boolean; active: boolean }>;
+        }>('/admin/settings'),
       ])
         .then(([tplRes, settingsRes]) => {
           if (!active) return;
@@ -795,6 +804,12 @@ export function AdminConsolePage() {
               body: first.body,
               is_active: first.is_active,
             });
+          }
+          if (settingsRes.active_payment_provider) {
+            setActivePaymentProvider(settingsRes.active_payment_provider);
+          }
+          if (settingsRes.payment_providers) {
+            setPaymentProviders(settingsRes.payment_providers);
           }
           if (settingsRes.settings) {
             setPlatformSettings((prev) => ({
@@ -1254,7 +1269,7 @@ export function AdminConsolePage() {
 
   if (authUser && authUser.is_super_admin === false) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#1B212D] p-6 text-white">
+      <div className="flex min-h-screen items-center justify-center bg-[#101828] p-6 text-white">
         <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#232A38] p-8 text-center shadow-2xl">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-rose-500/20 text-rose-300">
             <ShieldAlert className="h-6 w-6" />
@@ -1265,7 +1280,7 @@ export function AdminConsolePage() {
           </p>
           <div className="mt-6 flex justify-center gap-3">
             {(organizations.length > 0 || business !== null) && (
-              <Link to="/" className={BTN_PRIMARY}>
+              <Link to={orgPath(business?.uuid ?? organizations[0]?.uuid, '/')} className={BTN_PRIMARY}>
                 Back to Workspace
               </Link>
             )}
@@ -1287,19 +1302,19 @@ export function AdminConsolePage() {
   const maintenanceEnabled = platformSettings.maintenance_mode.enabled;
 
   const renderSidebarContent = (isDrawer: boolean) => (
-    <div className="flex h-full flex-col justify-between bg-[#1B212D] text-white">
+    <div className="flex h-full flex-col justify-between bg-[#101828] text-white">
       <div>
         <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
           <div className="flex items-center gap-3">
             <div
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#C8EE44] text-base font-extrabold text-[#1B212D]"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#0B5D38] text-base font-extrabold text-white"
               aria-hidden="true"
             >
               ₦
             </div>
             <div>
               <div className="text-sm font-extrabold tracking-tight text-white">TynBook</div>
-              <span className="mt-0.5 inline-flex items-center gap-1 rounded border border-[#C8EE44]/30 bg-[#C8EE44]/15 px-1.5 py-0.5 text-[10px] font-bold tracking-wider text-[#C8EE44] uppercase">
+              <span className="mt-0.5 inline-flex items-center gap-1 rounded border border-[#9FE624]/30 bg-[#9FE624]/15 px-1.5 py-0.5 text-[10px] font-bold tracking-wider text-[#9FE624] uppercase">
                 <Shield className="h-2.5 w-2.5" /> Super Admin
               </span>
             </div>
@@ -1326,7 +1341,7 @@ export function AdminConsolePage() {
                 onClick={() => selectTab(id)}
                 className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-xs transition ${
                   isActive
-                    ? 'bg-[#C8EE44] font-bold text-[#1B212D]'
+                    ? 'bg-[#0B5D38] font-bold text-white'
                     : 'font-medium text-[#CBD5E1] hover:bg-white/8 hover:text-white'
                 }`}
               >
@@ -1341,10 +1356,10 @@ export function AdminConsolePage() {
       <div className="space-y-2 border-t border-white/10 p-3.5">
         {hasWorkspace && (
           <Link
-            to="/"
+            to={orgPath(business?.uuid ?? organizations[0]?.uuid, '/')}
             className="flex w-full items-center gap-2.5 rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/10"
           >
-            <Building2 className="h-4 w-4 text-[#C8EE44]" />
+            <Building2 className="h-4 w-4 text-[#9FE624]" />
             <span>Back to Workspace</span>
           </Link>
         )}
@@ -1361,9 +1376,9 @@ export function AdminConsolePage() {
   );
 
   return (
-    <div className="flex min-h-screen bg-[#F8F9FA] text-[#1B212D]">
+    <div className="flex min-h-screen bg-[#F9FAFB] text-[#101828]">
       {/* Dark Obsidian Desktop Sidebar */}
-      <aside className="hidden w-64 shrink-0 border-r border-[#1B212D] bg-[#1B212D] lg:block">
+      <aside className="hidden w-64 shrink-0 border-r border-[#101828] bg-[#101828] lg:block">
         <div className="sticky top-0 h-screen overflow-y-auto">{renderSidebarContent(false)}</div>
       </aside>
 
@@ -1382,7 +1397,7 @@ export function AdminConsolePage() {
           if (e.target === drawerRef.current) setDrawerOpen(false);
         }}
       >
-        <div className="h-svh w-[min(18rem,84dvw)] overflow-y-auto bg-[#1B212D]">
+        <div className="h-svh w-[min(18rem,84dvw)] overflow-y-auto bg-[#101828]">
           {renderSidebarContent(true)}
         </div>
       </dialog>
@@ -1390,7 +1405,7 @@ export function AdminConsolePage() {
       {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Obsidian Top Bar */}
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-white/10 bg-[#1B212D] px-4 text-white sm:px-6 lg:px-8">
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-white/10 bg-[#101828] px-4 text-white sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
@@ -1428,7 +1443,7 @@ export function AdminConsolePage() {
               <RefreshCw className="h-4 w-4" />
             </button>
             <div className="hidden items-center gap-2 rounded-full border border-white/15 bg-white/5 py-1 pr-3 pl-2 sm:flex">
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#C8EE44] text-[11px] font-extrabold text-[#1B212D]">
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#0B5D38] text-[11px] font-extrabold text-white">
                 {(authUser?.name?.[0] ?? 'A').toUpperCase()}
               </span>
               <span className="max-w-[140px] truncate text-xs font-semibold text-white">
@@ -1452,8 +1467,8 @@ export function AdminConsolePage() {
                   onClick={() => selectTab(id)}
                   className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs transition ${
                     isActive
-                      ? 'border-[#1B212D] bg-[#1B212D] font-bold text-[#C8EE44]'
-                      : 'border-[#EBECEE] bg-white font-medium text-[#4B5563] hover:text-[#1B212D]'
+                      ? 'border-[#0B5D38] bg-[#0B5D38] font-bold text-white'
+                      : 'border-[#EAECF0] bg-white font-medium text-[#4B5563] hover:text-[#101828]'
                   }`}
                 >
                   <Icon className="h-3.5 w-3.5 shrink-0" />
@@ -1475,20 +1490,20 @@ export function AdminConsolePage() {
                 className={`flex flex-wrap items-center justify-between gap-4 rounded-xl border px-5 py-4 ${
                   maintenanceEnabled
                     ? 'border-amber-300 bg-amber-50 text-amber-900'
-                    : 'border-[#EBECEE] bg-white text-[#1B212D]'
+                    : 'border-[#EAECF0] bg-white text-[#101828]'
                 }`}
               >
                 <div className="flex items-start gap-3">
                   <Wrench
                     className={`mt-0.5 h-5 w-5 shrink-0 ${
-                      maintenanceEnabled ? 'text-amber-700' : 'text-[#787D86]'
+                      maintenanceEnabled ? 'text-amber-700' : 'text-[#667085]'
                     }`}
                   />
                   <div>
                     <div className="text-sm font-bold">
                       Platform Maintenance Mode is {maintenanceEnabled ? 'Active' : 'Inactive'}
                     </div>
-                    <p className="mt-0.5 text-xs text-[#6B7280]">
+                    <p className="mt-0.5 text-xs text-[#667085]">
                       {maintenanceEnabled
                         ? platformSettings.maintenance_mode.message ||
                           'All non-admin API traffic currently returns 503 Maintenance.'
@@ -1511,7 +1526,7 @@ export function AdminConsolePage() {
               </div>
 
               {overviewLoading && !analytics ? (
-                <div className="py-12 text-center text-sm text-[#787D86]">
+                <div className="py-12 text-center text-sm text-[#667085]">
                   Loading platform telemetry...
                 </div>
               ) : (
@@ -1561,19 +1576,19 @@ export function AdminConsolePage() {
 
                   <div className="grid gap-6 lg:grid-cols-2">
                     <div className={`${CARD_CLASS} min-w-0 overflow-hidden`}>
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EBECEE] px-5 py-4">
-                        <h2 className="text-sm font-semibold text-[#1B212D]">Recent Companies</h2>
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EAECF0] px-5 py-4">
+                        <h2 className="text-sm font-semibold text-[#101828]">Recent Companies</h2>
                         <button
                           type="button"
                           onClick={() => selectTab('companies')}
-                          className="text-xs font-semibold text-[#29A073] hover:underline"
+                          className="text-xs font-semibold text-[#0B5D38] hover:underline"
                         >
                           Manage all
                         </button>
                       </div>
-                      <div className="divide-y divide-[#F1F2F4]">
+                      <div className="divide-y divide-[#EAECF0]">
                         {(analytics?.recent_companies ?? []).length === 0 ? (
-                          <div className="px-5 py-8 text-center text-xs text-[#787D86]">
+                          <div className="px-5 py-8 text-center text-xs text-[#667085]">
                             No companies provisioned yet.
                           </div>
                         ) : (
@@ -1583,10 +1598,10 @@ export function AdminConsolePage() {
                               className="flex items-center justify-between gap-3 px-5 py-3"
                             >
                               <div className="min-w-0">
-                                <div className="truncate text-xs font-semibold text-[#1B212D]">
+                                <div className="truncate text-xs font-semibold text-[#101828]">
                                   {co.name}
                                 </div>
-                                <div className="mt-0.5 flex items-center gap-2 text-[11px] text-[#787D86]">
+                                <div className="mt-0.5 flex items-center gap-2 text-[11px] text-[#667085]">
                                   <span className="capitalize">{co.plan}</span>
                                   <span>·</span>
                                   <span className="font-mono">
@@ -1602,21 +1617,21 @@ export function AdminConsolePage() {
                     </div>
 
                     <div className={`${CARD_CLASS} min-w-0 overflow-hidden`}>
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EBECEE] px-5 py-4">
-                        <h2 className="text-sm font-semibold text-[#1B212D]">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EAECF0] px-5 py-4">
+                        <h2 className="text-sm font-semibold text-[#101828]">
                           Recent SaaS Transactions
                         </h2>
                         <button
                           type="button"
                           onClick={() => selectTab('transactions')}
-                          className="text-xs font-semibold text-[#29A073] hover:underline"
+                          className="text-xs font-semibold text-[#0B5D38] hover:underline"
                         >
                           View ledger
                         </button>
                       </div>
-                      <div className="divide-y divide-[#F1F2F4]">
+                      <div className="divide-y divide-[#EAECF0]">
                         {(analytics?.recent_transactions ?? []).length === 0 ? (
-                          <div className="px-5 py-8 text-center text-xs text-[#787D86]">
+                          <div className="px-5 py-8 text-center text-xs text-[#667085]">
                             No platform transactions recorded yet.
                           </div>
                         ) : (
@@ -1626,17 +1641,17 @@ export function AdminConsolePage() {
                               className="flex items-center justify-between gap-3 px-5 py-3"
                             >
                               <div className="min-w-0">
-                                <div className="truncate text-xs font-semibold text-[#1B212D]">
+                                <div className="truncate text-xs font-semibold text-[#101828]">
                                   {tx.business?.name ?? `Company #${tx.business_id}`}
                                 </div>
-                                <div className="mt-0.5 flex items-center gap-2 text-[11px] text-[#787D86]">
+                                <div className="mt-0.5 flex items-center gap-2 text-[11px] text-[#667085]">
                                   <span className="font-mono">{tx.reference}</span>
                                   <span>·</span>
                                   <span className="capitalize">{tx.plan}</span>
                                 </div>
                               </div>
                               <div className="text-right">
-                                <div className="text-xs font-bold text-[#1B212D] tabular-nums">
+                                <div className="text-xs font-bold text-[#101828] tabular-nums">
                                   {formatNaira(tx.amount_kobo)}
                                 </div>
                                 <div className="mt-0.5">
@@ -1712,11 +1727,11 @@ export function AdminConsolePage() {
                 </button>
               </div>
 
-              <div className="overflow-hidden rounded-xl border border-[#EBECEE] bg-white">
+              <div className="overflow-hidden rounded-xl border border-[#EAECF0] bg-white">
                 <div tabIndex={0} role="region" aria-label="Companies directory" className="overflow-x-auto">
                   <table className="w-full min-w-[780px] text-left text-sm">
                     <caption className="sr-only">Platform companies and tenant schemas</caption>
-                    <thead className="border-b border-[#EBECEE] bg-[#F8F9FA] text-xs font-semibold tracking-wide text-[#787D86] uppercase">
+                    <thead className="border-b border-[#EAECF0] bg-[#F9FAFB] text-[11px] font-medium uppercase tracking-wider text-[#667085]">
                       <tr>
                         <th className="px-5 py-3.5">Company</th>
                         <th className="px-4 py-3.5">Owner</th>
@@ -1727,25 +1742,25 @@ export function AdminConsolePage() {
                         <th className="px-5 py-3.5 text-right">Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#F1F2F4]">
+                    <tbody className="divide-y divide-[#EAECF0]">
                       {companies.length === 0 ? (
                         <tr>
-                          <td colSpan={7} className="px-5 py-10 text-center text-xs text-[#787D86]">
+                          <td colSpan={7} className="px-5 py-10 text-center text-xs text-[#667085]">
                             No companies match the current filters.
                           </td>
                         </tr>
                       ) : (
                         companies.map((co) => (
-                          <tr key={co.id} className="hover:bg-[#FAFAFA]">
+                          <tr key={co.id} className="hover:bg-[#F9FAFB]">
                             <td className="px-5 py-3.5">
-                              <div className="font-semibold text-[#1B212D]">{co.name}</div>
-                              <div className="text-xs text-[#787D86]">{co.email ?? co.industry ?? '—'}</div>
+                              <div className="font-semibold text-[#101828]">{co.name}</div>
+                              <div className="text-xs text-[#667085]">{co.email ?? co.industry ?? '—'}</div>
                             </td>
                             <td className="px-4 py-3.5 text-xs text-[#4B5563]">
                               <div>{co.owner?.name ?? '—'}</div>
-                              <div className="text-[#787D86]">{co.owner?.email ?? ''}</div>
+                              <div className="text-[#667085]">{co.owner?.email ?? ''}</div>
                             </td>
-                            <td className="px-4 py-3.5 text-xs font-semibold capitalize text-[#1B212D]">
+                            <td className="px-4 py-3.5 text-xs font-semibold capitalize text-[#101828]">
                               {co.plan}
                             </td>
                             <td className="px-4 py-3.5 font-mono text-xs text-[#4B5563]">
@@ -1754,7 +1769,7 @@ export function AdminConsolePage() {
                             <td className="px-4 py-3.5">
                               <StatusPill value={co.status} />
                             </td>
-                            <td className="px-4 py-3.5 text-xs text-[#787D86] tabular-nums">
+                            <td className="px-4 py-3.5 text-xs text-[#667085] tabular-nums">
                               {formatDate(co.created_at)}
                             </td>
                             <td className="px-5 py-3.5 text-right">
@@ -1776,7 +1791,7 @@ export function AdminConsolePage() {
                                       co.status === 'suspended' ? 'activate' : 'suspend'
                                     )
                                   }
-                                  className="rounded-lg border border-[#E5E7EB] px-2.5 py-1.5 text-xs font-semibold text-[#4B5563] transition hover:bg-[#F8F9FA]"
+                                  className="rounded-lg border border-[#D0D5DD] px-2.5 py-1.5 text-xs font-semibold text-[#4B5563] transition hover:bg-[#F9FAFB]"
                                 >
                                   {co.status === 'suspended' ? 'Activate' : 'Suspend'}
                                 </button>
@@ -1797,7 +1812,7 @@ export function AdminConsolePage() {
           {tab === 'plans' && (
             <div className="grid gap-5 md:grid-cols-3">
               {plans.length === 0 ? (
-                <div className={`${CARD_CLASS} col-span-full p-8 text-center text-xs text-[#787D86]`}>
+                <div className={`${CARD_CLASS} col-span-full p-8 text-center text-xs text-[#667085]`}>
                   No platform plans configured yet.
                 </div>
               ) : (
@@ -1813,12 +1828,12 @@ export function AdminConsolePage() {
                   return (
                     <div key={plan.id} className={`${CARD_CLASS} flex min-w-0 flex-col justify-between p-5`}>
                       <div className="space-y-4">
-                        <div className="flex items-center justify-between border-b border-[#F1F2F4] pb-3">
+                        <div className="flex items-center justify-between border-b border-[#EAECF0] pb-3">
                           <div>
-                            <span className="font-mono text-xs font-bold uppercase text-[#787D86]">
+                            <span className="font-mono text-xs font-bold uppercase text-[#667085]">
                               {plan.plan_key}
                             </span>
-                            <h2 className="text-base font-bold text-[#1B212D]">{plan.name}</h2>
+                            <h2 className="text-base font-bold text-[#101828]">{plan.name}</h2>
                           </div>
                           <StatusPill value={draft.isActive ? 'active' : 'inactive'} />
                         </div>
@@ -1901,7 +1916,7 @@ export function AdminConsolePage() {
                           </div>
                         </div>
 
-                        <label htmlFor={activeId} className="flex items-center gap-2 text-xs font-medium text-[#1B212D]">
+                        <label htmlFor={activeId} className="flex items-center gap-2 text-xs font-medium text-[#101828]">
                           <input
                             id={activeId}
                             type="checkbox"
@@ -1912,7 +1927,7 @@ export function AdminConsolePage() {
                                 [plan.id]: { ...draft, isActive: e.target.checked },
                               }))
                             }
-                            className="h-4 w-4 rounded border-[#D1D5DB]"
+                            className="h-4 w-4 rounded border-[#D0D5DD] accent-[#0B5D38]"
                           />
                           Plan available for checkout
                         </label>
@@ -1953,11 +1968,11 @@ export function AdminConsolePage() {
                 </div>
               </div>
 
-              <div className="overflow-hidden rounded-xl border border-[#EBECEE] bg-white">
+              <div className="overflow-hidden rounded-xl border border-[#EAECF0] bg-white">
                 <div tabIndex={0} role="region" aria-label="Platform users" className="overflow-x-auto">
                   <table className="w-full min-w-[740px] text-left text-sm">
                     <caption className="sr-only">All registered platform users</caption>
-                    <thead className="border-b border-[#EBECEE] bg-[#F8F9FA] text-xs font-semibold tracking-wide text-[#787D86] uppercase">
+                    <thead className="border-b border-[#EAECF0] bg-[#F9FAFB] text-[11px] font-medium uppercase tracking-wider text-[#667085]">
                       <tr>
                         <th className="px-5 py-3.5">User</th>
                         <th className="px-4 py-3.5">Privilege</th>
@@ -1967,27 +1982,27 @@ export function AdminConsolePage() {
                         <th className="px-5 py-3.5 text-right">Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#F1F2F4]">
+                    <tbody className="divide-y divide-[#EAECF0]">
                       {users.length === 0 ? (
                         <tr>
-                          <td colSpan={6} className="px-5 py-10 text-center text-xs text-[#787D86]">
+                          <td colSpan={6} className="px-5 py-10 text-center text-xs text-[#667085]">
                             No users found.
                           </td>
                         </tr>
                       ) : (
                         users.map((u) => (
-                          <tr key={u.id} className="hover:bg-[#FAFAFA]">
+                          <tr key={u.id} className="hover:bg-[#F9FAFB]">
                             <td className="px-5 py-3.5">
-                              <div className="font-semibold text-[#1B212D]">{u.name}</div>
-                              <div className="text-xs text-[#787D86]">{u.email}</div>
+                              <div className="font-semibold text-[#101828]">{u.name}</div>
+                              <div className="text-xs text-[#667085]">{u.email}</div>
                             </td>
                             <td className="px-4 py-3.5">
                               {u.is_super_admin ? (
-                                <span className="inline-flex items-center gap-1 rounded-full bg-[#1B212D] px-2.5 py-0.5 text-[11px] font-bold text-[#C8EE44]">
+                                <span className="inline-flex items-center gap-1 rounded-full bg-[#0B5D38] px-2.5 py-0.5 text-[11px] font-bold text-white">
                                   <Shield className="h-3 w-3" /> Super Admin
                                 </span>
                               ) : (
-                                <span className="text-xs text-[#6B7280]">Tenant User</span>
+                                <span className="text-xs text-[#667085]">Tenant User</span>
                               )}
                             </td>
                             <td className="px-4 py-3.5">
@@ -1996,7 +2011,7 @@ export function AdminConsolePage() {
                             <td className="px-4 py-3.5 text-xs text-[#4B5563] tabular-nums">
                               {u.businesses_count ?? '—'}
                             </td>
-                            <td className="px-4 py-3.5 text-xs text-[#787D86] tabular-nums">
+                            <td className="px-4 py-3.5 text-xs text-[#667085] tabular-nums">
                               {formatDate(u.last_login_at)}
                             </td>
                             <td className="px-5 py-3.5 text-right">
@@ -2018,7 +2033,7 @@ export function AdminConsolePage() {
                                   type="button"
                                   disabled={busyAction !== null || u.id === authUser?.id}
                                   onClick={() => void handleUserAction(u.id, 'toggle-super-admin')}
-                                  className="rounded-lg border border-[#E5E7EB] px-2.5 py-1.5 text-xs font-semibold text-[#1B212D] transition hover:bg-[#F8F9FA] disabled:opacity-40"
+                                  className="rounded-lg border border-[#D0D5DD] px-2.5 py-1.5 text-xs font-semibold text-[#101828] transition hover:bg-[#F9FAFB] disabled:opacity-40"
                                 >
                                   {u.is_super_admin ? 'Revoke Admin' : 'Make Admin'}
                                 </button>
@@ -2069,11 +2084,11 @@ export function AdminConsolePage() {
                 </select>
               </div>
 
-              <div className="overflow-hidden rounded-xl border border-[#EBECEE] bg-white">
+              <div className="overflow-hidden rounded-xl border border-[#EAECF0] bg-white">
                 <div tabIndex={0} role="region" aria-label="Platform transactions" className="overflow-x-auto">
                   <table className="w-full min-w-[760px] text-left text-sm">
                     <caption className="sr-only">Global SaaS subscription transactions</caption>
-                    <thead className="border-b border-[#EBECEE] bg-[#F8F9FA] text-xs font-semibold tracking-wide text-[#787D86] uppercase">
+                    <thead className="border-b border-[#EAECF0] bg-[#F9FAFB] text-[11px] font-medium uppercase tracking-wider text-[#667085]">
                       <tr>
                         <th className="px-5 py-3.5">Reference</th>
                         <th className="px-4 py-3.5">Company</th>
@@ -2084,20 +2099,20 @@ export function AdminConsolePage() {
                         <th className="px-5 py-3.5">Date</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#F1F2F4]">
+                    <tbody className="divide-y divide-[#EAECF0]">
                       {transactions.length === 0 ? (
                         <tr>
-                          <td colSpan={7} className="px-5 py-10 text-center text-xs text-[#787D86]">
+                          <td colSpan={7} className="px-5 py-10 text-center text-xs text-[#667085]">
                             No transactions found.
                           </td>
                         </tr>
                       ) : (
                         transactions.map((tx) => (
-                          <tr key={tx.id} className="hover:bg-[#FAFAFA]">
-                            <td className="px-5 py-3.5 font-mono text-xs font-semibold text-[#1B212D]">
+                          <tr key={tx.id} className="hover:bg-[#F9FAFB]">
+                            <td className="px-5 py-3.5 font-mono text-xs font-semibold text-[#101828]">
                               {tx.reference}
                             </td>
-                            <td className="px-4 py-3.5 text-xs font-medium text-[#1B212D]">
+                            <td className="px-4 py-3.5 text-xs font-medium text-[#101828]">
                               {tx.business?.name ?? `Company #${tx.business_id}`}
                             </td>
                             <td className="px-4 py-3.5 text-xs capitalize text-[#4B5563]">
@@ -2106,13 +2121,13 @@ export function AdminConsolePage() {
                             <td className="px-4 py-3.5 text-xs capitalize text-[#4B5563]">
                               {tx.provider}
                             </td>
-                            <td className="px-4 py-3.5 text-right text-xs font-bold text-[#1B212D] tabular-nums">
+                            <td className="px-4 py-3.5 text-right text-xs font-bold text-[#101828] tabular-nums">
                               {formatNaira(tx.amount_kobo)}
                             </td>
                             <td className="px-4 py-3.5">
                               <StatusPill value={tx.status} />
                             </td>
-                            <td className="px-5 py-3.5 text-xs text-[#787D86] tabular-nums">
+                            <td className="px-5 py-3.5 text-xs text-[#667085] tabular-nums">
                               {formatDate(tx.paid_at ?? tx.created_at)}
                             </td>
                           </tr>
@@ -2131,7 +2146,7 @@ export function AdminConsolePage() {
             <div className="grid gap-6 lg:grid-cols-2">
               <div className={`${CARD_CLASS} min-w-0 space-y-5 p-5`}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-sm font-semibold text-[#1B212D]">Website CMS Pages</h2>
+                  <h2 className="text-sm font-semibold text-[#101828]">Website CMS Pages</h2>
                   {cmsEditingId && (
                     <button
                       type="button"
@@ -2145,7 +2160,7 @@ export function AdminConsolePage() {
                           is_published: true,
                         });
                       }}
-                      className="text-xs font-semibold text-[#29A073] hover:underline"
+                      className="text-xs font-semibold text-[#0B5D38] hover:underline"
                     >
                       + New Page
                     </button>
@@ -2156,11 +2171,11 @@ export function AdminConsolePage() {
                   {cmsPages.map((page) => (
                     <div
                       key={page.id}
-                      className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#EBECEE] bg-[#F8F9FA] px-3.5 py-2.5"
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#EAECF0] bg-[#F9FAFB] px-3.5 py-2.5"
                     >
                       <div className="min-w-0">
-                        <div className="truncate text-xs font-bold text-[#1B212D]">{page.title}</div>
-                        <div className="font-mono text-[11px] text-[#787D86]">/{page.slug}</div>
+                        <div className="truncate text-xs font-bold text-[#101828]">{page.title}</div>
+                        <div className="font-mono text-[11px] text-[#667085]">/{page.slug}</div>
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
                         <StatusPill value={page.is_published ? 'published' : 'draft'} />
@@ -2185,7 +2200,7 @@ export function AdminConsolePage() {
                   ))}
                 </div>
 
-                <form onSubmit={(e) => void handleSaveCmsPage(e)} className="space-y-3 border-t border-[#EBECEE] pt-4">
+                <form onSubmit={(e) => void handleSaveCmsPage(e)} className="space-y-3 border-t border-[#EAECF0] pt-4">
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div>
                       <label htmlFor={`${baseId}-cms-slug`} className={LABEL_CLASS}>
@@ -2238,13 +2253,13 @@ export function AdminConsolePage() {
                       className={INPUT_CLASS}
                     />
                   </div>
-                  <label htmlFor={`${baseId}-cms-pub`} className="flex items-center gap-2 text-xs font-medium text-[#1B212D]">
+                  <label htmlFor={`${baseId}-cms-pub`} className="flex items-center gap-2 text-xs font-medium text-[#101828]">
                     <input
                       id={`${baseId}-cms-pub`}
                       type="checkbox"
                       checked={cmsForm.is_published}
                       onChange={(e) => setCmsForm({ ...cmsForm, is_published: e.target.checked })}
-                      className="h-4 w-4 rounded"
+                      className="h-4 w-4 rounded accent-[#0B5D38]"
                     />
                     Published publicly
                   </label>
@@ -2263,7 +2278,7 @@ export function AdminConsolePage() {
               </div>
 
               <div className={`${CARD_CLASS} min-w-0 space-y-5 p-5`}>
-                <h2 className="text-sm font-semibold text-[#1B212D]">Platform Announcements</h2>
+                <h2 className="text-sm font-semibold text-[#101828]">Platform Announcements</h2>
                 <form
                   onSubmit={(e) => void handlePublishAnnouncement(e)}
                   className={`${SUBTLE_PANEL_CLASS} space-y-3 p-4`}
@@ -2349,21 +2364,21 @@ export function AdminConsolePage() {
 
                 <div className="space-y-2.5">
                   {announcements.length === 0 ? (
-                    <div className="py-6 text-center text-xs text-[#787D86]">
+                    <div className="py-6 text-center text-xs text-[#667085]">
                       No active or archived announcements.
                     </div>
                   ) : (
                     announcements.map((ann) => (
                       <div
                         key={ann.id}
-                        className="rounded-xl border border-[#EBECEE] bg-white p-3.5"
+                        className="rounded-xl border border-[#EAECF0] bg-white p-3.5"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div>
-                            <div className="text-xs font-bold text-[#1B212D]">{ann.title}</div>
+                            <div className="text-xs font-bold text-[#101828]">{ann.title}</div>
                             <div className="mt-1 flex items-center gap-2">
                               <StatusPill value={ann.severity} />
-                              <span className="text-[11px] capitalize text-[#787D86]">
+                              <span className="text-[11px] capitalize text-[#667085]">
                                 Audience: {ann.audience}
                               </span>
                             </div>
@@ -2372,7 +2387,7 @@ export function AdminConsolePage() {
                             <button
                               type="button"
                               onClick={() => void handleToggleAnnouncement(ann)}
-                              className="rounded-lg border border-[#E5E7EB] px-2 py-1 text-[11px] font-semibold text-[#1B212D] hover:bg-[#F8F9FA]"
+                              className="rounded-lg border border-[#D0D5DD] px-2 py-1 text-[11px] font-semibold text-[#101828] hover:bg-[#F9FAFB]"
                             >
                               {ann.is_active ? 'Pause' : 'Activate'}
                             </button>
@@ -2401,8 +2416,8 @@ export function AdminConsolePage() {
             <div className="grid gap-6 lg:grid-cols-2">
               <div className={`${CARD_CLASS} min-w-0 space-y-4 p-5`}>
                 <div className="flex items-center gap-2">
-                  <Mail className="h-4 w-4 text-[#1B212D]" />
-                  <h2 className="text-sm font-semibold text-[#1B212D]">
+                  <Mail className="h-4 w-4 text-[#101828]" />
+                  <h2 className="text-sm font-semibold text-[#101828]">
                     Global Notification Templates
                   </h2>
                 </div>
@@ -2415,8 +2430,8 @@ export function AdminConsolePage() {
                       onClick={() => handleSelectTemplate(tpl)}
                       className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
                         selectedTemplateId === tpl.id
-                          ? 'border-[#1B212D] bg-[#1B212D] text-[#C8EE44]'
-                          : 'border-[#E5E7EB] bg-[#F8F9FA] text-[#4B5563] hover:text-[#1B212D]'
+                          ? 'border-[#0B5D38] bg-[#0B5D38] text-white'
+                          : 'border-[#D0D5DD] bg-[#F9FAFB] text-[#4B5563] hover:text-[#101828]'
                       }`}
                     >
                       {tpl.name}
@@ -2482,7 +2497,7 @@ export function AdminConsolePage() {
                         className={`${INPUT_CLASS} font-mono text-xs`}
                       />
                     </div>
-                    <label htmlFor={`${baseId}-tpl-active`} className="flex items-center gap-2 text-xs font-medium text-[#1B212D]">
+                    <label htmlFor={`${baseId}-tpl-active`} className="flex items-center gap-2 text-xs font-medium text-[#101828]">
                       <input
                         id={`${baseId}-tpl-active`}
                         type="checkbox"
@@ -2490,7 +2505,7 @@ export function AdminConsolePage() {
                         onChange={(e) =>
                           setTemplateForm({ ...templateForm, is_active: e.target.checked })
                         }
-                        className="h-4 w-4 rounded"
+                        className="h-4 w-4 rounded accent-[#0B5D38]"
                       />
                       Template active
                     </label>
@@ -2503,7 +2518,7 @@ export function AdminConsolePage() {
                     </button>
                   </form>
                 ) : (
-                  <div className="py-8 text-center text-xs text-[#787D86]">
+                  <div className="py-8 text-center text-xs text-[#667085]">
                     No global notification templates found.
                   </div>
                 )}
@@ -2511,14 +2526,87 @@ export function AdminConsolePage() {
 
               <form onSubmit={(e) => void handleSavePlatformSettings(e)} className={`${CARD_CLASS} min-w-0 space-y-4 p-5`}>
                 <div className="flex items-center gap-2">
-                  <Settings className="h-4 w-4 text-[#1B212D]" />
-                  <h2 className="text-sm font-semibold text-[#1B212D]">
+                  <Settings className="h-4 w-4 text-[#101828]" />
+                  <h2 className="text-sm font-semibold text-[#101828]">
                     Platform Integrations & Maintenance
                   </h2>
                 </div>
 
                 <div className={`${SUBTLE_PANEL_CLASS} space-y-3 p-4`}>
-                  <label htmlFor={`${baseId}-maint-enable`} className="flex items-center gap-2 text-xs font-bold text-[#1B212D]">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-bold text-[#101828]">Active Payment Provider</p>
+                      <p className="text-[11px] text-[#667085]">
+                        Switch live checkout routing anytime between Paystack, Bachs, and Flutterwave.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="grid gap-2.5 sm:grid-cols-3">
+                    {(paymentProviders.length > 0
+                      ? paymentProviders
+                      : [
+                          { key: 'paystack' as const, label: 'Paystack', configured: false, active: activePaymentProvider === 'paystack' },
+                          { key: 'bachs' as const, label: 'Bachs', configured: false, active: activePaymentProvider === 'bachs' },
+                          { key: 'flutterwave' as const, label: 'Flutterwave', configured: false, active: activePaymentProvider === 'flutterwave' },
+                        ]
+                    ).map((provider) => {
+                      const isSelected = activePaymentProvider === provider.key;
+                      return (
+                        <button
+                          key={provider.key}
+                          type="button"
+                          disabled={busyAction === `switch-provider-${provider.key}`}
+                          onClick={() =>
+                            void runAction(
+                              `switch-provider-${provider.key}`,
+                              async () => {
+                                const res = await apiFetch<{
+                                  active_payment_provider: 'paystack' | 'bachs' | 'flutterwave';
+                                  payment_providers: Array<{
+                                    key: 'paystack' | 'bachs' | 'flutterwave';
+                                    label: string;
+                                    configured: boolean;
+                                    active: boolean;
+                                  }>;
+                                }>('/admin/settings', {
+                                  method: 'PUT',
+                                  body: JSON.stringify({ active_payment_provider: provider.key }),
+                                });
+                                setActivePaymentProvider(res.active_payment_provider);
+                                setPaymentProviders(res.payment_providers);
+                              },
+                              `Active payment provider switched to ${provider.label}.`
+                            )
+                          }
+                          className={`flex flex-col items-start gap-1 rounded-xl border p-3 text-left transition ${
+                            isSelected
+                              ? 'border-[#0B5D38] bg-[#F4FBF7] ring-1 ring-[#0B5D38]/20'
+                              : 'border-[#EAECF0] bg-white hover:border-[#D0D5DD]'
+                          }`}
+                        >
+                          <div className="flex w-full items-center justify-between gap-2">
+                            <span className="text-xs font-bold text-[#101828]">{provider.label}</span>
+                            {isSelected && (
+                              <span className="rounded-full bg-[#0B5D38] px-2 py-0.5 text-[10px] font-semibold text-white">
+                                Active
+                              </span>
+                            )}
+                          </div>
+                          <span
+                            className={`text-[11px] font-medium ${
+                              provider.configured ? 'text-[#067647]' : 'text-amber-700'
+                            }`}
+                          >
+                            {provider.configured ? 'API key configured' : 'Needs env key'}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className={`${SUBTLE_PANEL_CLASS} space-y-3 p-4`}>
+                  <label htmlFor={`${baseId}-maint-enable`} className="flex items-center gap-2 text-xs font-bold text-[#101828]">
                     <input
                       id={`${baseId}-maint-enable`}
                       type="checkbox"
@@ -2532,7 +2620,7 @@ export function AdminConsolePage() {
                           },
                         }))
                       }
-                      className="h-4 w-4 rounded"
+                      className="h-4 w-4 rounded accent-[#0B5D38]"
                     />
                     Enable Platform Maintenance Mode (HTTP 503 for non-admin routes)
                   </label>
@@ -2643,7 +2731,7 @@ export function AdminConsolePage() {
                 </div>
 
                 <div className="flex flex-wrap gap-4 pt-1">
-                  <label htmlFor={`${baseId}-set-reverb`} className="flex items-center gap-2 text-xs font-medium text-[#1B212D]">
+                  <label htmlFor={`${baseId}-set-reverb`} className="flex items-center gap-2 text-xs font-medium text-[#101828]">
                     <input
                       id={`${baseId}-set-reverb`}
                       type="checkbox"
@@ -2657,11 +2745,11 @@ export function AdminConsolePage() {
                           },
                         }))
                       }
-                      className="h-4 w-4 rounded"
+                      className="h-4 w-4 rounded accent-[#0B5D38]"
                     />
                     Laravel Reverb Real-Time Enabled
                   </label>
-                  <label htmlFor={`${baseId}-set-reg`} className="flex items-center gap-2 text-xs font-medium text-[#1B212D]">
+                  <label htmlFor={`${baseId}-set-reg`} className="flex items-center gap-2 text-xs font-medium text-[#101828]">
                     <input
                       id={`${baseId}-set-reg`}
                       type="checkbox"
@@ -2675,7 +2763,7 @@ export function AdminConsolePage() {
                           },
                         }))
                       }
-                      className="h-4 w-4 rounded"
+                      className="h-4 w-4 rounded accent-[#0B5D38]"
                     />
                     Public Self-Service Registration
                   </label>
@@ -2728,11 +2816,11 @@ export function AdminConsolePage() {
                 </select>
               </div>
 
-              <div className="overflow-hidden rounded-xl border border-[#EBECEE] bg-white">
+              <div className="overflow-hidden rounded-xl border border-[#EAECF0] bg-white">
                 <div tabIndex={0} role="region" aria-label="Support tickets" className="overflow-x-auto">
                   <table className="w-full min-w-[760px] text-left text-sm">
                     <caption className="sr-only">Platform support desk queue</caption>
-                    <thead className="border-b border-[#EBECEE] bg-[#F8F9FA] text-xs font-semibold tracking-wide text-[#787D86] uppercase">
+                    <thead className="border-b border-[#EAECF0] bg-[#F9FAFB] text-[11px] font-medium uppercase tracking-wider text-[#667085]">
                       <tr>
                         <th className="px-5 py-3.5">Ticket</th>
                         <th className="px-4 py-3.5">Company / User</th>
@@ -2743,18 +2831,18 @@ export function AdminConsolePage() {
                         <th className="px-5 py-3.5 text-right">Action</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#F1F2F4]">
+                    <tbody className="divide-y divide-[#EAECF0]">
                       {tickets.length === 0 ? (
                         <tr>
-                          <td colSpan={7} className="px-5 py-10 text-center text-xs text-[#787D86]">
+                          <td colSpan={7} className="px-5 py-10 text-center text-xs text-[#667085]">
                             No support tickets in this queue.
                           </td>
                         </tr>
                       ) : (
                         tickets.map((ticket) => (
-                          <tr key={ticket.id} className="hover:bg-[#FAFAFA]">
+                          <tr key={ticket.id} className="hover:bg-[#F9FAFB]">
                             <td className="px-5 py-3.5">
-                              <div className="font-mono text-xs font-bold text-[#1B212D]">
+                              <div className="font-mono text-xs font-bold text-[#101828]">
                                 {ticket.ticket_number}
                               </div>
                               <div className="text-xs font-medium text-[#4B5563]">
@@ -2762,10 +2850,10 @@ export function AdminConsolePage() {
                               </div>
                             </td>
                             <td className="px-4 py-3.5 text-xs">
-                              <div className="font-semibold text-[#1B212D]">
+                              <div className="font-semibold text-[#101828]">
                                 {ticket.business?.name ?? 'Platform Account'}
                               </div>
-                              <div className="text-[#787D86]">{ticket.user?.email ?? '—'}</div>
+                              <div className="text-[#667085]">{ticket.user?.email ?? '—'}</div>
                             </td>
                             <td className="px-4 py-3.5 text-xs capitalize text-[#4B5563]">
                               {ticket.category}
@@ -2776,7 +2864,7 @@ export function AdminConsolePage() {
                             <td className="px-4 py-3.5">
                               <StatusPill value={ticket.status} />
                             </td>
-                            <td className="px-4 py-3.5 text-xs text-[#787D86] tabular-nums">
+                            <td className="px-4 py-3.5 text-xs text-[#667085] tabular-nums">
                               {formatDate(ticket.last_reply_at ?? ticket.created_at)}
                             </td>
                             <td className="px-5 py-3.5 text-right">
@@ -2839,8 +2927,8 @@ export function AdminConsolePage() {
               </div>
 
               <div className={`${CARD_CLASS} min-w-0 overflow-hidden`}>
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EBECEE] px-5 py-4">
-                  <h2 className="text-sm font-semibold text-[#1B212D]">Failed Queue Jobs</h2>
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EAECF0] px-5 py-4">
+                  <h2 className="text-sm font-semibold text-[#101828]">Failed Queue Jobs</h2>
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
@@ -2867,7 +2955,7 @@ export function AdminConsolePage() {
                 <div tabIndex={0} role="region" aria-label="Failed jobs table" className="overflow-x-auto">
                   <table className="w-full min-w-[700px] text-left text-sm">
                     <caption className="sr-only">Failed background queue jobs</caption>
-                    <thead className="border-b border-[#EBECEE] bg-[#F8F9FA] text-xs font-semibold tracking-wide text-[#787D86] uppercase">
+                    <thead className="border-b border-[#EAECF0] bg-[#F9FAFB] text-[11px] font-medium uppercase tracking-wider text-[#667085]">
                       <tr>
                         <th className="px-5 py-3">UUID / Queue</th>
                         <th className="px-4 py-3">Exception</th>
@@ -2875,10 +2963,10 @@ export function AdminConsolePage() {
                         <th className="px-5 py-3 text-right">Retry</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#F1F2F4]">
+                    <tbody className="divide-y divide-[#EAECF0]">
                       {(systemHealth?.failed_jobs ?? []).length === 0 ? (
                         <tr>
-                          <td colSpan={4} className="px-5 py-8 text-center text-xs text-[#787D86]">
+                          <td colSpan={4} className="px-5 py-8 text-center text-xs text-[#667085]">
                             Zero failed queue jobs. Background workers are healthy.
                           </td>
                         </tr>
@@ -2886,15 +2974,15 @@ export function AdminConsolePage() {
                         (systemHealth?.failed_jobs ?? []).map((job) => (
                           <tr key={job.id}>
                             <td className="px-5 py-3">
-                              <div className="font-mono text-xs font-semibold text-[#1B212D]">
+                              <div className="font-mono text-xs font-semibold text-[#101828]">
                                 {job.uuid}
                               </div>
-                              <div className="text-[11px] text-[#787D86]">Queue: {job.queue}</div>
+                              <div className="text-[11px] text-[#667085]">Queue: {job.queue}</div>
                             </td>
                             <td className="max-w-md truncate px-4 py-3 font-mono text-xs text-rose-700">
                               {job.exception}
                             </td>
-                            <td className="px-4 py-3 text-xs text-[#787D86] tabular-nums">
+                            <td className="px-4 py-3 text-xs text-[#667085] tabular-nums">
                               {formatDate(job.failed_at)}
                             </td>
                             <td className="px-5 py-3 text-right">
@@ -2917,7 +3005,7 @@ export function AdminConsolePage() {
 
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <h2 className="text-sm font-semibold text-[#1B212D]">Platform Audit Trail</h2>
+                  <h2 className="text-sm font-semibold text-[#101828]">Platform Audit Trail</h2>
                   <div className="relative w-full sm:w-64">
                     <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-[#9CA3AF]" />
                     <input
@@ -2934,11 +3022,11 @@ export function AdminConsolePage() {
                   </div>
                 </div>
 
-                <div className="overflow-hidden rounded-xl border border-[#EBECEE] bg-white">
+                <div className="overflow-hidden rounded-xl border border-[#EAECF0] bg-white">
                   <div tabIndex={0} role="region" aria-label="Platform audit logs" className="overflow-x-auto">
                     <table className="w-full min-w-[740px] text-left text-sm">
                       <caption className="sr-only">Platform security and administrative audit logs</caption>
-                      <thead className="border-b border-[#EBECEE] bg-[#F8F9FA] text-xs font-semibold tracking-wide text-[#787D86] uppercase">
+                      <thead className="border-b border-[#EAECF0] bg-[#F9FAFB] text-[11px] font-medium uppercase tracking-wider text-[#667085]">
                         <tr>
                           <th className="px-5 py-3">Action</th>
                           <th className="px-4 py-3">Actor</th>
@@ -2948,17 +3036,17 @@ export function AdminConsolePage() {
                           <th className="px-5 py-3">Date</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#F1F2F4]">
+                      <tbody className="divide-y divide-[#EAECF0]">
                         {auditLogs.length === 0 ? (
                           <tr>
-                            <td colSpan={6} className="px-5 py-8 text-center text-xs text-[#787D86]">
+                            <td colSpan={6} className="px-5 py-8 text-center text-xs text-[#667085]">
                               No audit events recorded.
                             </td>
                           </tr>
                         ) : (
                           auditLogs.map((log) => (
-                            <tr key={log.id} className="hover:bg-[#FAFAFA]">
-                              <td className="px-5 py-3 font-mono text-xs font-semibold text-[#1B212D]">
+                            <tr key={log.id} className="hover:bg-[#F9FAFB]">
+                              <td className="px-5 py-3 font-mono text-xs font-semibold text-[#101828]">
                                 {log.action}
                               </td>
                               <td className="px-4 py-3 text-xs text-[#4B5563]">
@@ -2967,13 +3055,13 @@ export function AdminConsolePage() {
                               <td className="px-4 py-3 text-xs text-[#4B5563]">
                                 {log.business?.name ?? 'Platform'}
                               </td>
-                              <td className="px-4 py-3 font-mono text-xs text-[#787D86]">
+                              <td className="px-4 py-3 font-mono text-xs text-[#667085]">
                                 {log.subject_type ? `${log.subject_type}#${log.subject_id ?? ''}` : '—'}
                               </td>
-                              <td className="px-4 py-3 font-mono text-xs text-[#787D86]">
+                              <td className="px-4 py-3 font-mono text-xs text-[#667085]">
                                 {log.ip_address ?? '—'}
                               </td>
-                              <td className="px-5 py-3 text-xs text-[#787D86] tabular-nums">
+                              <td className="px-5 py-3 text-xs text-[#667085] tabular-nums">
                                 {formatEpochOrDate(log.created_at)}
                               </td>
                             </tr>
@@ -3163,10 +3251,10 @@ export function AdminConsolePage() {
             <div className={`${SUBTLE_PANEL_CLASS} min-w-0 space-y-3 p-4`}>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="text-xs font-bold text-[#1B212D]">
+                  <div className="text-xs font-bold text-[#101828]">
                     Isolated Tenant Schema & Backups
                   </div>
-                  <div className="mt-0.5 text-[11px] text-[#787D86] tabular-nums">
+                  <div className="mt-0.5 text-[11px] text-[#667085] tabular-nums">
                     {inspectedCompany.tenancy.tables.length} tables ·{' '}
                     {inspectedCompany.tenancy.indexes_count} indexes · Provisioned{' '}
                     {formatDate(inspectedCompany.tenancy.provisioned_at)}
@@ -3201,7 +3289,7 @@ export function AdminConsolePage() {
                   {inspectedCompany.tenancy.tables.map((tbl) => (
                     <span
                       key={tbl}
-                      className="rounded border border-[#EBECEE] bg-white px-2 py-0.5 font-mono text-[11px] text-[#4B5563]"
+                      className="rounded border border-[#EAECF0] bg-white px-2 py-0.5 font-mono text-[11px] text-[#4B5563]"
                     >
                       {tbl}
                     </span>
@@ -3210,19 +3298,19 @@ export function AdminConsolePage() {
               )}
 
               {inspectedCompany.tenancy.backups.length > 0 && (
-                <div className="space-y-1.5 border-t border-[#EBECEE] pt-3">
-                  <div className="text-[11px] font-semibold uppercase tracking-wide text-[#787D86]">
+                <div className="space-y-1.5 border-t border-[#EAECF0] pt-3">
+                  <div className="text-[11px] font-semibold uppercase tracking-wide text-[#667085]">
                     Recent Tenant Snapshots
                   </div>
                   {inspectedCompany.tenancy.backups.slice(0, 5).map((bk) => (
                     <div
                       key={bk.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#EBECEE] bg-white px-3 py-2 text-xs"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#EAECF0] bg-white px-3 py-2 text-xs"
                     >
-                      <span className="font-mono text-[#1B212D]">
+                      <span className="font-mono text-[#101828]">
                         Backup #{bk.id} ({bk.tables_count} tables · {formatBytes(bk.size_bytes)})
                       </span>
-                      <span className="text-[#787D86] tabular-nums">
+                      <span className="text-[#667085] tabular-nums">
                         {formatDate(bk.created_at)}
                       </span>
                     </div>
@@ -3232,9 +3320,9 @@ export function AdminConsolePage() {
             </div>
 
             {/* Module Overrides */}
-            <div className="min-w-0 space-y-3 rounded-xl border border-[#EBECEE] p-4">
+            <div className="min-w-0 space-y-3 rounded-xl border border-[#EAECF0] p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-xs font-bold text-[#1B212D]">Business OS Module Toggles</h3>
+                <h3 className="text-xs font-bold text-[#101828]">Business OS Module Toggles</h3>
                 <button
                   type="button"
                   disabled={busyAction === 'company-modules'}
@@ -3255,7 +3343,7 @@ export function AdminConsolePage() {
                     <label
                       key={mod.key}
                       htmlFor={modId}
-                      className="flex items-center gap-2.5 rounded-lg border border-[#EBECEE] bg-[#FAFAFA] px-3 py-2 text-xs font-medium text-[#1B212D]"
+                      className="flex items-center gap-2.5 rounded-lg border border-[#EAECF0] bg-[#F9FAFB] px-3 py-2 text-xs font-medium text-[#101828]"
                     >
                       <input
                         id={modId}
@@ -3268,7 +3356,7 @@ export function AdminConsolePage() {
                               : prev.filter((k) => k !== mod.key)
                           );
                         }}
-                        className="h-4 w-4 rounded"
+                        className="h-4 w-4 rounded accent-[#0B5D38]"
                       />
                       <span>{mod.name}</span>
                     </label>
@@ -3279,8 +3367,8 @@ export function AdminConsolePage() {
 
             {/* Plan Override & Danger Zone */}
             <div className="grid gap-4 sm:grid-cols-2">
-              <div className="min-w-0 space-y-3 rounded-xl border border-[#EBECEE] p-4">
-                <h3 className="text-xs font-bold text-[#1B212D]">Subscription Plan Override</h3>
+              <div className="min-w-0 space-y-3 rounded-xl border border-[#EAECF0] p-4">
+                <h3 className="text-xs font-bold text-[#101828]">Subscription Plan Override</h3>
                 <div>
                   <label htmlFor={`${baseId}-insp-plan`} className={LABEL_CLASS}>
                     Plan
@@ -3386,7 +3474,7 @@ export function AdminConsolePage() {
       >
         {activeTicket && (
           <div className="space-y-5">
-            <div className="grid gap-3 rounded-xl border border-[#EBECEE] bg-[#F8F9FA] p-4 sm:grid-cols-3">
+            <div className="grid gap-3 rounded-xl border border-[#EAECF0] bg-[#F9FAFB] p-4 sm:grid-cols-3">
               <div>
                 <label htmlFor={`${baseId}-tkt-status`} className={LABEL_CLASS}>
                   Status
@@ -3433,7 +3521,7 @@ export function AdminConsolePage() {
 
             <div className="max-h-64 space-y-2.5 overflow-y-auto pr-1">
               {(activeTicket.replies ?? []).length === 0 ? (
-                <div className="py-6 text-center text-xs text-[#787D86]">
+                <div className="py-6 text-center text-xs text-[#667085]">
                   No replies yet on this ticket.
                 </div>
               ) : (
@@ -3442,8 +3530,8 @@ export function AdminConsolePage() {
                     key={reply.id}
                     className={`rounded-xl border p-3.5 text-xs ${
                       reply.is_admin_reply
-                        ? 'border-[#1B212D]/20 bg-[#1B212D] text-white'
-                        : 'border-[#EBECEE] bg-white text-[#1B212D]'
+                        ? 'border-[#0B5D38]/20 bg-[#0B5D38] text-white'
+                        : 'border-[#EAECF0] bg-white text-[#101828]'
                     }`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -3454,7 +3542,7 @@ export function AdminConsolePage() {
                       </span>
                       <span
                         className={`text-[11px] tabular-nums ${
-                          reply.is_admin_reply ? 'text-[#9CA3AF]' : 'text-[#787D86]'
+                          reply.is_admin_reply ? 'text-white/70' : 'text-[#667085]'
                         }`}
                       >
                         {formatDate(reply.created_at)}
@@ -3462,7 +3550,7 @@ export function AdminConsolePage() {
                     </div>
                     <p
                       className={`mt-1.5 whitespace-pre-wrap leading-relaxed ${
-                        reply.is_admin_reply ? 'text-[#E5E7EB]' : 'text-[#4B5563]'
+                        reply.is_admin_reply ? 'text-white/95' : 'text-[#4B5563]'
                       }`}
                     >
                       {reply.message}
@@ -3472,7 +3560,7 @@ export function AdminConsolePage() {
               )}
             </div>
 
-            <form onSubmit={(e) => void handleReplyTicket(e)} className="space-y-3 border-t border-[#EBECEE] pt-4">
+            <form onSubmit={(e) => void handleReplyTicket(e)} className="space-y-3 border-t border-[#EAECF0] pt-4">
               <div>
                 <label htmlFor={`${baseId}-tkt-reply`} className={LABEL_CLASS}>
                   Admin Reply

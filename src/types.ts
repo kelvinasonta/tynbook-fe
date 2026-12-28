@@ -9,8 +9,18 @@ export interface User {
   avatar_url?: string | null;
   email_verified_at?: string | null;
   oauth_provider?: string | null;
+  has_password?: boolean;
+  two_factor_enabled?: boolean;
   is_super_admin?: boolean;
   is_suspended?: boolean;
+}
+
+export interface AuthMeResponse {
+  user: User;
+  business: Business;
+  role?: OrganizationRole | null;
+  permissions?: string[];
+  organizations?: OrganizationSummary[];
 }
 
 export type OrganizationRole = string;
@@ -160,6 +170,8 @@ export interface Business {
   account_number: string | null;
   account_name: string | null;
   paystack_payment_link: string | null;
+  preferred_payment_gateway?: 'paystack' | 'bachs';
+  paystack_public_key?: string | null;
   default_vat_rate: number;
   vat_registered?: boolean;
   default_wht_rate: number;
@@ -174,6 +186,8 @@ export interface Business {
   has_einvoice_credentials?: boolean;
   has_whatsapp_credentials?: boolean;
   has_termii_credentials?: boolean;
+  has_paystack_credentials?: boolean;
+  has_bachs_credentials?: boolean;
   whatsapp_phone_number_id?: string | null;
   whatsapp_api_version?: string;
   whatsapp_template_namespace?: string | null;
@@ -356,6 +370,8 @@ export interface Customer {
   work_phone?: string | null;
   currency?: string;
   tin: string | null;
+  bank_account_number?: string | null;
+  bank_name?: string | null;
   website?: string | null;
   department?: string | null;
   designation?: string | null;
@@ -434,7 +450,7 @@ export interface Payment {
   invoice_id: number;
   customer_id: number;
   amount_kobo: number;
-  method: 'bank_transfer' | 'paystack' | 'pos' | 'cash';
+  method: 'bank_transfer' | 'paystack' | 'bachs' | 'flutterwave' | 'pos' | 'cash';
   status: 'pending_verification' | 'confirmed' | 'rejected';
   reference: string | null;
   payer_name: string | null;
@@ -519,6 +535,7 @@ export interface Invoice {
   customer_id: number;
   template_id?: number | null;
   document_type?: DocumentType;
+  currency?: string;
   invoice_number: string;
   public_token: string;
   issue_date: string;
@@ -593,6 +610,7 @@ export interface Invoice {
   einvoice_payload?: Record<string, unknown> | null;
   einvoice_last_error?: string | null;
   sent_at: string | null;
+  scheduled_send_at?: string | null;
   paid_at: string | null;
   customer?: Customer;
   business?: Business;

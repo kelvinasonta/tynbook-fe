@@ -1,23 +1,25 @@
 import {
-  BellRing,
   Building2,
   Check,
   CreditCard,
   Database,
+  Download,
   FileCheck2,
+  History,
   ImagePlus,
   Layers,
-  LayoutTemplate,
+  Mail,
   Palette,
   Percent,
   Plus,
   RotateCcw,
   Save,
   SlidersHorizontal,
+  Sparkles,
   Trash2,
 } from 'lucide-react';
-import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { DocumentHeader } from '../components/DocumentHeader';
 import { PageHeader } from '../components/PageHeader';
 import {
@@ -31,32 +33,12 @@ import {
 import { useAuth } from '../context/useAuth';
 import { useToast } from '../context/useToast';
 import { apiFetch, ApiError } from '../lib/api';
+import { orgPath } from '../lib/workspaceRoute';
 import type { Business, OrganizationSummary } from '../types';
-
-const TemplatesPage = lazy(() =>
-  import('./TemplatesPage').then((m) => ({ default: m.TemplatesPage })),
-);
-
-function TemplatesSectionFallback() {
-  return (
-    <div className="rounded-xl border border-[#EAECF0] bg-white p-6">
-      <div className="flex items-center gap-3 text-sm font-medium text-[#475467]">
-        <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#EAECF0] border-t-[#0B5D38]" />
-        Loading template studio...
-      </div>
-      <div className="mt-4 space-y-2.5">
-        <div className="h-4 w-48 animate-pulse rounded bg-[#F2F4F7]" />
-        <div className="h-24 w-full animate-pulse rounded-lg bg-[#F2F4F7]" />
-      </div>
-    </div>
-  );
-}
 
 type SettingsSection =
   | 'profile'
   | 'branding'
-  | 'templates'
-  | 'chasers'
   | 'payouts'
   | 'taxes'
   | 'einvoicing'
@@ -71,14 +53,19 @@ const SETTINGS_SECTIONS: Array<{
 }> = [
   { key: 'profile', label: 'Organization Profile', icon: Building2 },
   { key: 'branding', label: 'Branding & Preview', icon: Palette },
-  { key: 'templates', label: 'Templates', icon: LayoutTemplate },
-  { key: 'chasers', label: 'Chaser Rules', icon: BellRing },
   { key: 'payouts', label: 'Bank & Payouts', icon: CreditCard },
-  { key: 'taxes', label: 'Taxes & Guardrails', icon: Percent },
+  { key: 'taxes', label: 'Taxes & Credit Rules', icon: Percent },
   { key: 'einvoicing', label: 'E-Invoicing (NRS)', icon: FileCheck2 },
   { key: 'terms', label: 'Payment Terms', icon: SlidersHorizontal },
   { key: 'organizations', label: 'Organizations', icon: Layers },
   { key: 'modules', label: 'Modules & Backups', icon: Database },
+];
+
+const WORKSPACE_TOOL_LINKS = [
+  { to: '/emails', label: 'Emails & Alerts', icon: Mail },
+  { to: '/data-ownership', label: 'Export Data', icon: Download },
+  { to: '/audit-logs', label: 'Activity History', icon: History },
+  { to: '/onboarding', label: 'Setup Guide', icon: Sparkles },
 ];
 
 export function SettingsPage({ initialSection = 'profile' }: { initialSection?: SettingsSection } = {}) {
@@ -97,12 +84,11 @@ export function SettingsPage({ initialSection = 'profile' }: { initialSection?: 
     address: business?.address ?? '',
     tagline: business?.tagline ?? '',
     website: business?.website ?? '',
-    brand_color: business?.brand_color ?? '#1B212D',
-    accent_color: business?.accent_color ?? '#C8EE44',
+    brand_color: business?.brand_color ?? '#0B5D38',
+    accent_color: business?.accent_color ?? '#9FE624',
     bank_name: business?.bank_name ?? '',
     account_number: business?.account_number ?? '',
     account_name: business?.account_name ?? '',
-    paystack_payment_link: business?.paystack_payment_link ?? '',
     default_vat_rate: String(business?.default_vat_rate ?? 7.5),
     vat_registered: business?.vat_registered ?? true,
     default_wht_rate: String(business?.default_wht_rate ?? 0),
@@ -198,7 +184,6 @@ export function SettingsPage({ initialSection = 'profile' }: { initialSection?: 
   const bankId = useId();
   const acctNumId = useId();
   const acctNameId = useId();
-  const paystackId = useId();
   const vatId = useId();
   const whtId = useId();
   const prefixId = useId();
@@ -234,7 +219,6 @@ export function SettingsPage({ initialSection = 'profile' }: { initialSection?: 
           bank_name: form.bank_name || null,
           account_number: form.account_number || null,
           account_name: form.account_name || null,
-          paystack_payment_link: form.paystack_payment_link || null,
           default_vat_rate: parseFloat(form.default_vat_rate) || 0,
           vat_registered: form.vat_registered,
           default_wht_rate: parseFloat(form.default_wht_rate) || 0,
@@ -474,6 +458,24 @@ export function SettingsPage({ initialSection = 'profile' }: { initialSection?: 
               </button>
             );
           })}
+
+          <div className="mt-2 border-t border-[#EAECF0] pt-3 lg:block">
+            <div className="hidden px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#98A2B3] lg:block">
+              Workspace Tools
+            </div>
+            <div className="flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
+              {WORKSPACE_TOOL_LINKS.map(({ to, label, icon: Icon }) => (
+                <Link
+                  key={to}
+                  to={orgPath(business?.uuid, to)}
+                  className="flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium text-[#475467] transition hover:bg-[#F9FAFB] hover:text-[#101828]"
+                >
+                  <Icon className="h-4 w-4 shrink-0 text-[#667085]" />
+                  <span className="whitespace-nowrap">{label}</span>
+                </Link>
+              ))}
+            </div>
+          </div>
         </nav>
 
         {/* Focused Active Settings Panel */}
@@ -809,20 +811,6 @@ export function SettingsPage({ initialSection = 'profile' }: { initialSection?: 
                         disabled={!isOwner}
                         value={form.account_name}
                         onChange={(e) => setForm({ ...form, account_name: e.target.value })}
-                        className={INPUT_CLASS}
-                      />
-                    </div>
-                    <div className="sm:col-span-3">
-                      <label htmlFor={paystackId} className={LABEL_CLASS}>
-                        Paystack Payment Link (Optional)
-                      </label>
-                      <input
-                        id={paystackId}
-                        type="url"
-                        disabled={!isOwner}
-                        value={form.paystack_payment_link}
-                        onChange={(e) => setForm({ ...form, paystack_payment_link: e.target.value })}
-                        placeholder="https://paystack.com/pay/your-business"
                         className={INPUT_CLASS}
                       />
                     </div>
@@ -1383,17 +1371,6 @@ export function SettingsPage({ initialSection = 'profile' }: { initialSection?: 
             </div>
           )}
 
-          {activeSection === 'templates' && (
-            <Suspense fallback={<TemplatesSectionFallback />}>
-              <TemplatesPage initialSection="studio" embedded />
-            </Suspense>
-          )}
-
-          {activeSection === 'chasers' && (
-            <Suspense fallback={<TemplatesSectionFallback />}>
-              <TemplatesPage initialSection="rules" embedded />
-            </Suspense>
-          )}
         </div>
       </div>
     </div>

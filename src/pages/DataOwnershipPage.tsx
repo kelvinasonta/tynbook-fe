@@ -244,7 +244,7 @@ export function DataOwnershipPage() {
 
   if (loading || !overview) {
     return (
-      <div className="py-16 text-center text-sm text-[#787D86]">
+      <div className="py-16 text-center text-sm text-[#667085]">
         Loading data portability &amp; ownership controls...
       </div>
     );
@@ -261,7 +261,7 @@ export function DataOwnershipPage() {
       desc: 'Contacts, company names, TINs, credit limits, and payment terms.',
       icon: Users,
       endpoint: '/exports/customers.csv',
-      filename: `collectng-customers-${overview.organization.id}.csv`,
+      filename: `tynbook-customers-${overview.organization.id}.csv`,
       tabular: true,
     },
     {
@@ -271,7 +271,7 @@ export function DataOwnershipPage() {
       desc: 'All invoices, tax breakdowns, balances, and lifecycle statuses.',
       icon: FileSpreadsheet,
       endpoint: '/exports/invoices.csv',
-      filename: `collectng-invoices-${overview.organization.id}.csv`,
+      filename: `tynbook-invoices-${overview.organization.id}.csv`,
       tabular: true,
     },
     {
@@ -281,7 +281,7 @@ export function DataOwnershipPage() {
       desc: 'Verified payments, Paystack/transfer references, and receipt numbers.',
       icon: Receipt,
       endpoint: '/exports/transactions.csv',
-      filename: `collectng-transactions-${overview.organization.id}.csv`,
+      filename: `tynbook-transactions-${overview.organization.id}.csv`,
       tabular: true,
     },
     {
@@ -291,7 +291,7 @@ export function DataOwnershipPage() {
       desc: 'All expense entries, categories, vendors, tax, and approval statuses.',
       icon: Wallet,
       endpoint: '/exports/expenses.csv',
-      filename: `collectng-expenses-${overview.organization.id}.csv`,
+      filename: `tynbook-expenses-${overview.organization.id}.csv`,
       tabular: true,
     },
     {
@@ -301,7 +301,7 @@ export function DataOwnershipPage() {
       desc: 'Summary of invoiced revenue, collections, expenses, and net cashflow.',
       icon: FileSpreadsheet,
       endpoint: '/exports/financial-report.csv',
-      filename: `collectng-financial-statement-${overview.organization.id}.csv`,
+      filename: `tynbook-financial-statement-${overview.organization.id}.csv`,
       tabular: true,
     },
     {
@@ -311,7 +311,7 @@ export function DataOwnershipPage() {
       desc: 'Every uploaded contract, LPO, receipt, and tax document plus manifest.',
       icon: FolderArchive,
       endpoint: '/exports/documents.zip',
-      filename: `collectng-company-documents-${overview.organization.id}.zip`,
+      filename: `tynbook-company-documents-${overview.organization.id}.zip`,
       tabular: false,
     },
   ];
@@ -351,9 +351,9 @@ export function DataOwnershipPage() {
       )}
 
       {/* Full Organization Archive Hero */}
-      <div className="rounded-2xl bg-[#1B212D] px-6 py-6 text-white sm:flex sm:items-center sm:justify-between">
+      <div className="rounded-2xl bg-[#101828] px-6 py-6 text-white sm:flex sm:items-center sm:justify-between">
         <div className="max-w-2xl">
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-[#C8EE44]/15 px-3 py-1 text-[11px] font-semibold text-[#C8EE44]">
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-[#0B5D38] px-3 py-1 text-[11px] font-semibold text-white">
             <Archive className="h-3.5 w-3.5" />
             Complete Business Portability Package
           </div>
@@ -373,7 +373,7 @@ export function DataOwnershipPage() {
               void downloadExport(
                 'full_archive',
                 '/exports/full-archive.zip',
-                `collectng-full-export-${overview.organization.id}.zip`
+                `tynbook-full-export-${overview.organization.id}.zip`
               )
             }
             className={BTN_MINT}
@@ -384,7 +384,7 @@ export function DataOwnershipPage() {
               : 'Download Full Organization ZIP'}
           </button>
           {!isOwner && (
-            <p className="mt-1 text-right text-[11px] text-[#929EAE]">Owner / Admin access required</p>
+            <p className="mt-1 text-right text-[11px] text-[#D0D5DD]">Owner / Admin access required</p>
           )}
         </div>
       </div>
@@ -398,15 +398,15 @@ export function DataOwnershipPage() {
             <div key={item.key} className={`${CARD_CLASS} flex flex-col justify-between p-5`}>
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#F5F6F8] text-[#1B212D]">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#F5F6F8] text-[#101828]">
                     <Icon className="h-4 w-4" />
                   </div>
-                  <span className="rounded-full bg-[#F8F9FA] px-2.5 py-0.5 text-[11px] font-semibold text-[#787D86]">
+                  <span className="rounded-full bg-[#F9FAFB] px-2.5 py-0.5 text-[11px] font-semibold text-[#667085]">
                     {item.count}
                   </span>
                 </div>
-                <h3 className="mt-3 text-sm font-bold text-[#1B212D]">{item.title}</h3>
-                <p className="mt-1 text-xs text-[#787D86]">{item.desc}</p>
+                <h3 className="mt-3 text-sm font-bold text-[#101828]">{item.title}</h3>
+                <p className="mt-1 text-xs text-[#667085]">{item.desc}</p>
               </div>
               <button
                 type="button"
@@ -436,12 +436,12 @@ export function DataOwnershipPage() {
       {/* Background / Queued Exports */}
       {exportJobs.length > 0 && (
         <div className={`${CARD_CLASS} overflow-hidden`}>
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EBECEE] px-5 py-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EAECF0] px-5 py-4">
             <div className="flex items-center gap-2">
               <Clock className="h-4 w-4 text-[#0B5D38]" />
               <div>
-                <h2 className="text-sm font-bold text-[#1B212D]">Recent Queued Exports</h2>
-                <p className="text-[11px] text-[#787D86]">
+                <h2 className="text-sm font-bold text-[#101828]">Recent Queued Exports</h2>
+                <p className="text-[11px] text-[#667085]">
                   Large exports processed in the background remain downloadable for 48 hours.
                 </p>
               </div>
@@ -454,7 +454,7 @@ export function DataOwnershipPage() {
               <RefreshCw className="h-3.5 w-3.5" /> Refresh
             </button>
           </div>
-          <div className="divide-y divide-[#F1F2F4]">
+          <div className="divide-y divide-[#EAECF0]">
             {exportJobs.map((job) => {
               const busy = downloadingKey === `job_${job.uuid}`;
               const statusBadge =
@@ -470,7 +470,7 @@ export function DataOwnershipPage() {
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="font-semibold capitalize text-[#1B212D]">
+                      <span className="font-semibold capitalize text-[#101828]">
                         {job.resource} ({job.format.toUpperCase()})
                       </span>
                       <span
@@ -479,7 +479,7 @@ export function DataOwnershipPage() {
                         {job.status}
                       </span>
                     </div>
-                    <p className="mt-0.5 text-[11px] text-[#787D86]">
+                    <p className="mt-0.5 text-[11px] text-[#667085]">
                       {job.row_count.toLocaleString()} row(s) • Requested {formatDate(job.created_at)}
                       {job.expires_at && job.status === 'ready'
                         ? ` • Expires ${formatDate(job.expires_at)}`
@@ -514,18 +514,18 @@ export function DataOwnershipPage() {
       <div className="grid gap-6 lg:grid-cols-2">
         <div className={`${CARD_CLASS} space-y-4 p-6`}>
           <div className="flex items-center gap-2.5">
-            <Shield className="h-5 w-5 text-[#29A073]" />
-            <h2 className="text-base font-bold text-[#1B212D]">
+            <Shield className="h-5 w-5 text-[#0B5D38]" />
+            <h2 className="text-base font-bold text-[#101828]">
               Retention &amp; Deletion Policy
             </h2>
           </div>
           <p className="text-xs leading-relaxed text-[#4B5563]">
             {overview.policy.statutory_retention_guidance}
           </p>
-          <ul className="space-y-2 rounded-xl border border-[#EBECEE] bg-[#F8F9FA] p-4 text-xs text-[#4B5563]">
+          <ul className="space-y-2 rounded-xl border border-[#EAECF0] bg-[#F9FAFB] p-4 text-xs text-[#4B5563]">
             {overview.policy.closure_rules.map((rule, idx) => (
               <li key={idx} className="flex gap-2">
-                <span className="font-bold text-[#1B212D]">{idx + 1}.</span>
+                <span className="font-bold text-[#101828]">{idx + 1}.</span>
                 <span>{rule}</span>
               </li>
             ))}
@@ -587,7 +587,7 @@ export function DataOwnershipPage() {
               </button>
             </div>
           ) : (
-            <p className="mt-4 text-xs text-[#787D86]">
+            <p className="mt-4 text-xs text-[#667085]">
               Only the organization owner ({business?.name}) can initiate closure or permanent deletion.
             </p>
           )}
@@ -659,13 +659,13 @@ export function DataOwnershipPage() {
               placeholder={overview.organization.name}
             />
           </div>
-          <label className="flex items-start gap-2 text-xs text-[#1B212D]">
+          <label className="flex items-start gap-2 text-xs text-[#101828]">
             <input
               type="checkbox"
               required
               checked={exportAcknowledged}
               onChange={(e) => setExportAcknowledged(e.target.checked)}
-              className="mt-0.5 rounded accent-rose-600"
+              className="mt-0.5 rounded accent-[#0B5D38]"
             />
             <span>
               I have exported any required business/tax records and understand all workspace data will be permanently erased.

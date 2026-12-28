@@ -191,7 +191,7 @@ export function InvoiceImportModal({ open, onClose, onImported }: InvoiceImportM
     <ModalDialog
       open={open}
       onClose={handleClose}
-      maxWidthClass="max-w-xl"
+      maxWidthClass="max-w-2xl lg:max-w-5xl"
       title="Import Invoices"
       subtitle="Upload an Excel (.xlsx) or CSV (.csv) spreadsheet to bring existing invoices into TynBook."
     >

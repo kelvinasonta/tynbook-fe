@@ -1,6 +1,6 @@
 import { Eye, EyeOff, ShieldCheck } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AuthSplitShell } from '../components/auth/AuthSplitShell';
 import { useAuth } from '../context/useAuth';
 import { useToast } from '../context/useToast';
@@ -12,7 +12,7 @@ const DARK_INPUT_CLASS =
 const DARK_LABEL_CLASS = 'mb-1.5 block text-xs font-medium text-[#D5E0DA]';
 
 export function AuthPage() {
-  const { login, register } = useAuth();
+  const { login, register, completeTwoFactorLogin } = useAuth();
   const { pushToast } = useToast();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -23,9 +23,11 @@ export function AuthPage() {
   const [name, setName] = useState('');
   const [businessName, setBusinessName] = useState('');
   const [phone, setPhone] = useState('');
-  const [email, setEmail] = useState(mode === 'register' ? '' : 'demo@collectng.ng');
+  const [email, setEmail] = useState(mode === 'register' ? '' : 'demo@tynbook.ng');
   const [password, setPassword] = useState(mode === 'register' ? '' : 'password');
   const [showPassword, setShowPassword] = useState(false);
+  const [twoFactorToken, setTwoFactorToken] = useState<string | null>(null);
+  const [twoFactorCode, setTwoFactorCode] = useState('');
   const [hasError, setHasError] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
@@ -34,6 +36,7 @@ export function AuthPage() {
   const phoneId = useId();
   const emailId = useId();
   const passwordId = useId();
+  const twoFactorId = useId();
   const passwordHintId = useId();
   const passwordToggleWarnId = useId();
   const formTitleId = useId();
@@ -54,7 +57,7 @@ export function AuthPage() {
       setPassword('');
       setSearchParams({ mode: 'register' }, { replace: true });
     } else {
-      setEmail('demo@collectng.ng');
+      setEmail('demo@tynbook.ng');
       setPassword('password');
       setSearchParams({}, { replace: true });
     }
@@ -69,23 +72,60 @@ export function AuthPage() {
     setSubmitting(true);
 
     try {
+      if (twoFactorToken) {
+        await completeTwoFactorLogin(twoFactorToken, twoFactorCode.trim());
+        pushToast({ title: 'Signed in to your workspace.', severity: 'success' });
+        navigate('/dashboard', { replace: true });
+        return;
+      }
+
       if (mode === 'login') {
         await login(email, password);
         pushToast({ title: 'Signed in to your workspace.', severity: 'success' });
         navigate('/dashboard', { replace: true });
       } else {
-        await register({
+        const res = await register({
           name,
           email,
           password,
           business_name: businessName,
           phone: phone || undefined,
         });
-        pushToast({ title: 'Workspace created! Complete your setup.', severity: 'success' });
-        navigate('/onboarding', { replace: true });
+        if (res.requiresVerification) {
+          pushToast({
+            title: 'Account created! Verify your email to continue.',
+            severity: 'success',
+          });
+          navigate('/verify-email', { replace: true });
+        } else {
+          pushToast({ title: 'Workspace created! Complete your setup.', severity: 'success' });
+          navigate('/onboarding', { replace: true });
+        }
       }
     } catch (err) {
       setHasError(true);
+      if (
+        err instanceof ApiError &&
+        err.data?.code === 'TWO_FACTOR_REQUIRED' &&
+        typeof err.data?.two_factor_token === 'string'
+      ) {
+        setTwoFactorToken(err.data.two_factor_token);
+        setTwoFactorCode('');
+        setHasError(false);
+        return;
+      }
+      if (err instanceof ApiError && err.data?.code === 'EMAIL_NOT_VERIFIED') {
+        if (typeof err.data?.verification_token === 'string') {
+          try {
+            sessionStorage.setItem('tynbook_verify_token', err.data.verification_token);
+          } catch {
+            // Ignore storage access errors in restricted contexts
+          }
+        }
+        pushToast({ title: err.message, severity: 'error' });
+        navigate('/verify-email');
+        return;
+      }
       pushToast({
         title: err instanceof ApiError ? err.message : 'Something went wrong. Please try again.',
         severity: 'error',
@@ -206,6 +246,54 @@ export function AuthPage() {
         <span className="h-px flex-1 bg-white/10" aria-hidden="true" />
       </div>
 
+      {twoFactorToken ? (
+        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+          <div className="rounded-xl border border-[#A3E635]/30 bg-[#101A15] p-3.5 text-xs text-[#D5E0DA]">
+            Enter the 6-digit code from your authenticator app or one of your recovery codes for{' '}
+            <span className="font-semibold text-white">{email}</span>.
+          </div>
+
+          <div>
+            <label htmlFor={twoFactorId} className={DARK_LABEL_CLASS}>
+              Authenticator or Recovery Code <span aria-hidden="true">*</span>
+            </label>
+            <input
+              id={twoFactorId}
+              name="two_factor_code"
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              required
+              autoFocus
+              aria-invalid={hasError ? 'true' : undefined}
+              value={twoFactorCode}
+              onChange={(e) => setTwoFactorCode(e.target.value)}
+              placeholder="123456 or XXXX-XXXX"
+              className={DARK_INPUT_CLASS}
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className="mt-2 inline-flex min-h-[46px] w-full items-center justify-center rounded-xl bg-white px-5 py-2.5 text-sm font-bold text-[#070B09] shadow-sm transition hover:bg-[#A3E635] disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {submitting ? 'Verifying...' : 'Verify & Sign In'}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setTwoFactorToken(null);
+              setTwoFactorCode('');
+              setHasError(false);
+            }}
+            className="w-full text-center text-xs font-medium text-[#91A399] hover:text-white"
+          >
+            Back to sign in
+          </button>
+        </form>
+      ) : (
       <form
         onSubmit={handleSubmit}
         aria-labelledby={formTitleId}
@@ -276,9 +364,19 @@ export function AuthPage() {
         </div>
 
         <div>
-          <label htmlFor={passwordId} className={DARK_LABEL_CLASS}>
-            Password <span aria-hidden="true">*</span>
-          </label>
+          <div className="mb-1.5 flex items-center justify-between gap-2">
+            <label htmlFor={passwordId} className="block text-xs font-medium text-[#D5E0DA]">
+              Password <span aria-hidden="true">*</span>
+            </label>
+            {mode === 'login' && (
+              <Link
+                to="/forgot-password"
+                className="text-[11px] font-medium text-[#A3E635] hover:underline"
+              >
+                Forgot password?
+              </Link>
+            )}
+          </div>
           <div className="relative">
             <input
               id={passwordId}
@@ -350,6 +448,7 @@ export function AuthPage() {
               : 'Sign In'}
         </button>
       </form>
+      )}
 
       <p className="mt-5 text-center text-xs text-[#91A399]">
         {mode === 'register' ? (
@@ -383,14 +482,14 @@ export function AuthPage() {
             <ShieldCheck className="h-4 w-4 shrink-0 text-[#A3E635]" aria-hidden="true" />
             <span>
               Demo:{' '}
-              <span className="font-mono font-medium text-white">demo@collectng.ng</span> /{' '}
+              <span className="font-mono font-medium text-white">demo@tynbook.ng</span> /{' '}
               <span className="font-mono font-medium text-white">password</span>
             </span>
           </div>
           <button
             type="button"
             onClick={() => {
-              setEmail('demo@collectng.ng');
+              setEmail('demo@tynbook.ng');
               setPassword('password');
               setHasError(false);
             }}

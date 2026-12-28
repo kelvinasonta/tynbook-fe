@@ -1,5 +1,6 @@
 import { Download, Eye, History, Search, Shield } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { EmptyState } from '../components/EmptyState';
 import { ExportFormatModal, type SpreadsheetExportFormat } from '../components/ExportFormatModal';
 import { ModalDialog } from '../components/ModalDialog';
 import { PageHeader } from '../components/PageHeader';
@@ -88,7 +89,7 @@ export function AuditLogsPage() {
     try {
       const result = await downloadAuthorizedExport(
         `/audit-logs/export.csv?format=${format}`,
-        `collectng-audit-logs-${new Date().toISOString().slice(0, 10)}.${format}`
+        `tynbook-audit-logs-${new Date().toISOString().slice(0, 10)}.${format}`
       );
       pushToast({
         title: result.queued
@@ -133,12 +134,12 @@ export function AuditLogsPage() {
         {entries.map(([field, diff]) => (
           <span
             key={field}
-            className="inline-flex max-w-full flex-wrap items-center gap-1 break-words rounded-md border border-[#EBECEE] bg-[#F8F9FA] px-2 py-0.5 text-[11px] text-[#1B212D]"
+            className="inline-flex max-w-full flex-wrap items-center gap-1 break-words rounded-md border border-[#EAECF0] bg-[#F9FAFB] px-2 py-0.5 text-[11px] text-[#101828]"
           >
             <strong className="font-mono">{field}:</strong>
             <span className="break-all text-rose-600 line-through">{formatMetaValue(diff?.from)}</span>
-            <span className="text-[#929EAE]">-&gt;</span>
-            <span className="break-all font-semibold text-[#29A073]">{formatMetaValue(diff?.to)}</span>
+            <span className="text-[#667085]">-&gt;</span>
+            <span className="break-all font-semibold text-[#0B5D38]">{formatMetaValue(diff?.to)}</span>
           </span>
         ))}
       </div>
@@ -157,7 +158,7 @@ export function AuditLogsPage() {
             onClick={() => setExportModalOpen(true)}
             className={BTN_SECONDARY}
           >
-            <Download className="h-4 w-4 text-[#787D86]" />
+            <Download className="h-4 w-4 text-[#667085]" />
             {exporting ? 'Exporting...' : 'Export Audit Logs'}
           </button>
         }
@@ -177,7 +178,7 @@ export function AuditLogsPage() {
         <div className="sm:col-span-3">
           <label className={LABEL_CLASS}>Search Action, Actor, IP</label>
           <div className="relative">
-            <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-[#929EAE]" />
+            <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-[#667085]" />
             <input
               value={search}
               onChange={(e) => {
@@ -255,16 +256,18 @@ export function AuditLogsPage() {
       {/* Table */}
       <div className={`${CARD_CLASS} min-w-0 overflow-hidden`}>
         {loading ? (
-          <div className="py-12 text-center text-sm text-[#787D86]">Loading audit history...</div>
+          <div className="py-12 text-center text-sm text-[#667085]">Loading audit history...</div>
         ) : logs.length === 0 ? (
-          <div className="py-12 text-center">
-            <History className="mx-auto h-8 w-8 text-[#929EAE]" />
-            <p className="mt-2 text-sm font-semibold text-[#1B212D]">No matching audit entries.</p>
-          </div>
+          <EmptyState
+            icon={History}
+            tone="neutral"
+            title="No matching audit entries"
+            description="Try widening your date range, clearing filters, or selecting All Events."
+          />
         ) : (
           <div tabIndex={0} role="region" aria-label="Audit logs" className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-left text-xs">
-              <thead className="border-b border-[#EBECEE] bg-[#F8F9FA] text-[11px] font-semibold uppercase tracking-wider text-[#787D86]">
+              <thead className="border-b border-[#EAECF0] bg-[#F9FAFB] text-[11px] font-medium uppercase tracking-wider text-[#667085]">
                 <tr>
                   <th className="px-4 py-3">Timestamp</th>
                   <th className="px-4 py-3">Actor</th>
@@ -274,7 +277,7 @@ export function AuditLogsPage() {
                   <th className="px-4 py-3 text-right">Details</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#F0F1F3]">
+              <tbody className="divide-y divide-[#EAECF0]">
                 {logs.map((log) => {
                   const metaObj = (log.metadata || {}) as Record<string, unknown>;
                   const actorName =
@@ -283,10 +286,10 @@ export function AuditLogsPage() {
                     log.user?.email || (metaObj.actor_email as string | undefined) || '';
 
                   return (
-                    <tr key={log.id} className="align-top hover:bg-[#FAFAFA]">
+                    <tr key={log.id} className="align-top hover:bg-[#F9FAFB]">
                       <td className="whitespace-nowrap px-4 py-3 text-[#4B5563]">
-                        <div className="font-medium text-[#1B212D]">{formatDate(log.created_at)}</div>
-                        <div className="font-mono text-[11px] text-[#929EAE]">
+                        <div className="font-medium text-[#101828]">{formatDate(log.created_at)}</div>
+                        <div className="font-mono text-[11px] text-[#667085]">
                           {new Date(log.created_at).toLocaleTimeString('en-NG', {
                             hour: '2-digit',
                             minute: '2-digit',
@@ -295,12 +298,12 @@ export function AuditLogsPage() {
                         </div>
                       </td>
                       <td className="max-w-[200px] break-words px-4 py-3">
-                        <div className="font-semibold text-[#1B212D]">{actorName}</div>
-                        {actorEmail && <div className="break-all text-[11px] text-[#787D86]">{actorEmail}</div>}
+                        <div className="font-semibold text-[#101828]">{actorName}</div>
+                        {actorEmail && <div className="break-all text-[11px] text-[#667085]">{actorEmail}</div>}
                       </td>
                       <td className="max-w-md break-words px-4 py-3">
-                        <div className="inline-flex max-w-full flex-wrap items-center gap-1.5 break-all rounded-md bg-[#F5F6F8] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#1B212D]">
-                          <Shield className="h-3 w-3 shrink-0 text-[#29A073]" />
+                        <div className="inline-flex max-w-full flex-wrap items-center gap-1.5 break-all rounded-md bg-[#F9FAFB] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#101828]">
+                          <Shield className="h-3 w-3 shrink-0 text-[#0B5D38]" />
                           <span>{log.action}</span>
                         </div>
                         {renderChanges(metaObj)}
@@ -316,7 +319,7 @@ export function AuditLogsPage() {
                           'Workspace'
                         )}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 font-mono text-[11px] text-[#787D86]">
+                      <td className="whitespace-nowrap px-4 py-3 font-mono text-[11px] text-[#667085]">
                         {log.ip_address || '—'}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-right">
@@ -454,7 +457,7 @@ export function AuditLogsPage() {
                 <div className="text-[11px] font-semibold uppercase tracking-wide text-[#667085]">
                   Raw Payload
                 </div>
-                <pre className="max-h-56 overflow-auto rounded-xl border border-[#EAECF0] bg-[#1B212D] p-3.5 font-mono text-[11px] leading-relaxed text-[#E5E7EB]">
+                <pre className="max-h-56 overflow-auto rounded-xl border border-[#EAECF0] bg-[#101828] p-3.5 font-mono text-[11px] leading-relaxed text-[#EAECF0]">
                   {JSON.stringify(selectedLog.metadata ?? {}, null, 2)}
                 </pre>
               </div>

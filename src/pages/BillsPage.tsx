@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { EmptyState } from '../components/EmptyState';
 import { ModalDialog } from '../components/ModalDialog';
 import { PageHeader } from '../components/PageHeader';
 import { Pagination } from '../components/Pagination';
@@ -824,9 +825,12 @@ export function BillsPage({ mode = 'bills' }: { mode?: 'bills' | 'recurring' }) 
               {loading ? (
                 <div className="px-4 py-10 text-center text-sm text-[#667085]">Loading bills...</div>
               ) : bills.length === 0 ? (
-                <div className="px-4 py-10 text-center text-sm text-[#667085]">
-                  No vendor bills recorded yet.
-                </div>
+                <EmptyState
+                  compact
+                  icon={Paperclip}
+                  title="No vendor bills recorded yet"
+                  description="Log supplier bills, due dates, and WHT deductions to track accounts payable."
+                />
               ) : (
                 bills.map((b) => {
                   const isOverdue = Boolean(
@@ -975,8 +979,12 @@ export function BillsPage({ mode = 'bills' }: { mode?: 'bills' | 'recurring' }) 
                     </tr>
                   ) : bills.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="px-5 py-10 text-center text-[#667085]">
-                        No vendor bills recorded yet.
+                      <td colSpan={6}>
+                        <EmptyState
+                          icon={Paperclip}
+                          title="No vendor bills recorded yet"
+                          description="Record supplier bills with VAT, WHT, and due dates to stay on top of payables."
+                        />
                       </td>
                     </tr>
                   ) : (

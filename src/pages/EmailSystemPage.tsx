@@ -1,14 +1,16 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
   Eye,
   Mail,
   Megaphone,
   RotateCcw,
+  Search,
   Send,
   Sparkles,
   User,
 } from 'lucide-react';
+import { EmptyState } from '../components/EmptyState';
 import { PageHeader } from '../components/PageHeader';
 import { BTN_PRIMARY, BTN_SECONDARY, CARD_CLASS, INPUT_CLASS, LABEL_CLASS } from '../components/uiStyles';
 import { useAuth } from '../context/useAuth';
@@ -41,14 +43,42 @@ interface EmailLogRecord {
   created_at: string;
 }
 
+const TemplatesPage = lazy(() =>
+  import('./TemplatesPage').then((m) => ({ default: m.TemplatesPage })),
+);
+
+const PLATFORM_ONLY_SLUGS = new Set([
+  'email_verification',
+  'password_reset',
+  'password_changed',
+  'new_device_login',
+  'welcome_user',
+  'two_factor_changed',
+  'account_status_changed',
+  'subscription_renewal',
+  'subscription_payment_failed',
+  'subscription_trial_ending',
+  'subscription_cancelled',
+  'subscription_downgraded',
+  'support_ticket_created',
+  'support_ticket_replied',
+  'data_export_ready',
+  'data_export_failed',
+]);
+
 export function EmailSystemPage() {
   const { business } = useAuth();
   const { pushToast } = useToast();
-  const [tab, setTab] = useState<'compose' | 'templates' | 'logs'>('compose');
+  const [tab, setTab] = useState<'compose' | 'templates' | 'notifications' | 'logs'>('compose');
   const [templates, setTemplates] = useState<EmailTemplateRecord[]>([]);
   const [logs, setLogs] = useState<EmailLogRecord[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [selectedSlug, setSelectedSlug] = useState<string>('');
+  const [templateSearch, setTemplateSearch] = useState('');
+  const selectedSlugRef = useRef(selectedSlug);
+  useEffect(() => {
+    selectedSlugRef.current = selectedSlug;
+  }, [selectedSlug]);
   const [subject, setSubject] = useState('');
   const [bodyHtml, setBodyHtml] = useState('');
   const [isActive, setIsActive] = useState(true);
@@ -79,11 +109,12 @@ export function EmailSystemPage() {
       apiFetch<{ customers: Customer[] }>('/customers?per_page=100').catch(() => ({ customers: [] })),
     ])
       .then(([tRes, lRes, cRes]) => {
-        setTemplates(tRes.templates);
+        const businessTemplates = tRes.templates.filter((t) => !PLATFORM_ONLY_SLUGS.has(t.slug));
+        setTemplates(businessTemplates);
         setLogs(lRes.logs);
         setCustomers(cRes.customers ?? []);
-        if (tRes.templates.length > 0 && !selectedSlug) {
-          const first = tRes.templates[0];
+        if (businessTemplates.length > 0 && !selectedSlugRef.current) {
+          const first = businessTemplates[0];
           setSelectedSlug(first.slug);
           setSubject(first.subject);
           setBodyHtml(first.body_html);
@@ -97,7 +128,15 @@ export function EmailSystemPage() {
         });
       })
       .finally(() => setLoading(false));
-  }, [selectedSlug, pushToast]);
+  }, [pushToast]);
+
+  const filteredTemplates = useMemo(() => {
+    const q = templateSearch.trim().toLowerCase();
+    if (!q) return templates;
+    return templates.filter(
+      (t) => t.name.toLowerCase().includes(q) || t.slug.toLowerCase().includes(q),
+    );
+  }, [templates, templateSearch]);
 
   useEffect(() => {
     loadAll();
@@ -261,8 +300,8 @@ export function EmailSystemPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Email System"
-        subtitle="Send personal or promotional emails, manage templates, and inspect delivery logs"
+        title="Emails & Alerts"
+        subtitle="Send client emails, customize templates, and view sent history"
       />
 
       <div className="flex flex-wrap gap-2 border-b border-[#EAECF0] pb-3">
@@ -270,7 +309,7 @@ export function EmailSystemPage() {
           type="button"
           onClick={() => setTab('compose')}
           className={`flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
-            tab === 'compose' ? 'bg-[#C8EE44] text-[#1B212D]' : 'bg-[#F8F9FA] text-[#6B7280]'
+            tab === 'compose' ? 'bg-[#0B5D38] text-white' : 'bg-[#F9FAFB] text-[#667085]'
           }`}
         >
           <Send className="h-3.5 w-3.5" />
@@ -280,21 +319,31 @@ export function EmailSystemPage() {
           type="button"
           onClick={() => setTab('templates')}
           className={`flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
-            tab === 'templates' ? 'bg-[#C8EE44] text-[#1B212D]' : 'bg-[#F8F9FA] text-[#6B7280]'
+            tab === 'templates' ? 'bg-[#0B5D38] text-white' : 'bg-[#F9FAFB] text-[#667085]'
           }`}
         >
           <Mail className="h-3.5 w-3.5" />
-          DB Templates ({templates.length})
+          Email Templates ({templates.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab('notifications')}
+          className={`flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+            tab === 'notifications' ? 'bg-[#0B5D38] text-white' : 'bg-[#F9FAFB] text-[#667085]'
+          }`}
+        >
+          <Sparkles className="h-3.5 w-3.5" />
+          Customer Notifications
         </button>
         <button
           type="button"
           onClick={() => setTab('logs')}
           className={`flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
-            tab === 'logs' ? 'bg-[#C8EE44] text-[#1B212D]' : 'bg-[#F8F9FA] text-[#6B7280]'
+            tab === 'logs' ? 'bg-[#0B5D38] text-white' : 'bg-[#F9FAFB] text-[#667085]'
           }`}
         >
           <CheckCircle2 className="h-3.5 w-3.5" />
-          Delivery Logs ({logs.length})
+          Sent History ({logs.length})
         </button>
       </div>
 
@@ -307,8 +356,8 @@ export function EmailSystemPage() {
                 onClick={() => switchMailType('personal')}
                 className={`flex items-start gap-3 rounded-xl border p-3.5 text-left transition ${
                   mailType === 'personal'
-                    ? 'border-[#1B212D] bg-[#F8F9FA] ring-1 ring-[#1B212D]'
-                    : 'border-[#EAECF0] bg-white hover:bg-[#FAFAFA]'
+                    ? 'border-[#0B5D38] bg-[#F9FAFB] ring-1 ring-[#0B5D38]'
+                    : 'border-[#EAECF0] bg-white hover:bg-[#F9FAFB]'
                 }`}
               >
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#ECFDF3] text-[#0B5D38]">
@@ -327,8 +376,8 @@ export function EmailSystemPage() {
                 onClick={() => switchMailType('promotional')}
                 className={`flex items-start gap-3 rounded-xl border p-3.5 text-left transition ${
                   mailType === 'promotional'
-                    ? 'border-[#1B212D] bg-[#F8F9FA] ring-1 ring-[#1B212D]'
-                    : 'border-[#EAECF0] bg-white hover:bg-[#FAFAFA]'
+                    ? 'border-[#0B5D38] bg-[#F9FAFB] ring-1 ring-[#0B5D38]'
+                    : 'border-[#EAECF0] bg-white hover:bg-[#F9FAFB]'
                 }`}
               >
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#ECFDF3] text-[#0B5D38]">
@@ -351,7 +400,7 @@ export function EmailSystemPage() {
                     onClick={() => setAudience('single_customer')}
                     className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
                       audience === 'single_customer'
-                        ? 'bg-[#1B212D] text-white'
+                        ? 'bg-[#0B5D38] text-white'
                         : 'border border-[#EAECF0] bg-white text-[#475467]'
                     }`}
                   >
@@ -362,7 +411,7 @@ export function EmailSystemPage() {
                     onClick={() => setAudience('custom_email')}
                     className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
                       audience === 'custom_email'
-                        ? 'bg-[#1B212D] text-white'
+                        ? 'bg-[#0B5D38] text-white'
                         : 'border border-[#EAECF0] bg-white text-[#475467]'
                     }`}
                   >
@@ -420,7 +469,7 @@ export function EmailSystemPage() {
                     onClick={() => setAudience('all_customers')}
                     className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
                       audience === 'all_customers'
-                        ? 'bg-[#1B212D] text-white'
+                        ? 'bg-[#0B5D38] text-white'
                         : 'border border-[#EAECF0] bg-white text-[#475467]'
                     }`}
                   >
@@ -431,7 +480,7 @@ export function EmailSystemPage() {
                     onClick={() => setAudience('selected_customers')}
                     className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
                       audience === 'selected_customers'
-                        ? 'bg-[#1B212D] text-white'
+                        ? 'bg-[#0B5D38] text-white'
                         : 'border border-[#EAECF0] bg-white text-[#475467]'
                     }`}
                   >
@@ -442,7 +491,7 @@ export function EmailSystemPage() {
                     onClick={() => setAudience('custom_list')}
                     className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
                       audience === 'custom_list'
-                        ? 'bg-[#1B212D] text-white'
+                        ? 'bg-[#0B5D38] text-white'
                         : 'border border-[#EAECF0] bg-white text-[#475467]'
                     }`}
                   >
@@ -471,7 +520,7 @@ export function EmailSystemPage() {
                                 type="checkbox"
                                 checked={checked}
                                 onChange={() => toggleCustomerSelection(cid)}
-                                className="h-3.5 w-3.5 rounded accent-[#1B212D]"
+                                className="h-3.5 w-3.5 rounded accent-[#0B5D38]"
                               />
                               <span className="font-medium text-[#101828]">{getCustomerDisplayName(c)}</span>
                             </span>
@@ -584,13 +633,13 @@ export function EmailSystemPage() {
 
               return (
                 <div className="overflow-hidden rounded-xl border border-[#EAECF0]">
-                  <div className="bg-[#1B212D] px-4 py-3 text-white">
+                  <div className="bg-[#101828] px-4 py-3 text-white">
                     <div className="text-[11px] opacity-75">{previewBizName}</div>
                     <div className="mt-0.5 break-words text-sm font-bold">
                       {renderLive(composeSubject || '(No Subject)')}
                     </div>
                   </div>
-                  <div className="min-h-[160px] whitespace-pre-wrap break-words bg-white p-4 text-xs leading-relaxed text-[#1B212D]">
+                  <div className="min-h-[160px] whitespace-pre-wrap break-words bg-white p-4 text-xs leading-relaxed text-[#101828]">
                     {renderLive(
                       composeMessage || 'Start typing your message to preview how it will look...'
                     )}
@@ -603,47 +652,62 @@ export function EmailSystemPage() {
       )}
 
       {tab === 'templates' && (
-        <div className="grid gap-6 lg:grid-cols-[260px_1fr]">
-          <div className="space-y-1.5">
+        <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
+          <div className="space-y-2">
+            <div className="relative">
+              <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-[#9CA3AF]" />
+              <input
+                type="search"
+                value={templateSearch}
+                onChange={(e) => setTemplateSearch(e.target.value)}
+                placeholder="Search email templates..."
+                className={`${INPUT_CLASS} pl-9`}
+              />
+            </div>
+
             {loading ? (
               <p className="text-xs text-[#667085]">Loading templates...</p>
+            ) : filteredTemplates.length === 0 ? (
+              <p className="text-xs text-[#667085]">No templates match your search.</p>
             ) : (
-              templates.map((tpl) => {
-                const active = tpl.slug === selectedSlug;
-                return (
-                  <button
-                    key={tpl.slug}
-                    type="button"
-                    onClick={() => selectTemplate(tpl)}
-                    className={`w-full rounded-xl border px-3.5 py-3 text-left transition ${
-                      active
-                        ? 'border-[#1B212D] bg-[#1B212D] text-white'
-                        : 'border-[#EAECF0] bg-white text-[#344054] hover:bg-[#F9FAFB]'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold">{tpl.name}</span>
-                      {tpl.is_customized && (
-                        <span
-                          className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
-                            active ? 'bg-[#C8EE44] text-[#1B212D]' : 'bg-[#ECFDF3] text-[#067647]'
-                          }`}
-                        >
-                          Custom
-                        </span>
-                      )}
-                    </div>
-                    <div className={`mt-0.5 font-mono text-[10px] ${active ? 'text-white/70' : 'text-[#667085]'}`}>
-                      {tpl.slug}
-                    </div>
-                  </button>
-                );
-              })
+              <div className="max-h-[560px] space-y-1.5 overflow-y-auto pr-1">
+                {filteredTemplates.map((tpl) => {
+                  const active = tpl.slug === selectedSlug;
+                  return (
+                    <button
+                      key={tpl.slug}
+                      type="button"
+                      onClick={() => selectTemplate(tpl)}
+                      className={`w-full rounded-xl border px-3.5 py-3 text-left transition ${
+                        active
+                          ? 'border-[#0B5D38] bg-[#0B5D38] text-white'
+                          : 'border-[#EAECF0] bg-white text-[#344054] hover:bg-[#F9FAFB]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold">{tpl.name}</span>
+                        {tpl.is_customized && (
+                          <span
+                            className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                              active ? 'bg-[#F4FBF7] text-[#0B5D38]' : 'bg-[#ECFDF3] text-[#067647]'
+                            }`}
+                          >
+                            Custom
+                          </span>
+                        )}
+                      </div>
+                      <div className={`mt-0.5 text-[10px] capitalize ${active ? 'text-white/75' : 'text-[#667085]'}`}>
+                        {tpl.category}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
             )}
           </div>
 
           {selectedTemplate && (
-            <div className={CARD_CLASS}>
+            <div className={`${CARD_CLASS} p-5`}>
               <form onSubmit={(e) => void handleSave(e)} className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EAECF0] pb-3">
                   <div>
@@ -725,9 +789,11 @@ export function EmailSystemPage() {
                   <div className="mb-2 text-xs font-semibold text-[#101828]">
                     Preview Subject: <span className="font-normal text-[#344054]">{preview.subject}</span>
                   </div>
-                  <div
-                    className="rounded-lg border border-[#EAECF0] bg-white p-4 text-sm text-[#344054]"
-                    dangerouslySetInnerHTML={{ __html: preview.body_html }}
+                  <iframe
+                    title="Email template preview"
+                    sandbox=""
+                    srcDoc={preview.body_html}
+                    className="h-[360px] w-full rounded-lg border border-[#EAECF0] bg-white"
                   />
                 </div>
               )}
@@ -736,14 +802,30 @@ export function EmailSystemPage() {
         </div>
       )}
 
+      {tab === 'notifications' && (
+        <Suspense
+          fallback={
+            <div className={`${CARD_CLASS} p-6 text-xs text-[#667085]`}>
+              Loading customer notification presets...
+            </div>
+          }
+        >
+          <TemplatesPage embedded allowedTypes={['customer_notification']} />
+        </Suspense>
+      )}
+
       {tab === 'logs' && (
-        <div className={CARD_CLASS}>
+        <div className={`${CARD_CLASS} p-5`}>
           {logs.length === 0 ? (
-            <p className="py-10 text-center text-sm text-[#667085]">No emails logged yet.</p>
+            <EmptyState
+              icon={Mail}
+              title="No emails logged yet"
+              description="Transactional emails, promotional campaigns, and personal messages sent to clients will appear here."
+            />
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-[#EAECF0] text-[#667085]">
+                <thead className="border-b border-[#EAECF0] bg-[#F9FAFB] text-[11px] font-medium uppercase tracking-wider text-[#667085]">
                   <tr>
                     <th className="py-2 pr-3">Recipient</th>
                     <th className="py-2 pr-3">Template</th>

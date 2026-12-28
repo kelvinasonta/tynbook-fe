@@ -14,6 +14,7 @@ import {
 import { useEffect, useId, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { EmptyState } from '../components/EmptyState';
 import { ModalDialog } from '../components/ModalDialog';
 import { PageHeader } from '../components/PageHeader';
 import {
@@ -84,7 +85,7 @@ const LOG_STATUS_STYLE: Record<string, string> = {
   executed: 'bg-emerald-50 text-emerald-700 border-emerald-200',
   partial: 'bg-amber-50 text-amber-700 border-amber-200',
   failed: 'bg-rose-50 text-rose-700 border-rose-200',
-  skipped: 'bg-[#F8F9FA] text-[#6B7280] border-[#EBECEE]',
+  skipped: 'bg-[#F9FAFB] text-[#667085] border-[#EAECF0]',
 };
 
 export function WorkflowsPage() {
@@ -359,8 +360,73 @@ export function WorkflowsPage() {
 
   if (loading) {
     return (
-      <div className="py-16 text-center text-sm text-[#787D86]">
-        Loading workflow automation rules and execution logs...
+      <div className="space-y-6" aria-busy="true" aria-label="Loading workflow automation rules">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-2">
+            <div className="h-7 w-56 animate-pulse rounded-lg bg-[#F2F4F7]" />
+            <div className="h-4 w-96 max-w-full animate-pulse rounded bg-[#F2F4F7]" />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <div className="h-9 w-32 animate-pulse rounded-lg bg-[#F2F4F7]" />
+            <div className="h-9 w-40 animate-pulse rounded-lg bg-[#F2F4F7]" />
+          </div>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-3">
+          {Array.from({ length: 3 }).map((_, idx) => (
+            <div key={idx} className={`${CARD_CLASS} space-y-3 p-5`}>
+              <div className="flex items-center justify-between">
+                <div className="h-3.5 w-32 animate-pulse rounded bg-[#F2F4F7]" />
+                <div className="h-4 w-4 animate-pulse rounded bg-[#F2F4F7]" />
+              </div>
+              <div className="h-7 w-16 animate-pulse rounded bg-[#F2F4F7]" />
+              <div className="h-3 w-40 animate-pulse rounded bg-[#F2F4F7]" />
+            </div>
+          ))}
+        </div>
+
+        <div className="space-y-3">
+          <div className="h-4 w-32 animate-pulse rounded bg-[#F2F4F7]" />
+          <div className="grid gap-4 md:grid-cols-2">
+            {Array.from({ length: 4 }).map((_, idx) => (
+              <div key={idx} className={`${CARD_CLASS} space-y-4 p-5`}>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="space-y-2">
+                    <div className="h-4 w-48 animate-pulse rounded bg-[#F2F4F7]" />
+                    <div className="h-5 w-32 animate-pulse rounded bg-[#F2F4F7]" />
+                  </div>
+                  <div className="h-5 w-16 animate-pulse rounded-full bg-[#F2F4F7]" />
+                </div>
+                <div className="h-16 w-full animate-pulse rounded-xl bg-[#F2F4F7]" />
+                <div className="flex items-center justify-between border-t border-[#EAECF0] pt-3">
+                  <div className="h-3 w-28 animate-pulse rounded bg-[#F2F4F7]" />
+                  <div className="flex gap-2">
+                    <div className="h-7 w-20 animate-pulse rounded-lg bg-[#F2F4F7]" />
+                    <div className="h-7 w-8 animate-pulse rounded-lg bg-[#F2F4F7]" />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className={`${CARD_CLASS} overflow-hidden`}>
+          <div className="flex items-center justify-between border-b border-[#EAECF0] px-5 py-3.5">
+            <div className="h-4 w-32 animate-pulse rounded bg-[#F2F4F7]" />
+            <div className="h-3.5 w-28 animate-pulse rounded bg-[#F2F4F7]" />
+          </div>
+          <div className="divide-y divide-[#EAECF0] px-4">
+            {Array.from({ length: 4 }).map((_, idx) => (
+              <div key={idx} className="flex items-center justify-between gap-4 py-3.5">
+                <div className="h-3.5 w-24 animate-pulse rounded bg-[#F2F4F7]" />
+                <div className="h-3.5 w-40 animate-pulse rounded bg-[#F2F4F7]" />
+                <div className="h-3.5 w-32 animate-pulse rounded bg-[#F2F4F7]" />
+                <div className="h-5 w-16 animate-pulse rounded-full bg-[#F2F4F7]" />
+                <div className="h-3.5 w-44 animate-pulse rounded bg-[#F2F4F7]" />
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     );
   }
@@ -374,17 +440,17 @@ export function WorkflowsPage() {
         />
         <div className={`${CARD_CLASS} mx-auto max-w-2xl p-8`}>
           <div className="flex flex-col items-start gap-4 sm:flex-row">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#EBECEE] bg-[#F8F9FA] text-[#1B212D]">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#EAECF0] bg-[#F9FAFB] text-[#101828]">
               <WorkflowIcon className="h-6 w-6" />
             </div>
             <div className="space-y-2">
               <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">
                 <ShieldAlert className="h-3.5 w-3.5" /> Module Disabled
               </div>
-              <h2 className="text-lg font-bold text-[#1B212D]">
+              <h2 className="text-lg font-bold text-[#101828]">
                 Automation &amp; Workflows module is disabled
               </h2>
-              <p className="text-sm text-[#6B7280]">
+              <p className="text-sm text-[#667085]">
                 Enable Automation &amp; Workflows to trigger notifications, tasks, emails, and
                 activity logs whenever key business events occur.
               </p>
@@ -399,7 +465,7 @@ export function WorkflowsPage() {
                   {enablingModule ? 'Enabling...' : 'Enable Workflows Module'}
                 </button>
                 <Link to={orgPath(business?.uuid, '/settings')} className={BTN_SECONDARY}>
-                  <Settings className="h-4 w-4 text-[#787D86]" /> Settings
+                  <Settings className="h-4 w-4 text-[#667085]" /> Settings
                 </Link>
               </div>
             </div>
@@ -437,49 +503,62 @@ export function WorkflowsPage() {
       {/* KPI Row */}
       <div className="grid gap-4 sm:grid-cols-3">
         <div className={`${CARD_CLASS} p-5`}>
-          <div className="flex items-center justify-between text-xs font-medium text-[#787D86]">
+          <div className="flex items-center justify-between text-xs font-medium text-[#667085]">
             <span>Configured Rules</span>
-            <WorkflowIcon className="h-4 w-4 text-[#787D86]" />
+            <WorkflowIcon className="h-4 w-4 text-[#667085]" />
           </div>
-          <div className="mt-2.5 text-2xl font-bold text-[#1B212D] tabular-nums">
+          <div className="mt-2.5 text-2xl font-bold text-[#101828] tabular-nums">
             {rules.length}
           </div>
-          <div className="mt-1 text-xs text-[#787D86] tabular-nums">
+          <div className="mt-1 text-xs text-[#667085] tabular-nums">
             {activeCount} active · {rules.length - activeCount} paused
           </div>
         </div>
 
         <div className={`${CARD_CLASS} p-5`}>
-          <div className="flex items-center justify-between text-xs font-medium text-[#787D86]">
+          <div className="flex items-center justify-between text-xs font-medium text-[#667085]">
             <span>Supported Events</span>
-            <Zap className="h-4 w-4 text-[#787D86]" />
+            <Zap className="h-4 w-4 text-[#667085]" />
           </div>
-          <div className="mt-2.5 text-2xl font-bold text-[#1B212D] tabular-nums">
+          <div className="mt-2.5 text-2xl font-bold text-[#101828] tabular-nums">
             {supportedTriggers.length}
           </div>
-          <div className="mt-1 text-xs text-[#787D86]">
+          <div className="mt-1 text-xs text-[#667085]">
             Finance, inventory, CRM &amp; task triggers
           </div>
         </div>
 
         <div className={`${CARD_CLASS} p-5`}>
-          <div className="flex items-center justify-between text-xs font-medium text-[#787D86]">
+          <div className="flex items-center justify-between text-xs font-medium text-[#667085]">
             <span>Recent Executions</span>
-            <Activity className="h-4 w-4 text-[#787D86]" />
+            <Activity className="h-4 w-4 text-[#667085]" />
           </div>
-          <div className="mt-2.5 text-2xl font-bold text-[#1B212D] tabular-nums">
+          <div className="mt-2.5 text-2xl font-bold text-[#101828] tabular-nums">
             {logs.length}
           </div>
-          <div className="mt-1 text-xs text-[#787D86]">Latest 30 logged workflow runs</div>
+          <div className="mt-1 text-xs text-[#667085]">Latest 30 logged workflow runs</div>
         </div>
       </div>
 
       {/* Rules Grid */}
       <div className="space-y-3">
-        <h2 className="text-sm font-semibold text-[#1B212D]">Automation Rules</h2>
+        <h2 className="text-sm font-semibold text-[#101828]">Automation Rules</h2>
         {rules.length === 0 ? (
-          <div className={`${CARD_CLASS} p-10 text-center text-sm text-[#787D86]`}>
-            No workflow rules configured yet. Click &ldquo;New Workflow Rule&rdquo; to automate an event.
+          <div className={CARD_CLASS}>
+            <EmptyState
+              icon={WorkflowIcon}
+              title="No workflow rules configured yet"
+              description="Automate notifications, Slack alerts, or follow-up actions whenever invoices are sent, paid, or overdue."
+              action={
+                <button
+                  type="button"
+                  onClick={() => setShowBuilderModal(true)}
+                  className={BTN_PRIMARY}
+                >
+                  <Plus className="h-4 w-4" /> New Workflow Rule
+                </button>
+              }
+            />
           </div>
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
@@ -491,9 +570,9 @@ export function WorkflowsPage() {
                   <div className="space-y-3">
                     <div className="flex items-start justify-between gap-3">
                       <div>
-                        <h3 className="text-sm font-bold text-[#1B212D]">{rule.name}</h3>
-                        <div className="mt-1 inline-flex items-center gap-1.5 rounded-md bg-[#F8F9FA] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#1B212D]">
-                          <Zap className="h-3 w-3 text-[#29A073]" />
+                        <h3 className="text-sm font-bold text-[#101828]">{rule.name}</h3>
+                        <div className="mt-1 inline-flex items-center gap-1.5 rounded-md bg-[#F9FAFB] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#101828]">
+                          <Zap className="h-3 w-3 text-[#0B5D38]" />
                           {rule.trigger_event}
                         </div>
                       </div>
@@ -501,7 +580,7 @@ export function WorkflowsPage() {
                         className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
                           rule.is_active
                             ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                            : 'border-[#EBECEE] bg-[#F8F9FA] text-[#6B7280]'
+                            : 'border-[#EAECF0] bg-[#F9FAFB] text-[#667085]'
                         }`}
                       >
                         {rule.is_active ? 'Active' : 'Paused'}
@@ -511,23 +590,23 @@ export function WorkflowsPage() {
                     {typeof minAmount === 'number' && minAmount > 0 && (
                       <div className="text-xs text-[#4B5563]">
                         Condition: Minimum amount{' '}
-                        <span className="font-semibold text-[#1B212D] tabular-nums">
+                        <span className="font-semibold text-[#101828] tabular-nums">
                           {formatNaira(minAmount)}
                         </span>
                       </div>
                     )}
 
                     <div className={`${SUBTLE_PANEL_CLASS} space-y-1.5 p-3`}>
-                      <div className="text-[11px] font-semibold uppercase tracking-wide text-[#787D86]">
+                      <div className="text-[11px] font-semibold uppercase tracking-wide text-[#667085] tabular-nums">
                         Actions ({rule.actions.length})
                       </div>
                       {rule.actions.map((act, index) => (
-                        <div key={`${rule.id}-act-${index}`} className="text-xs text-[#1B212D]">
+                        <div key={`${rule.id}-act-${index}`} className="text-xs text-[#101828]">
                           <span className="font-semibold">
                             {ACTION_LABELS[act.type] ?? act.type}
                           </span>
                           {(act.title || act.subject) && (
-                            <span className="text-[#6B7280]">
+                            <span className="text-[#667085]">
                               {' '}
                               — {act.title || act.subject}
                             </span>
@@ -537,8 +616,8 @@ export function WorkflowsPage() {
                     </div>
                   </div>
 
-                  <div className="mt-4 flex items-center justify-between border-t border-[#EBECEE] pt-3">
-                    <span className="text-xs text-[#787D86] tabular-nums">
+                  <div className="mt-4 flex items-center justify-between border-t border-[#EAECF0] pt-3">
+                    <span className="text-xs text-[#667085] tabular-nums">
                       Created {formatDate(rule.created_at)}
                     </span>
                     <div className="flex items-center gap-2">
@@ -546,7 +625,7 @@ export function WorkflowsPage() {
                         type="button"
                         disabled={isBusy}
                         onClick={() => handleToggleRule(rule)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#E5E7EB] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#1B212D] hover:bg-[#F8F9FA] disabled:opacity-50"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#D0D5DD] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#101828] hover:bg-[#F9FAFB] disabled:opacity-50"
                       >
                         {rule.is_active ? (
                           <>
@@ -578,20 +657,20 @@ export function WorkflowsPage() {
       </div>
 
       {/* Execution Logs Table */}
-      <div className="overflow-hidden rounded-xl border border-[#EBECEE] bg-white">
-        <div className="flex items-center justify-between border-b border-[#EBECEE] px-5 py-3.5">
-          <h2 className="text-sm font-semibold text-[#1B212D]">Execution Logs</h2>
+      <div className="overflow-hidden rounded-xl border border-[#EAECF0] bg-white">
+        <div className="flex items-center justify-between border-b border-[#EAECF0] px-5 py-3.5">
+          <h2 className="text-sm font-semibold text-[#101828]">Execution Logs</h2>
           <button
             type="button"
             onClick={() => setShowTestModal(true)}
-            className="text-xs font-semibold text-[#1E7E45] hover:underline"
+            className="text-xs font-semibold text-[#0B5D38] hover:underline"
           >
             Run Test Trigger
           </button>
         </div>
         <div tabIndex={0} role="region" aria-label="Workflow execution logs" className="overflow-x-auto">
           <table className="w-full min-w-[700px] text-left text-sm">
-            <thead className="border-b border-[#EBECEE] bg-[#F8F9FA] text-xs font-semibold uppercase tracking-wide text-[#787D86]">
+            <thead className="border-b border-[#EAECF0] bg-[#F9FAFB] text-[11px] font-medium uppercase tracking-wider text-[#667085]">
               <tr>
                 <th className="px-4 py-3">Executed</th>
                 <th className="px-4 py-3">Rule</th>
@@ -600,20 +679,35 @@ export function WorkflowsPage() {
                 <th className="px-4 py-3">Summary</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#EBECEE]">
+            <tbody className="divide-y divide-[#EAECF0]">
               {logs.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-10 text-center text-sm text-[#787D86]">
-                    No executions logged yet. Use &ldquo;Test Trigger&rdquo; to simulate an event.
+                  <td colSpan={5}>
+                    <EmptyState
+                      compact
+                      icon={Activity}
+                      tone="neutral"
+                      title="No executions logged yet"
+                      description="Use Test Trigger to simulate an event and verify your automation rules."
+                      action={
+                        <button
+                          type="button"
+                          onClick={() => setShowTestModal(true)}
+                          className={BTN_SECONDARY}
+                        >
+                          <FlaskConical className="h-3.5 w-3.5" /> Test Trigger
+                        </button>
+                      }
+                    />
                   </td>
                 </tr>
               ) : (
                 logs.map((log) => (
-                  <tr key={log.id} className="hover:bg-[#FAFAFA]">
-                    <td className="px-4 py-3 text-xs text-[#6B7280] tabular-nums">
+                  <tr key={log.id} className="hover:bg-[#F9FAFB]">
+                    <td className="px-4 py-3 text-xs text-[#667085] tabular-nums">
                       {formatDate(log.executed_at ?? log.created_at)}
                     </td>
-                    <td className="px-4 py-3 font-medium text-[#1B212D]">
+                    <td className="px-4 py-3 font-medium text-[#101828]">
                       {log.rule?.name ?? `Rule #${log.workflow_rule_id}`}
                     </td>
                     <td className="px-4 py-3 font-mono text-xs text-[#4B5563]">
@@ -794,7 +888,7 @@ export function WorkflowsPage() {
               type="checkbox"
               checked={ruleActive}
               onChange={(e) => setRuleActive(e.target.checked)}
-              className="h-4 w-4 rounded border-[#D1D5DB]"
+              className="h-4 w-4 rounded border-[#D0D5DD] accent-[#0B5D38]"
             />
             Activate rule immediately after saving
           </label>
@@ -861,7 +955,7 @@ export function WorkflowsPage() {
               type="checkbox"
               checked={testDryRun}
               onChange={(e) => setTestDryRun(e.target.checked)}
-              className="h-4 w-4 rounded border-[#D1D5DB]"
+              className="h-4 w-4 rounded border-[#D0D5DD] accent-[#0B5D38]"
             />
             Dry run only (preview matching rules without executing actions)
           </label>

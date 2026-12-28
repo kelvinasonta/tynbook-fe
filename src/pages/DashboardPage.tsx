@@ -1,22 +1,30 @@
 import {
   AlertTriangle,
+  ArrowRight,
+  ArrowUpRight,
   BarChart3,
+  Bell,
   CheckCircle2,
   Clock,
   FilePlus2,
+  FileText,
   MessageCircle,
+  Receipt,
   ShieldCheck,
   Sparkles,
   TrendingUp,
+  UserPlus,
   Wallet,
   XCircle,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { UserAvatar } from '../components/BrandMark';
 import { PageHeader } from '../components/PageHeader';
 import { InvoiceStatusBadge } from '../components/StatusBadge';
-import { BTN_MINT, BTN_PRIMARY, BTN_SECONDARY, CARD_CLASS, SUBTLE_PANEL_CLASS } from '../components/uiStyles';
+import { BTN_PRIMARY, BTN_SECONDARY, CARD_CLASS, SUBTLE_PANEL_CLASS } from '../components/uiStyles';
 import { useAuth } from '../context/useAuth';
+import { useToast } from '../context/useToast';
 import { ApiError, apiFetch } from '../lib/api';
 import { formatDate, formatNaira, getCustomerDisplayName } from '../lib/format';
 import { subscribeToBusinessChannel } from '../lib/reverb';
@@ -24,17 +32,30 @@ import { orgPath } from '../lib/workspaceRoute';
 import type { DashboardSummary } from '../types';
 
 export function DashboardPage() {
-  const { business, user, setBusiness } = useAuth();
+  const { business, user, setBusiness, hasPermission } = useAuth();
+  const { pushToast } = useToast();
+  const canApprovePayments = hasPermission('payments.approve');
+
   const [data, setData] = useState<DashboardSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | number | null>(null);
+  const [chasingUuid, setChasingUuid] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
   const [dismissingSetup, setDismissingSetup] = useState(false);
+
   const [greeting] = useState(() => {
     const hour = new Date().getHours();
     return hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
   });
+
+  const [todayLabel] = useState(() =>
+    new Date().toLocaleDateString('en-NG', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+    })
+  );
 
   useEffect(() => {
     let active = true;
@@ -72,17 +93,25 @@ export function DashboardPage() {
     try {
       await apiFetch(`/payments/${paymentRef}/verify`, {
         method: 'POST',
-        body: JSON.stringify({ approve }),
+        body: JSON.stringify({ approve, frontend_url: window.location.origin }),
+      });
+      pushToast({
+        title: approve ? 'Payment proof confirmed & receipt issued.' : 'Payment proof rejected.',
+        severity: approve ? 'success' : 'info',
       });
       setReloadTick((t) => t + 1);
     } catch (err: unknown) {
-      setError(err instanceof ApiError ? err.message : 'Unable to verify payment proof.');
+      pushToast({
+        title: err instanceof ApiError ? err.message : 'Unable to verify payment proof.',
+        severity: 'error',
+      });
     } finally {
       setBusyId(null);
     }
   };
 
-  const handleWhatsappChase = async (invoiceRef: string) => {
+  const handleWhatsappChase = async (invoiceRef: string, invoiceNumber: string) => {
+    setChasingUuid(invoiceRef);
     setError(null);
     try {
       const res = await apiFetch<{ whatsapp_url: string }>(`/invoices/${invoiceRef}/whatsapp`, {
@@ -90,8 +119,17 @@ export function DashboardPage() {
         body: JSON.stringify({ frontend_url: window.location.origin }),
       });
       window.open(res.whatsapp_url, '_blank', 'noopener,noreferrer');
+      pushToast({
+        title: `WhatsApp reminder opened for ${invoiceNumber}.`,
+        severity: 'success',
+      });
     } catch (err: unknown) {
-      setError(err instanceof ApiError ? err.message : 'Unable to launch WhatsApp chaser.');
+      pushToast({
+        title: err instanceof ApiError ? err.message : 'Unable to launch WhatsApp chaser.',
+        severity: 'error',
+      });
+    } finally {
+      setChasingUuid(null);
     }
   };
 
@@ -106,7 +144,10 @@ export function DashboardPage() {
         setBusiness(res.business);
       }
     } catch (err: unknown) {
-      setError(err instanceof ApiError ? err.message : 'Unable to dismiss setup banner.');
+      pushToast({
+        title: err instanceof ApiError ? err.message : 'Unable to dismiss setup banner.',
+        severity: 'error',
+      });
     } finally {
       setDismissingSetup(false);
     }
@@ -114,15 +155,46 @@ export function DashboardPage() {
 
   if (loading) {
     return (
-      <div className="py-16 text-center text-sm text-[#787D86]">
-        Loading receivables overview...
+      <div className="space-y-6">
+        <div className="flex items-center justify-between">
+          <div className="space-y-2">
+            <div className="h-6 w-56 animate-pulse rounded-lg bg-[#EAECF0]" />
+            <div className="h-4 w-80 animate-pulse rounded bg-[#F2F4F7]" />
+          </div>
+          <div className="flex gap-2">
+            <div className="h-9 w-24 animate-pulse rounded-lg bg-[#F2F4F7]" />
+            <div className="h-9 w-32 animate-pulse rounded-lg bg-[#EAECF0]" />
+          </div>
+        </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className={`${CARD_CLASS} space-y-3 p-5`}>
+              <div className="flex items-center justify-between">
+                <div className="h-3.5 w-28 animate-pulse rounded bg-[#F2F4F7]" />
+                <div className="h-8 w-8 animate-pulse rounded-lg bg-[#F2F4F7]" />
+              </div>
+              <div className="h-7 w-36 animate-pulse rounded bg-[#EAECF0]" />
+              <div className="h-3 w-24 animate-pulse rounded bg-[#F2F4F7]" />
+            </div>
+          ))}
+        </div>
+        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+          <div className="space-y-6">
+            <div className={`${CARD_CLASS} h-44 animate-pulse bg-[#F9FAFB]`} />
+            <div className={`${CARD_CLASS} h-72 animate-pulse bg-[#F9FAFB]`} />
+          </div>
+          <div className="space-y-6">
+            <div className={`${CARD_CLASS} h-56 animate-pulse bg-[#F9FAFB]`} />
+            <div className={`${CARD_CLASS} h-44 animate-pulse bg-[#F9FAFB]`} />
+          </div>
+        </div>
       </div>
     );
   }
 
   if (!data) {
     return (
-      <div className={`${CARD_CLASS} mx-auto max-w-lg space-y-4 p-6 text-center`}>
+      <div className={`${CARD_CLASS} mx-auto max-w-lg space-y-4 p-8 text-center`}>
         <p role="alert" className="text-sm font-medium text-rose-700">
           {error || 'Unable to load receivables overview.'}
         </p>
@@ -141,27 +213,66 @@ export function DashboardPage() {
   }
 
   const { metrics, aging, pending_verifications, priority_invoices } = data;
-  const agingTotal = Math.max(
-    1,
-    aging.current_kobo + aging.days_1_30_kobo + aging.days_31_60_kobo + aging.days_60_plus_kobo
-  );
+  const rawAgingTotal =
+    aging.current_kobo + aging.days_1_30_kobo + aging.days_31_60_kobo + aging.days_60_plus_kobo;
+  const agingTotal = Math.max(1, rawAgingTotal);
+  const overdueSharePct =
+    metrics.total_receivables_kobo > 0
+      ? Math.min(100, Math.round((metrics.overdue_kobo / metrics.total_receivables_kobo) * 100))
+      : 0;
+  const collectionPct = Math.min(100, Math.max(0, Math.round(metrics.collection_rate_percent)));
 
   const firstName = user?.name?.trim().split(/\s+/)[0];
+
+  const agingBuckets = [
+    {
+      label: 'Current',
+      sublabel: 'Within terms',
+      value: aging.current_kobo,
+      bar: 'bg-[#0B5D38]',
+      dot: 'bg-[#0B5D38]',
+      text: 'text-[#101828]',
+    },
+    {
+      label: '1–30 Days',
+      sublabel: 'Early overdue',
+      value: aging.days_1_30_kobo,
+      bar: 'bg-amber-500',
+      dot: 'bg-amber-500',
+      text: 'text-amber-700',
+    },
+    {
+      label: '31–60 Days',
+      sublabel: 'Escalation',
+      value: aging.days_31_60_kobo,
+      bar: 'bg-orange-500',
+      dot: 'bg-orange-500',
+      text: 'text-orange-700',
+    },
+    {
+      label: '60+ Days',
+      sublabel: 'Critical',
+      value: aging.days_60_plus_kobo,
+      bar: 'bg-rose-600',
+      dot: 'bg-rose-600',
+      text: 'text-rose-700',
+    },
+  ];
 
   return (
     <div className="space-y-6">
       <PageHeader
         title={`${greeting}${firstName ? `, ${firstName}` : ''}`}
-        subtitle={`Receivables overview for ${business?.name || 'your workspace'} — track unpaid invoices, confirm bank transfer proofs, and follow up on overdue balances.`}
+        subtitle={`${todayLabel} · Financial overview for ${business?.name || 'your workspace'}`}
         actions={
-          <>
+          <div className="flex flex-wrap items-center gap-2">
             <Link to={orgPath(business?.uuid, '/reports')} className={BTN_SECONDARY}>
-              <BarChart3 className="h-4 w-4 text-[#787D86]" /> Reports
+              <BarChart3 className="h-4 w-4 text-[#667085]" /> Reports
             </Link>
             <Link to={orgPath(business?.uuid, '/invoices/new')} className={BTN_PRIMARY}>
               <FilePlus2 className="h-4 w-4" /> New Invoice
             </Link>
-          </>
+          </div>
         }
       />
 
@@ -174,16 +285,17 @@ export function DashboardPage() {
         </div>
       )}
 
+      {/* Onboarding Banner */}
       {business && !business.onboarding_completed && !business.onboarding_dismissed_at && (
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#EAECF0] bg-[#F9FAFB] px-4 py-3.5 text-[#101828] sm:px-5">
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#CDE7D8] bg-[#F4FBF7] px-5 py-4 text-[#101828]">
           <div className="flex min-w-0 items-start gap-3">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#EAF6EF] text-[#0B5D38]">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#0B5D38] text-white">
               <Sparkles className="h-4 w-4" />
             </div>
             <div className="min-w-0">
               <p className="text-sm font-semibold text-[#101828]">Finish setting up {business.name}</p>
-              <p className="text-xs text-[#667085]">
-                Add your logo, currency/tax settings, bank account, templates, and first invoice in under 5 minutes.
+              <p className="text-xs text-[#475467]">
+                Add your logo, tax defaults, payout bank account, and send your first invoice in under 5 minutes.
               </p>
             </div>
           </div>
@@ -197,91 +309,192 @@ export function DashboardPage() {
               Dismiss
             </button>
             <Link to={orgPath(business?.uuid, '/onboarding')} className={BTN_PRIMARY}>
-              Resume Setup Wizard
+              Resume Setup
             </Link>
           </div>
         </div>
       )}
 
-      {/* Two-Column Workspace + Contextual Right Panel */}
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_350px]">
-        {/* Left Main Area */}
-        <div className="min-w-0 space-y-6">
-          {/* KPI Summary Row */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div className={`${CARD_CLASS} p-4 sm:p-5`}>
-              <div className="flex items-center justify-between gap-2 text-xs font-medium text-[#667085]">
-                <span>Total Receivables</span>
-                <Wallet className="h-4 w-4 shrink-0 text-[#98A2B3]" />
-              </div>
-              <div className="mt-2.5 text-xl font-semibold text-[#101828] tabular-nums">
-                {formatNaira(metrics.total_receivables_kobo)}
-              </div>
-              <div className="mt-1 text-xs text-[#667085] tabular-nums">
-                {metrics.open_invoices_count} open invoice(s)
-              </div>
-            </div>
-
-            <div className={`${CARD_CLASS} p-4 sm:p-5`}>
-              <div className="flex items-center justify-between gap-2 text-xs font-medium text-[#667085]">
-                <span>Overdue Balance</span>
-                <AlertTriangle className="h-4 w-4 shrink-0 text-[#D92D20]" />
-              </div>
-              <div className="mt-2.5 text-xl font-semibold text-[#B42318] tabular-nums">
-                {formatNaira(metrics.overdue_kobo)}
-              </div>
-              <div className="mt-1 text-xs text-[#667085]">Requires follow-up</div>
-            </div>
-
-            <div className={`${CARD_CLASS} p-4 sm:p-5`}>
-              <div className="flex items-center justify-between gap-2 text-xs font-medium text-[#667085]">
-                <span>Collected This Month</span>
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-[#0B5D38]" />
-              </div>
-              <div className="mt-2.5 text-xl font-semibold text-[#101828] tabular-nums">
-                {formatNaira(metrics.collected_this_month_kobo)}
-              </div>
-              <div className="mt-1 text-xs text-[#067647]">Confirmed inflows</div>
-            </div>
-
-            <div className={`${CARD_CLASS} p-4 sm:p-5`}>
-              <div className="flex items-center justify-between gap-2 text-xs font-medium text-[#667085]">
-                <span>Collection Rate</span>
-                <TrendingUp className="h-4 w-4 shrink-0 text-[#98A2B3]" />
-              </div>
-              <div className="mt-2.5 text-xl font-semibold text-[#101828] tabular-nums">
-                {metrics.collection_rate_percent}%
-              </div>
-              <div className="mt-1 text-xs text-[#667085]">All-time billed vs collected</div>
+      {/* Full-Width 4-Card Executive KPI Strip */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {/* Hero Card: Collected This Month */}
+        <div className="relative overflow-hidden rounded-xl border border-[#062C1C] bg-gradient-to-br from-[#062C1C] via-[#093B25] to-[#0B4B2E] p-5 text-white shadow-[0_12px_28px_-10px_rgba(6,44,28,0.45)]">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-10 -right-10 h-28 w-28 rounded-full bg-[#9FE624]/15 blur-2xl"
+          />
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-emerald-100/80">Collected This Month</span>
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 text-[#9FE624]">
+              <CheckCircle2 className="h-4 w-4" />
             </div>
           </div>
+          <div className="mt-3 text-2xl font-bold tracking-tight tabular-nums">
+            {formatNaira(metrics.collected_this_month_kobo)}
+          </div>
+          <div className="mt-2.5 flex items-center justify-between text-xs">
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#9FE624]/15 px-2 py-0.5 text-[11px] font-semibold text-[#C8EE44]">
+              Confirmed inflows
+            </span>
+            <Link
+              to={orgPath(business?.uuid, '/payments?status=confirmed')}
+              className="inline-flex items-center gap-0.5 text-[11px] font-medium text-emerald-100/80 transition hover:text-white"
+            >
+              Ledger <ArrowUpRight className="h-3 w-3" />
+            </Link>
+          </div>
+        </div>
 
-          {/* Debtor Aging Buckets */}
+        {/* Total Receivables */}
+        <div className={`${CARD_CLASS} flex flex-col justify-between p-5 transition hover:border-[#D0D5DD]`}>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-[#667085]">Total Receivables</span>
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#F4FBF7] text-[#0B5D38]">
+              <Wallet className="h-4 w-4" />
+            </div>
+          </div>
+          <div className="mt-3 text-2xl font-bold tracking-tight text-[#101828] tabular-nums">
+            {formatNaira(metrics.total_receivables_kobo)}
+          </div>
+          <div className="mt-2.5 flex items-center justify-between text-xs text-[#667085]">
+            <span className="tabular-nums">
+              <strong className="font-semibold text-[#344054]">{metrics.open_invoices_count}</strong> open invoice(s)
+            </span>
+            <Link
+              to={orgPath(business?.uuid, '/invoices')}
+              className="inline-flex items-center gap-0.5 font-medium text-[#0B5D38] hover:underline"
+            >
+              View <ArrowUpRight className="h-3 w-3" />
+            </Link>
+          </div>
+        </div>
+
+        {/* Overdue Balance */}
+        <div className={`${CARD_CLASS} flex flex-col justify-between p-5 transition hover:border-[#D0D5DD]`}>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-[#667085]">Overdue Balance</span>
+            <div
+              className={`flex h-8 w-8 items-center justify-center rounded-lg ${
+                metrics.overdue_kobo > 0
+                  ? 'bg-rose-50 text-rose-600'
+                  : 'bg-[#F4FBF7] text-[#0B5D38]'
+              }`}
+            >
+              <AlertTriangle className="h-4 w-4" />
+            </div>
+          </div>
+          <div
+            className={`mt-3 text-2xl font-bold tracking-tight tabular-nums ${
+              metrics.overdue_kobo > 0 ? 'text-[#B42318]' : 'text-[#101828]'
+            }`}
+          >
+            {formatNaira(metrics.overdue_kobo)}
+          </div>
+          <div className="mt-2.5 flex items-center justify-between text-xs text-[#667085]">
+            {metrics.overdue_kobo > 0 ? (
+              <span className="tabular-nums text-rose-700 font-medium">
+                {overdueSharePct}% of receivables
+              </span>
+            ) : (
+              <span className="font-medium text-[#0B5D38]">All accounts current</span>
+            )}
+            <Link
+              to={orgPath(business?.uuid, '/debtors')}
+              className="inline-flex items-center gap-0.5 font-medium text-[#344054] hover:text-[#101828] hover:underline"
+            >
+              Aging <ArrowUpRight className="h-3 w-3" />
+            </Link>
+          </div>
+        </div>
+
+        {/* Collection Rate */}
+        <div className={`${CARD_CLASS} flex flex-col justify-between p-5 transition hover:border-[#D0D5DD]`}>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-[#667085]">Collection Rate</span>
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#F4FBF7] text-[#0B5D38]">
+              <TrendingUp className="h-4 w-4" />
+            </div>
+          </div>
+          <div className="mt-3 flex items-baseline gap-2">
+            <span className="text-2xl font-bold tracking-tight text-[#101828] tabular-nums">
+              {collectionPct}%
+            </span>
+            <span className="text-xs text-[#667085]">billed vs collected</span>
+          </div>
+          <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-[#EAECF0]">
+            <div
+              className="h-full rounded-full bg-[#0B5D38] transition-all duration-500"
+              style={{ width: `${collectionPct}%` }}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Main Two-Column Content Grid */}
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+        {/* Left Primary Column */}
+        <div className="min-w-0 space-y-6">
+          {/* Receivables Aging Overview */}
           <div className={`${CARD_CLASS} p-5`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold text-[#101828]">Debtor Aging Buckets</h2>
-              <Link to={orgPath(business?.uuid, '/debtors')} className="text-xs font-medium text-[#0B5D38] hover:underline">
-                Open Debtor Ledger
+              <div>
+                <h2 className="text-sm font-semibold text-[#101828]">Receivables Aging</h2>
+                <p className="text-xs text-[#667085]">
+                  Open balances grouped by days past due date
+                </p>
+              </div>
+              <Link
+                to={orgPath(business?.uuid, '/debtors')}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#0B5D38] hover:underline"
+              >
+                Debtor Ledger <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
-            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {[
-                { label: 'Current (Not Due)', value: aging.current_kobo, bar: 'bg-[#344054]' },
-                { label: '1–30 Days Late', value: aging.days_1_30_kobo, bar: 'bg-[#D97706]' },
-                { label: '31–60 Days Late', value: aging.days_31_60_kobo, bar: 'bg-[#EA580C]' },
-                { label: '60+ Days Late', value: aging.days_60_plus_kobo, bar: 'bg-[#B42318]' },
-              ].map((bucket) => {
-                const pct = Math.round((bucket.value / agingTotal) * 100);
+
+            {/* Unified Proportional Segmented Bar */}
+            <div className="mt-4 flex h-2.5 w-full overflow-hidden rounded-full bg-[#F2F4F7]">
+              {rawAgingTotal > 0 ? (
+                agingBuckets.map((b) => {
+                  const widthPct = (b.value / agingTotal) * 100;
+                  if (widthPct <= 0) return null;
+                  return (
+                    <div
+                      key={b.label}
+                      title={`${b.label}: ${formatNaira(b.value)}`}
+                      className={`${b.bar} h-full transition-all duration-500 first:rounded-l-full last:rounded-r-full`}
+                      style={{ width: `${widthPct}%` }}
+                    />
+                  );
+                })
+              ) : (
+                <div className="h-full w-full rounded-full bg-[#EAECF0]" />
+              )}
+            </div>
+
+            {/* 4 Aging Bucket Tiles */}
+            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {agingBuckets.map((bucket) => {
+                const pct = rawAgingTotal > 0 ? Math.round((bucket.value / agingTotal) * 100) : 0;
                 return (
-                  <div key={bucket.label} className={`${SUBTLE_PANEL_CLASS} p-3.5`}>
-                    <div className="text-xs text-[#667085]">{bucket.label}</div>
-                    <div className="mt-1 text-base font-semibold text-[#101828] tabular-nums">
+                  <Link
+                    key={bucket.label}
+                    to={orgPath(business?.uuid, '/debtors')}
+                    className="group rounded-lg border border-[#EAECF0] bg-[#F9FAFB] p-3 transition hover:border-[#D0D5DD] hover:bg-white"
+                  >
+                    <div className="flex items-center justify-between gap-1.5 text-xs">
+                      <span className="inline-flex items-center gap-1.5 font-medium text-[#475467]">
+                        <span className={`h-2 w-2 rounded-full ${bucket.dot}`} />
+                        {bucket.label}
+                      </span>
+                      <span className="text-[11px] font-semibold text-[#667085] tabular-nums">
+                        {pct}%
+                      </span>
+                    </div>
+                    <div className={`mt-1.5 text-sm font-bold tabular-nums ${bucket.text}`}>
                       {formatNaira(bucket.value)}
                     </div>
-                    <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-[#EAECF0]">
-                      <div className={`h-full rounded-full ${bucket.bar}`} style={{ width: `${pct}%` }} />
-                    </div>
-                  </div>
+                    <div className="mt-0.5 text-[11px] text-[#667085]">{bucket.sublabel}</div>
+                  </Link>
                 );
               })}
             </div>
@@ -289,19 +502,33 @@ export function DashboardPage() {
 
           {/* Priority Open Invoices */}
           <div className={`${CARD_CLASS} overflow-hidden`}>
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EAECF0] px-5 py-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EAECF0] px-5 py-4">
               <div className="flex items-center gap-2">
-                <Clock className="h-4 w-4 text-[#667085]" />
-                <h2 className="text-sm font-semibold text-[#101828]">Priority Open Invoices</h2>
+                <Clock className="h-4 w-4 text-[#0B5D38]" />
+                <div>
+                  <h2 className="text-sm font-semibold text-[#101828]">Priority Open Invoices</h2>
+                  <p className="text-xs text-[#667085]">
+                    Unpaid &amp; overdue invoices sorted by urgency
+                  </p>
+                </div>
               </div>
-              <Link to={orgPath(business?.uuid, '/invoices')} className="text-xs font-medium text-[#0B5D38] hover:underline">
-                View all invoices
+              <Link
+                to={orgPath(business?.uuid, '/invoices')}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#0B5D38] hover:underline"
+              >
+                All invoices <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
 
             {priority_invoices.length === 0 ? (
-              <div className="px-5 py-10 text-center text-sm text-[#667085]">
-                All caught up! No open invoices require action right now.
+              <div className="px-5 py-12 text-center">
+                <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-[#F4FBF7] text-[#0B5D38]">
+                  <CheckCircle2 className="h-5 w-5" />
+                </div>
+                <p className="mt-3 text-sm font-semibold text-[#101828]">All caught up</p>
+                <p className="mt-1 text-xs text-[#667085]">
+                  No open invoices require immediate follow-up right now.
+                </p>
               </div>
             ) : (
               <div
@@ -314,51 +541,64 @@ export function DashboardPage() {
                   <thead className="border-b border-[#EAECF0] bg-[#F9FAFB] text-[11px] font-medium uppercase tracking-wider text-[#667085]">
                     <tr>
                       <th className="px-5 py-2.5">Invoice</th>
-                      <th className="px-4 py-2.5">Client</th>
-                      <th className="px-4 py-2.5">Due</th>
+                      <th className="px-4 py-2.5">Customer</th>
+                      <th className="px-4 py-2.5">Due Date</th>
                       <th className="px-4 py-2.5">Status</th>
                       <th className="px-4 py-2.5 text-right">Balance</th>
-                      <th className="px-5 py-2.5 text-right">Chase</th>
+                      <th className="px-5 py-2.5 text-right">Follow-up</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#EAECF0]">
-                    {priority_invoices.map((inv) => (
-                      <tr key={inv.id} className="transition hover:bg-[#F9FAFB]">
-                        <td className="px-5 py-3 font-mono text-xs font-medium text-[#0B5D38]">
-                          <Link to={orgPath(business?.uuid, `/invoices/${inv.uuid}`)} className="hover:underline">
-                            {inv.invoice_number}
-                          </Link>
-                        </td>
-                        <td className="px-4 py-3 font-medium text-[#101828]">
-                          {getCustomerDisplayName(inv.customer)}
-                        </td>
-                        <td className="px-4 py-3 text-xs text-[#667085] tabular-nums">
-                          {formatDate(inv.due_date)}
-                          {inv.days_overdue > 0 && (
-                            <span className="ml-1.5 font-medium text-[#B42318]">
-                              ({inv.days_overdue}d)
-                            </span>
-                          )}
-                        </td>
-                        <td className="px-4 py-3">
-                          <InvoiceStatusBadge status={inv.status} />
-                        </td>
-                        <td className="px-4 py-3 text-right font-semibold text-[#101828] tabular-nums">
-                          {formatNaira(inv.balance_kobo)}
-                        </td>
-                        <td className="px-5 py-3 text-right">
-                          <button
-                            type="button"
-                            title="Chase via WhatsApp"
-                            aria-label={`Chase ${inv.invoice_number} via WhatsApp`}
-                            onClick={() => void handleWhatsappChase(inv.uuid)}
-                            className="inline-flex items-center justify-center rounded-lg border border-[#D0D5DD] bg-white p-1.5 text-[#0B5D38] transition hover:bg-[#F4FBF7]"
-                          >
-                            <MessageCircle className="h-4 w-4" />
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
+                    {priority_invoices.map((inv) => {
+                      const displayName = getCustomerDisplayName(inv.customer);
+                      return (
+                        <tr key={inv.id} className="transition hover:bg-[#F9FAFB]">
+                          <td className="px-5 py-3.5 font-mono text-xs font-semibold text-[#0B5D38]">
+                            <Link
+                              to={orgPath(business?.uuid, `/invoices/${inv.uuid}`)}
+                              className="hover:underline"
+                            >
+                              {inv.invoice_number}
+                            </Link>
+                          </td>
+                          <td className="px-4 py-3.5">
+                            <div className="flex items-center gap-2.5">
+                              <UserAvatar name={displayName} size="sm" />
+                              <span className="truncate font-medium text-[#101828]">
+                                {displayName}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="px-4 py-3.5 text-xs text-[#667085] tabular-nums">
+                            <div>{formatDate(inv.due_date)}</div>
+                            {inv.days_overdue > 0 && (
+                              <div className="font-semibold text-[#B42318]">
+                                {inv.days_overdue}d overdue
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-4 py-3.5">
+                            <InvoiceStatusBadge status={inv.status} />
+                          </td>
+                          <td className="px-4 py-3.5 text-right font-semibold text-[#101828] tabular-nums">
+                            {formatNaira(inv.balance_kobo)}
+                          </td>
+                          <td className="px-5 py-3.5 text-right">
+                            <button
+                              type="button"
+                              disabled={chasingUuid === inv.uuid}
+                              title="Send WhatsApp reminder"
+                              aria-label={`Chase ${inv.invoice_number} via WhatsApp`}
+                              onClick={() => void handleWhatsappChase(inv.uuid, inv.invoice_number)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-[#D0D5DD] bg-white px-2.5 py-1.5 text-xs font-medium text-[#0B5D38] transition hover:border-[#CDE7D8] hover:bg-[#F4FBF7] disabled:opacity-50"
+                            >
+                              <MessageCircle className="h-3.5 w-3.5" />
+                              Chase
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -366,23 +606,32 @@ export function DashboardPage() {
           </div>
         </div>
 
-        {/* Contextual Right-Side Panel */}
-        <aside className="min-w-0 space-y-5">
+        {/* Right Contextual Sidebar */}
+        <aside className="min-w-0 space-y-6">
           {/* Pending Bank Transfer Proofs */}
           <div className={`${CARD_CLASS} p-5`}>
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 shrink-0 text-[#667085]" />
+                <ShieldCheck className="h-4 w-4 shrink-0 text-[#0B5D38]" />
                 <h2 className="text-sm font-semibold text-[#101828]">Transfer Proofs</h2>
               </div>
-              <span className="shrink-0 rounded-md border border-[#FEDF89] bg-[#FFFAEB] px-2 py-0.5 text-[11px] font-medium text-[#B54708] tabular-nums">
+              <span
+                className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold tabular-nums ${
+                  pending_verifications.length > 0
+                    ? 'bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-200'
+                    : 'bg-[#F4FBF7] text-[#0B5D38]'
+                }`}
+              >
                 {pending_verifications.length} pending
               </span>
             </div>
 
             {pending_verifications.length === 0 ? (
-              <div className={`${SUBTLE_PANEL_CLASS} mt-4 p-4 text-xs text-[#667085]`}>
-                No unverified bank transfer proofs waiting for approval.
+              <div className={`${SUBTLE_PANEL_CLASS} mt-4 p-4 text-center`}>
+                <p className="text-xs font-medium text-[#344054]">Inbox clear</p>
+                <p className="mt-0.5 text-[11px] text-[#667085]">
+                  No unverified bank transfer proofs waiting for approval.
+                </p>
               </div>
             ) : (
               <div className="mt-4 space-y-3">
@@ -392,40 +641,42 @@ export function DashboardPage() {
                     className="rounded-lg border border-[#EAECF0] bg-[#F9FAFB] p-3.5"
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div className="text-sm font-semibold text-[#101828] tabular-nums">
+                      <div className="text-sm font-bold text-[#101828] tabular-nums">
                         {formatNaira(p.amount_kobo)}
                       </div>
                       <Link
                         to={orgPath(business?.uuid, `/invoices/${p.invoice?.uuid ?? p.invoice_id}`)}
-                        className="font-mono text-xs font-medium text-[#0B5D38] hover:underline"
+                        className="font-mono text-xs font-semibold text-[#0B5D38] hover:underline"
                       >
                         {p.invoice?.invoice_number}
                       </Link>
                     </div>
                     <div className="mt-0.5 truncate text-xs font-medium text-[#344054]">
-                      {p.payer_name || p.customer?.name}
+                      {p.payer_name || getCustomerDisplayName(p.customer)}
                     </div>
                     <div className="mt-1 break-all font-mono text-[11px] text-[#667085]">
                       Ref: {p.reference || 'N/A'}
                     </div>
-                    <div className="mt-3 grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
-                      <button
-                        type="button"
-                        disabled={busyId === (p.uuid ?? p.id)}
-                        onClick={() => void handleVerify(p.uuid ?? p.id, true)}
-                        className="inline-flex items-center justify-center gap-1 rounded-lg bg-[#0B5D38] px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-[#08472A] disabled:opacity-50"
-                      >
-                        <CheckCircle2 className="h-3.5 w-3.5" /> Confirm
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busyId === (p.uuid ?? p.id)}
-                        onClick={() => void handleVerify(p.uuid ?? p.id, false)}
-                        className="inline-flex items-center justify-center gap-1 rounded-lg border border-[#FECDCA] bg-white px-2.5 py-1.5 text-xs font-medium text-[#B42318] hover:bg-[#FEF3F2] disabled:opacity-50"
-                      >
-                        <XCircle className="h-3.5 w-3.5" /> Reject
-                      </button>
-                    </div>
+                    {canApprovePayments && (
+                      <div className="mt-3 grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          disabled={busyId === (p.uuid ?? p.id)}
+                          onClick={() => void handleVerify(p.uuid ?? p.id, true)}
+                          className="inline-flex items-center justify-center gap-1 rounded-lg bg-[#0B5D38] px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#08472A] disabled:opacity-50"
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" /> Confirm
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busyId === (p.uuid ?? p.id)}
+                          onClick={() => void handleVerify(p.uuid ?? p.id, false)}
+                          className="inline-flex items-center justify-center gap-1 rounded-lg border border-[#FECDCA] bg-white px-2.5 py-1.5 text-xs font-medium text-[#B42318] transition hover:bg-[#FEF3F2] disabled:opacity-50"
+                        >
+                          <XCircle className="h-3.5 w-3.5" /> Reject
+                        </button>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -433,33 +684,70 @@ export function DashboardPage() {
 
             <Link
               to={orgPath(business?.uuid, '/payments')}
-              className="mt-4 block text-center text-xs font-medium text-[#667085] hover:text-[#101828]"
+              className="mt-4 inline-flex w-full items-center justify-center gap-1 rounded-lg border border-[#EAECF0] bg-[#F9FAFB] py-2 text-xs font-medium text-[#344054] transition hover:bg-[#F2F4F7] hover:text-[#101828]"
             >
-              Open payment reconciliation →
+              Open Payment Reconciliation <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
 
-          {/* Quick Workflows */}
+          {/* Quick Actions 2x2 Tile Grid */}
           <div className={`${CARD_CLASS} p-5`}>
             <h2 className="text-sm font-semibold text-[#101828]">Quick Actions</h2>
-            <p className="mt-1 text-xs text-[#667085]">
-              Jump directly to common billing and collections workflows.
+            <p className="mt-0.5 text-xs text-[#667085]">
+              Jump to frequent billing &amp; collection tasks.
             </p>
-            <div className="mt-4 space-y-2">
-              <Link to={orgPath(business?.uuid, '/invoices/new')} className={`${BTN_PRIMARY} w-full`}>
-                Create New Invoice
+            <div className="mt-4 grid grid-cols-2 gap-2.5">
+              <Link
+                to={orgPath(business?.uuid, '/customers/new')}
+                className="flex flex-col gap-2 rounded-xl border border-[#EAECF0] bg-[#F9FAFB] p-3.5 transition hover:border-[#CDE7D8] hover:bg-[#F4FBF7]"
+              >
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-[#0B5D38] shadow-2xs">
+                  <UserPlus className="h-4 w-4" />
+                </div>
+                <div>
+                  <div className="text-xs font-semibold text-[#101828]">Add Customer</div>
+                  <div className="text-[11px] text-[#667085]">New client profile</div>
+                </div>
               </Link>
-              <Link to={orgPath(business?.uuid, '/quotes')} className={`${BTN_MINT} w-full`}>
-                Review Draft Quotes
+
+              <Link
+                to={orgPath(business?.uuid, '/quotes')}
+                className="flex flex-col gap-2 rounded-xl border border-[#EAECF0] bg-[#F9FAFB] p-3.5 transition hover:border-[#CDE7D8] hover:bg-[#F4FBF7]"
+              >
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-[#0B5D38] shadow-2xs">
+                  <FileText className="h-4 w-4" />
+                </div>
+                <div>
+                  <div className="text-xs font-semibold text-[#101828]">Quotes</div>
+                  <div className="text-[11px] text-[#667085]">Estimates &amp; proformas</div>
+                </div>
               </Link>
-              <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
-                <Link to={orgPath(business?.uuid, '/receipts')} className={BTN_SECONDARY}>
-                  Receipts
-                </Link>
-                <Link to={orgPath(business?.uuid, '/chasers')} className={BTN_SECONDARY}>
-                  Chasers
-                </Link>
-              </div>
+
+              <Link
+                to={orgPath(business?.uuid, '/receipts')}
+                className="flex flex-col gap-2 rounded-xl border border-[#EAECF0] bg-[#F9FAFB] p-3.5 transition hover:border-[#CDE7D8] hover:bg-[#F4FBF7]"
+              >
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-[#0B5D38] shadow-2xs">
+                  <Receipt className="h-4 w-4" />
+                </div>
+                <div>
+                  <div className="text-xs font-semibold text-[#101828]">Receipts</div>
+                  <div className="text-[11px] text-[#667085]">Verified PDFs</div>
+                </div>
+              </Link>
+
+              <Link
+                to={orgPath(business?.uuid, '/chasers')}
+                className="flex flex-col gap-2 rounded-xl border border-[#EAECF0] bg-[#F9FAFB] p-3.5 transition hover:border-[#CDE7D8] hover:bg-[#F4FBF7]"
+              >
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-[#0B5D38] shadow-2xs">
+                  <Bell className="h-4 w-4" />
+                </div>
+                <div>
+                  <div className="text-xs font-semibold text-[#101828]">Chasers</div>
+                  <div className="text-[11px] text-[#667085]">Auto reminders</div>
+                </div>
+              </Link>
             </div>
           </div>
         </aside>

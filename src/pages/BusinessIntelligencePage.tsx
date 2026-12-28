@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { EmptyState } from '../components/EmptyState';
 import { PageHeader } from '../components/PageHeader';
 import {
   BTN_SECONDARY,
@@ -137,8 +138,89 @@ export function BusinessIntelligencePage() {
 
   if (loading && !data) {
     return (
-      <div className="py-16 text-center text-sm text-[#787D86]">
-        Compiling Business Intelligence metrics...
+      <div className="space-y-6" aria-busy="true" aria-label="Loading Business Intelligence metrics">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-2">
+            <div className="h-7 w-56 animate-pulse rounded-lg bg-[#F2F4F7]" />
+            <div className="h-4 w-96 max-w-full animate-pulse rounded bg-[#F2F4F7]" />
+          </div>
+          <div className="h-9 w-48 animate-pulse rounded-lg bg-[#F2F4F7]" />
+        </div>
+
+        <div className={`${CARD_CLASS} flex flex-wrap items-center justify-between gap-4 p-4`}>
+          <div className="flex flex-wrap gap-3">
+            <div className="h-10 w-40 animate-pulse rounded-lg bg-[#F2F4F7]" />
+            <div className="h-10 w-40 animate-pulse rounded-lg bg-[#F2F4F7]" />
+          </div>
+          <div className="h-4 w-52 animate-pulse rounded bg-[#F2F4F7]" />
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          {Array.from({ length: 5 }).map((_, idx) => (
+            <div key={idx} className={`${CARD_CLASS} space-y-3 p-5`}>
+              <div className="flex items-center justify-between">
+                <div className="h-3.5 w-28 animate-pulse rounded bg-[#F2F4F7]" />
+                <div className="h-4 w-4 animate-pulse rounded bg-[#F2F4F7]" />
+              </div>
+              <div className="h-6 w-28 animate-pulse rounded bg-[#F2F4F7]" />
+              <div className="h-3 w-32 animate-pulse rounded bg-[#F2F4F7]" />
+            </div>
+          ))}
+        </div>
+
+        <div className="grid gap-6 xl:grid-cols-[380px_minmax(0,1fr)]">
+          <div className={`${CARD_CLASS} space-y-4 p-5`}>
+            <div className="h-4 w-48 animate-pulse rounded bg-[#F2F4F7]" />
+            <div className="h-3 w-full animate-pulse rounded-full bg-[#F2F4F7]" />
+            <div className="h-16 w-full animate-pulse rounded-xl bg-[#F2F4F7]" />
+            <div className="h-16 w-full animate-pulse rounded-xl bg-[#F2F4F7]" />
+          </div>
+          <div className={`${CARD_CLASS} overflow-hidden`}>
+            <div className="border-b border-[#EAECF0] px-5 py-4">
+              <div className="h-4 w-64 animate-pulse rounded bg-[#F2F4F7]" />
+            </div>
+            <div className="divide-y divide-[#EAECF0] px-5">
+              {Array.from({ length: 5 }).map((_, idx) => (
+                <div key={idx} className="flex items-center justify-between gap-4 py-3.5">
+                  <div className="h-3.5 w-20 animate-pulse rounded bg-[#F2F4F7]" />
+                  <div className="h-4 flex-1 animate-pulse rounded bg-[#F2F4F7]" />
+                  <div className="h-3.5 w-20 animate-pulse rounded bg-[#F2F4F7]" />
+                  <div className="h-3.5 w-20 animate-pulse rounded bg-[#F2F4F7]" />
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
+          <div className={`${CARD_CLASS} overflow-hidden`}>
+            <div className="border-b border-[#EAECF0] px-5 py-4">
+              <div className="h-4 w-44 animate-pulse rounded bg-[#F2F4F7]" />
+            </div>
+            <div className="divide-y divide-[#EAECF0] px-5">
+              {Array.from({ length: 4 }).map((_, idx) => (
+                <div key={idx} className="flex items-center justify-between gap-4 py-3.5">
+                  <div className="h-4 w-36 animate-pulse rounded bg-[#F2F4F7]" />
+                  <div className="h-3.5 w-16 animate-pulse rounded bg-[#F2F4F7]" />
+                  <div className="h-3.5 w-24 animate-pulse rounded bg-[#F2F4F7]" />
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="space-y-4">
+            {Array.from({ length: 2 }).map((_, idx) => (
+              <div key={idx} className={`${CARD_CLASS} space-y-4 p-5`}>
+                <div className="h-4 w-48 animate-pulse rounded bg-[#F2F4F7]" />
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="h-16 animate-pulse rounded-xl bg-[#F2F4F7]" />
+                  <div className="h-16 animate-pulse rounded-xl bg-[#F2F4F7]" />
+                  <div className="h-16 animate-pulse rounded-xl bg-[#F2F4F7]" />
+                  <div className="h-16 animate-pulse rounded-xl bg-[#F2F4F7]" />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     );
   }
@@ -219,7 +301,7 @@ export function BusinessIntelligencePage() {
             />
           </div>
         </div>
-        <div className="text-xs text-[#787D86] tabular-nums">
+        <div className="text-xs text-[#667085] tabular-nums">
           Reporting window: {formatDate(data.period.from_date)} – {formatDate(data.period.to_date)}
         </div>
       </div>
@@ -227,27 +309,27 @@ export function BusinessIntelligencePage() {
       {/* Profit & Loss Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <div className={`${CARD_CLASS} p-5`}>
-          <div className="flex items-center justify-between text-xs font-medium text-[#787D86]">
+          <div className="flex items-center justify-between text-xs font-medium text-[#667085]">
             <span>Invoiced Billed Revenue</span>
-            <TrendingUp className="h-4 w-4 text-[#787D86]" />
+            <TrendingUp className="h-4 w-4 text-[#667085]" />
           </div>
-          <div className="mt-2.5 text-lg font-bold text-[#1B212D] tabular-nums">
+          <div className="mt-2.5 text-lg font-bold text-[#101828] tabular-nums">
             {formatNaira(pnl.invoiced_billed_kobo)}
           </div>
-          <div className="mt-1 text-xs text-[#787D86] tabular-nums">
+          <div className="mt-1 text-xs text-[#667085] tabular-nums">
             Accrual net: {formatNaira(pnl.net_accrual_profit_kobo)}
           </div>
         </div>
 
         <div className={`${CARD_CLASS} p-5`}>
-          <div className="flex items-center justify-between text-xs font-medium text-[#1E7E45]">
+          <div className="flex items-center justify-between text-xs font-medium text-[#0B5D38]">
             <span>Cash Collected</span>
-            <ArrowDownRight className="h-4 w-4 text-[#29A073]" />
+            <ArrowDownRight className="h-4 w-4 text-[#0B5D38]" />
           </div>
-          <div className="mt-2.5 text-lg font-bold text-[#1B212D] tabular-nums">
+          <div className="mt-2.5 text-lg font-bold text-[#101828] tabular-nums">
             {formatNaira(pnl.cash_collected_kobo)}
           </div>
-          <div className="mt-1 text-xs text-[#29A073] tabular-nums">
+          <div className="mt-1 text-xs text-[#0B5D38] tabular-nums">
             Payments + {formatNaira(pnl.extra_income_kobo)} extra
           </div>
         </div>
@@ -257,38 +339,38 @@ export function BusinessIntelligencePage() {
             <span>Operating Expenses</span>
             <ArrowUpRight className="h-4 w-4 text-rose-600" />
           </div>
-          <div className="mt-2.5 text-lg font-bold text-[#1B212D] tabular-nums">
+          <div className="mt-2.5 text-lg font-bold text-[#101828] tabular-nums">
             {formatNaira(pnl.operating_expenses_kobo)}
           </div>
-          <div className="mt-1 text-xs text-[#787D86]">Approved &amp; paid expenses</div>
+          <div className="mt-1 text-xs text-[#667085]">Approved &amp; paid expenses</div>
         </div>
 
         <div className={`${CARD_CLASS} p-5`}>
-          <div className="flex items-center justify-between text-xs font-medium text-[#787D86]">
+          <div className="flex items-center justify-between text-xs font-medium text-[#667085]">
             <span>Net Cash Profit</span>
-            <Wallet className="h-4 w-4 text-[#787D86]" />
+            <Wallet className="h-4 w-4 text-[#667085]" />
           </div>
           <div
             className={`mt-2.5 text-lg font-bold tabular-nums ${
-              pnl.net_cash_profit_kobo >= 0 ? 'text-[#1E7E45]' : 'text-rose-700'
+              pnl.net_cash_profit_kobo >= 0 ? 'text-[#0B5D38]' : 'text-rose-700'
             }`}
           >
             {formatNaira(pnl.net_cash_profit_kobo)}
           </div>
-          <div className="mt-1 text-xs text-[#787D86] tabular-nums">
+          <div className="mt-1 text-xs text-[#667085] tabular-nums">
             Cash margin: {pnl.cash_margin_percent}%
           </div>
         </div>
 
         <div className={`${CARD_CLASS} p-5`}>
-          <div className="flex items-center justify-between text-xs font-medium text-[#787D86]">
+          <div className="flex items-center justify-between text-xs font-medium text-[#667085]">
             <span>Gross Margin %</span>
-            <Percent className="h-4 w-4 text-[#787D86]" />
+            <Percent className="h-4 w-4 text-[#667085]" />
           </div>
-          <div className="mt-2.5 text-lg font-bold text-[#1B212D] tabular-nums">
+          <div className="mt-2.5 text-lg font-bold text-[#101828] tabular-nums">
             {pnl.gross_margin_percent}%
           </div>
-          <div className="mt-1 text-xs text-[#787D86]">Based on billed vs expenses</div>
+          <div className="mt-1 text-xs text-[#667085]">Based on billed vs expenses</div>
         </div>
       </div>
 
@@ -298,20 +380,20 @@ export function BusinessIntelligencePage() {
         <div className={`${CARD_CLASS} flex min-w-0 flex-col justify-between p-5`}>
           <div>
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-[#1B212D]">
+              <h2 className="text-sm font-semibold text-[#101828]">
                 Accounts Receivable vs Payables
               </h2>
-              <Landmark className="h-4 w-4 text-[#787D86]" />
+              <Landmark className="h-4 w-4 text-[#667085]" />
             </div>
-            <p className="mt-1 text-xs text-[#787D86]">
+            <p className="mt-1 text-xs text-[#667085]">
               Open customer invoices compared against pending expenses and purchase orders.
             </p>
 
             {/* Proportional Bar */}
             <div className="mt-4">
-              <div className="flex h-3 w-full overflow-hidden rounded-full bg-[#F1F2F4]">
+              <div className="flex h-3 w-full overflow-hidden rounded-full bg-[#EAECF0]">
                 <div
-                  className="bg-[#29A073] transition-all"
+                  className="bg-[#0B5D38] transition-all"
                   style={{ width: `${arPercent}%` }}
                   title={`AR ${arPercent}%`}
                 />
@@ -323,7 +405,7 @@ export function BusinessIntelligencePage() {
               </div>
               <div className="mt-2 flex items-center justify-between text-[11px] font-semibold text-[#4B5563] tabular-nums">
                 <span className="flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-full bg-[#29A073]" />
+                  <span className="h-2 w-2 rounded-full bg-[#0B5D38]" />
                   Receivables ({arPercent}%)
                 </span>
                 <span className="flex items-center gap-1.5">
@@ -335,9 +417,9 @@ export function BusinessIntelligencePage() {
 
             <div className="mt-5 space-y-3">
               <div className={`${SUBTLE_PANEL_CLASS} p-3.5`}>
-                <div className="flex items-center justify-between text-xs text-[#787D86]">
+                <div className="flex items-center justify-between text-xs text-[#667085]">
                   <span>Open Receivables ({arAp.open_invoices_count} invoices)</span>
-                  <span className="font-bold text-[#1B212D] tabular-nums">
+                  <span className="font-bold text-[#101828] tabular-nums">
                     {formatNaira(arAp.open_receivables_kobo)}
                   </span>
                 </div>
@@ -350,9 +432,9 @@ export function BusinessIntelligencePage() {
               </div>
 
               <div className={`${SUBTLE_PANEL_CLASS} p-3.5`}>
-                <div className="flex items-center justify-between text-xs text-[#787D86]">
+                <div className="flex items-center justify-between text-xs text-[#667085]">
                   <span>Pending Payables</span>
-                  <span className="font-bold text-[#1B212D] tabular-nums">
+                  <span className="font-bold text-[#101828] tabular-nums">
                     {formatNaira(arAp.pending_payables_kobo)}
                   </span>
                 </div>
@@ -367,11 +449,11 @@ export function BusinessIntelligencePage() {
             </div>
           </div>
 
-          <div className="mt-5 flex items-center justify-between border-t border-[#EBECEE] pt-4">
+          <div className="mt-5 flex items-center justify-between border-t border-[#EAECF0] pt-4">
             <span className="text-xs font-semibold text-[#4B5563]">Net Working Position</span>
             <span
               className={`text-base font-bold tabular-nums ${
-                arAp.net_working_position_kobo >= 0 ? 'text-[#1E7E45]' : 'text-rose-700'
+                arAp.net_working_position_kobo >= 0 ? 'text-[#0B5D38]' : 'text-rose-700'
               }`}
             >
               {formatNaira(arAp.net_working_position_kobo)}
@@ -381,21 +463,21 @@ export function BusinessIntelligencePage() {
 
         {/* Monthly Cashflow & Revenue/Expense Bar Table */}
         <div className={`${CARD_CLASS} min-w-0 overflow-hidden`}>
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EBECEE] px-5 py-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EAECF0] px-5 py-4">
             <div>
-              <h2 className="text-sm font-semibold text-[#1B212D]">
+              <h2 className="text-sm font-semibold text-[#101828]">
                 Monthly Cashflow, Revenue &amp; Expense Trend
               </h2>
-              <p className="text-xs text-[#787D86]">
+              <p className="text-xs text-[#667085]">
                 Side-by-side comparison of cash inflows vs approved operating expenses.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-3 text-[11px] font-semibold text-[#4B5563]">
               <span className="flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-sm bg-[#29A073]" /> Collected
+                <span className="h-2.5 w-2.5 rounded-sm bg-[#0B5D38]" /> Collected
               </span>
               <span className="flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-sm bg-[#1B212D]" /> Billed
+                <span className="h-2.5 w-2.5 rounded-sm bg-[#101828]" /> Billed
               </span>
               <span className="flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-sm bg-rose-500" /> Expenses
@@ -405,7 +487,7 @@ export function BusinessIntelligencePage() {
 
           <div tabIndex={0} role="region" aria-label="Monthly trend table" className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-left text-sm">
-              <thead className="border-b border-[#EBECEE] bg-[#F8F9FA] text-xs font-semibold uppercase tracking-wide text-[#787D86]">
+              <thead className="border-b border-[#EAECF0] bg-[#F9FAFB] text-[11px] font-medium uppercase tracking-wider text-[#667085]">
                 <tr>
                   <th className="px-5 py-3">Month</th>
                   <th className="px-4 py-3">Visual Comparison</th>
@@ -415,11 +497,17 @@ export function BusinessIntelligencePage() {
                   <th className="px-5 py-3 text-right">Net Cashflow</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#F1F2F4]">
+              <tbody className="divide-y divide-[#EAECF0]">
                 {data.monthly_trend.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-5 py-10 text-center text-[#787D86]">
-                      No monthly activity in this reporting window.
+                    <td colSpan={6}>
+                      <EmptyState
+                        compact
+                        icon={TrendingUp}
+                        tone="neutral"
+                        title="No monthly activity in this reporting window"
+                        description="Cash inflows, billed invoices, and approved expenses will chart here once recorded."
+                      />
                     </td>
                   </tr>
                 ) : (
@@ -431,25 +519,25 @@ export function BusinessIntelligencePage() {
                     const expensePct = Math.round((row.expenses_kobo / maxTrendValue) * 100);
 
                     return (
-                      <tr key={row.month} className="hover:bg-[#FAFAFA]">
-                        <td className="px-5 py-3.5 text-xs font-semibold text-[#1B212D]">
+                      <tr key={row.month} className="hover:bg-[#F9FAFB]">
+                        <td className="px-5 py-3.5 text-xs font-semibold text-[#101828]">
                           {row.label}
                         </td>
                         <td className="min-w-44 px-4 py-3.5">
                           <div className="space-y-1">
-                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#F1F2F4]">
+                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#EAECF0]">
                               <div
-                                className="h-full rounded-full bg-[#1B212D]"
+                                className="h-full rounded-full bg-[#101828]"
                                 style={{ width: `${billedPct}%` }}
                               />
                             </div>
-                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#F1F2F4]">
+                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#EAECF0]">
                               <div
-                                className="h-full rounded-full bg-[#29A073]"
+                                className="h-full rounded-full bg-[#0B5D38]"
                                 style={{ width: `${collectedPct}%` }}
                               />
                             </div>
-                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#F1F2F4]">
+                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#EAECF0]">
                               <div
                                 className="h-full rounded-full bg-rose-500"
                                 style={{ width: `${expensePct}%` }}
@@ -460,7 +548,7 @@ export function BusinessIntelligencePage() {
                         <td className="px-4 py-3.5 text-right text-xs font-medium text-[#4B5563] tabular-nums">
                           {formatNaira(row.invoiced_billed_kobo)}
                         </td>
-                        <td className="px-4 py-3.5 text-right text-xs font-semibold text-[#1E7E45] tabular-nums">
+                        <td className="px-4 py-3.5 text-right text-xs font-semibold text-[#0B5D38] tabular-nums">
                           {formatNaira(row.revenue_collected_kobo)}
                         </td>
                         <td className="px-4 py-3.5 text-right text-xs font-medium text-rose-700 tabular-nums">
@@ -468,7 +556,7 @@ export function BusinessIntelligencePage() {
                         </td>
                         <td
                           className={`px-5 py-3.5 text-right text-xs font-bold tabular-nums ${
-                            row.net_cashflow_kobo >= 0 ? 'text-[#1E7E45]' : 'text-rose-700'
+                            row.net_cashflow_kobo >= 0 ? 'text-[#0B5D38]' : 'text-rose-700'
                           }`}
                         >
                           {formatNaira(row.net_cashflow_kobo)}
@@ -487,18 +575,18 @@ export function BusinessIntelligencePage() {
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
         {/* Top 5 Customer Performers */}
         <div className={`${CARD_CLASS} min-w-0 overflow-hidden`}>
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EBECEE] px-5 py-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EAECF0] px-5 py-4">
             <div className="flex items-center gap-2">
-              <Users className="h-4 w-4 text-[#787D86]" />
-              <h2 className="text-sm font-semibold text-[#1B212D]">Top 5 Customer Performers</h2>
+              <Users className="h-4 w-4 text-[#667085]" />
+              <h2 className="text-sm font-semibold text-[#101828]">Top 5 Customer Performers</h2>
             </div>
-            <Link to="/customers" className="text-xs font-semibold text-[#29A073] hover:underline">
+            <Link to="/customers" className="text-xs font-semibold text-[#0B5D38] hover:underline">
               View all customers
             </Link>
           </div>
           <div tabIndex={0} role="region" aria-label="Top customers" className="overflow-x-auto">
             <table className="w-full min-w-[600px] text-left text-sm">
-              <thead className="border-b border-[#EBECEE] bg-[#F8F9FA] text-xs font-semibold uppercase tracking-wide text-[#787D86]">
+              <thead className="border-b border-[#EAECF0] bg-[#F9FAFB] text-[11px] font-medium uppercase tracking-wider text-[#667085]">
                 <tr>
                   <th className="px-5 py-3">Customer</th>
                   <th className="px-4 py-3 text-right">Invoices</th>
@@ -507,22 +595,28 @@ export function BusinessIntelligencePage() {
                   <th className="px-5 py-3 text-right">Outstanding</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#F1F2F4]">
+              <tbody className="divide-y divide-[#EAECF0]">
                 {data.top_customers.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="px-5 py-10 text-center text-[#787D86]">
-                      No customer billing activity recorded in this period.
+                    <td colSpan={5}>
+                      <EmptyState
+                        compact
+                        icon={Users}
+                        tone="neutral"
+                        title="No customer billing activity recorded in this period"
+                        description="Top customer performers will appear here once invoices are billed or collected in the selected window."
+                      />
                     </td>
                   </tr>
                 ) : (
                   data.top_customers.map((cust) => (
-                    <tr key={cust.customer_id} className="hover:bg-[#FAFAFA]">
+                    <tr key={cust.customer_id} className="hover:bg-[#F9FAFB]">
                       <td className="px-5 py-3.5">
-                        <div className="font-semibold text-[#1B212D]">
+                        <div className="font-semibold text-[#101828]">
                           {getCustomerDisplayName(cust)}
                         </div>
                         {getValidCompanyName(cust.company_name) && (
-                          <div className="text-xs text-[#787D86]">
+                          <div className="text-xs text-[#667085]">
                             {getValidCompanyName(cust.company_name)}
                           </div>
                         )}
@@ -533,10 +627,10 @@ export function BusinessIntelligencePage() {
                       <td className="px-4 py-3.5 text-right text-xs font-medium text-[#4B5563] tabular-nums">
                         {formatNaira(cust.billed_kobo)}
                       </td>
-                      <td className="px-4 py-3.5 text-right text-xs font-bold text-[#1E7E45] tabular-nums">
+                      <td className="px-4 py-3.5 text-right text-xs font-bold text-[#0B5D38] tabular-nums">
                         {formatNaira(cust.collected_kobo)}
                       </td>
-                      <td className="px-5 py-3.5 text-right text-xs font-semibold text-[#1B212D] tabular-nums">
+                      <td className="px-5 py-3.5 text-right text-xs font-semibold text-[#101828] tabular-nums">
                         {formatNaira(cust.outstanding_kobo)}
                       </td>
                     </tr>
@@ -552,41 +646,41 @@ export function BusinessIntelligencePage() {
           <div className={`${CARD_CLASS} p-5`}>
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Briefcase className="h-4 w-4 text-[#787D86]" />
-                <h2 className="text-sm font-semibold text-[#1B212D]">
+                <Briefcase className="h-4 w-4 text-[#667085]" />
+                <h2 className="text-sm font-semibold text-[#101828]">
                   CRM &amp; Sales Pipeline Snapshot
                 </h2>
               </div>
-              <Activity className="h-4 w-4 shrink-0 text-[#29A073]" />
+              <Activity className="h-4 w-4 shrink-0 text-[#0B5D38]" />
             </div>
 
             <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className={`${SUBTLE_PANEL_CLASS} p-3`}>
-                <div className="text-[11px] font-medium text-[#787D86]">Active Leads</div>
-                <div className="mt-1 text-lg font-bold text-[#1B212D] tabular-nums">
+                <div className="text-[11px] font-medium text-[#667085]">Active Leads</div>
+                <div className="mt-1 text-lg font-bold text-[#101828] tabular-nums">
                   {pipeline.crm_enabled ? pipeline.active_leads_count : 'Disabled'}
                 </div>
               </div>
               <div className={`${SUBTLE_PANEL_CLASS} p-3`}>
-                <div className="text-[11px] font-medium text-[#787D86]">Open Deals</div>
-                <div className="mt-1 text-lg font-bold text-[#1B212D] tabular-nums">
+                <div className="text-[11px] font-medium text-[#667085]">Open Deals</div>
+                <div className="mt-1 text-lg font-bold text-[#101828] tabular-nums">
                   {pipeline.crm_enabled ? pipeline.open_deals_count : 'Disabled'}
                 </div>
               </div>
               <div className={`${SUBTLE_PANEL_CLASS} p-3`}>
-                <div className="text-[11px] font-medium text-[#787D86]">Weighted Pipeline</div>
-                <div className="mt-1 text-sm font-bold text-[#1E7E45] tabular-nums">
+                <div className="text-[11px] font-medium text-[#667085]">Weighted Pipeline</div>
+                <div className="mt-1 text-sm font-bold text-[#0B5D38] tabular-nums">
                   {formatNaira(pipeline.weighted_deal_value_kobo)}
                 </div>
-                <div className="text-[11px] text-[#787D86] tabular-nums">
+                <div className="text-[11px] text-[#667085] tabular-nums">
                   Total: {formatNaira(pipeline.total_deal_pipeline_kobo)}
                 </div>
               </div>
               <div className={`${SUBTLE_PANEL_CLASS} p-3`}>
-                <div className="flex items-center gap-1 text-[11px] font-medium text-[#787D86]">
+                <div className="flex items-center gap-1 text-[11px] font-medium text-[#667085]">
                   <ShoppingBag className="h-3 w-3" /> Fulfilled Orders
                 </div>
-                <div className="mt-1 text-sm font-bold text-[#1B212D] tabular-nums">
+                <div className="mt-1 text-sm font-bold text-[#101828] tabular-nums">
                   {pipeline.sales_orders_enabled
                     ? `${pipeline.fulfilled_orders_count} (${formatNaira(pipeline.fulfilled_orders_total_kobo)})`
                     : 'Disabled'}
@@ -598,38 +692,38 @@ export function BusinessIntelligencePage() {
           <div className={`${CARD_CLASS} p-5`}>
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Boxes className="h-4 w-4 text-[#787D86]" />
-                <h2 className="text-sm font-semibold text-[#1B212D]">Operations Snapshot</h2>
+                <Boxes className="h-4 w-4 text-[#667085]" />
+                <h2 className="text-sm font-semibold text-[#101828]">Operations Snapshot</h2>
               </div>
-              <CheckSquare className="h-4 w-4 text-[#787D86]" />
+              <CheckSquare className="h-4 w-4 text-[#667085]" />
             </div>
 
             <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className={`${SUBTLE_PANEL_CLASS} p-3`}>
-                <div className="text-[11px] font-medium text-[#787D86]">Inventory Valuation</div>
-                <div className="mt-1 text-sm font-bold text-[#1B212D] tabular-nums">
+                <div className="text-[11px] font-medium text-[#667085]">Inventory Valuation</div>
+                <div className="mt-1 text-sm font-bold text-[#101828] tabular-nums">
                   {ops.inventory_enabled ? formatNaira(ops.inventory_valuation_kobo) : 'Disabled'}
                 </div>
               </div>
               <div className={`${SUBTLE_PANEL_CLASS} p-3`}>
-                <div className="text-[11px] font-medium text-[#787D86]">Low Stock SKUs</div>
+                <div className="text-[11px] font-medium text-[#667085]">Low Stock SKUs</div>
                 <div
                   className={`mt-1 text-lg font-bold tabular-nums ${
-                    ops.low_stock_count > 0 ? 'text-amber-700' : 'text-[#1B212D]'
+                    ops.low_stock_count > 0 ? 'text-amber-700' : 'text-[#101828]'
                   }`}
                 >
                   {ops.inventory_enabled ? ops.low_stock_count : '—'}
                 </div>
               </div>
               <div className={`${SUBTLE_PANEL_CLASS} p-3`}>
-                <div className="text-[11px] font-medium text-[#787D86]">Open Tasks</div>
-                <div className="mt-1 text-lg font-bold text-[#1B212D] tabular-nums">
+                <div className="text-[11px] font-medium text-[#667085]">Open Tasks</div>
+                <div className="mt-1 text-lg font-bold text-[#101828] tabular-nums">
                   {ops.open_tasks_count}
                 </div>
               </div>
               <div className={`${SUBTLE_PANEL_CLASS} p-3`}>
-                <div className="text-[11px] font-medium text-[#787D86]">Completed Tasks</div>
-                <div className="mt-1 text-lg font-bold text-[#1E7E45] tabular-nums">
+                <div className="text-[11px] font-medium text-[#667085]">Completed Tasks</div>
+                <div className="mt-1 text-lg font-bold text-[#0B5D38] tabular-nums">
                   {ops.completed_tasks_count}
                 </div>
               </div>

@@ -11,7 +11,6 @@ import {
 } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { BrandMark } from '../components/BrandMark';
 import { DocumentTemplateSheet } from '../components/DocumentTemplateSheet';
 import { PaymentStatusBadge } from '../components/StatusBadge';
 import {
@@ -23,7 +22,7 @@ import {
   SUBTLE_PANEL_CLASS,
 } from '../components/uiStyles';
 import { apiFetch, ApiError } from '../lib/api';
-import { formatNaira, getCustomerDisplayName, koboToNairaInput, nairaToKobo } from '../lib/format';
+import { formatCurrency, getCustomerDisplayName, koboToNairaInput, nairaToKobo } from '../lib/format';
 import { sanitizeExternalUrl } from '../lib/urlSafety';
 import type { Invoice, PublicAuthenticityMeta } from '../types';
 
@@ -31,6 +30,12 @@ export function PublicInvoicePage() {
   const { token } = useParams<{ token: string }>();
   const [invoice, setInvoice] = useState<Invoice | null>(null);
   const [authenticity, setAuthenticity] = useState<PublicAuthenticityMeta | null>(null);
+  const [onlinePayment, setOnlinePayment] = useState<{
+    enabled: boolean;
+    provider: 'paystack' | 'bachs' | null;
+    available_providers: Array<'paystack' | 'bachs'>;
+  } | null>(null);
+  const [startingCheckout, setStartingCheckout] = useState(false);
   const [loading, setLoading] = useState(true);
   const [copiedAcct, setCopiedAcct] = useState(false);
 
@@ -49,11 +54,20 @@ export function PublicInvoicePage() {
   useEffect(() => {
     if (!token) return;
     let active = true;
-    apiFetch<{ invoice: Invoice; authenticity?: PublicAuthenticityMeta }>(`/public/invoices/${token}`)
+    apiFetch<{
+      invoice: Invoice;
+      authenticity?: PublicAuthenticityMeta;
+      online_payment?: {
+        enabled: boolean;
+        provider: 'paystack' | 'bachs' | null;
+        available_providers: Array<'paystack' | 'bachs'>;
+      };
+    }>(`/public/invoices/${token}`)
       .then((res) => {
         if (!active) return;
         setInvoice(res.invoice);
         setAuthenticity(res.authenticity ?? null);
+        setOnlinePayment(res.online_payment ?? null);
         setAmountNaira(koboToNairaInput(res.invoice.balance_kobo));
         setPayerName(getCustomerDisplayName(res.invoice.customer, ''));
       })
@@ -74,6 +88,25 @@ export function PublicInvoicePage() {
     void navigator.clipboard.writeText(invoice.business.account_number);
     setCopiedAcct(true);
     setTimeout(() => setCopiedAcct(false), 2000);
+  };
+
+  const handleOnlineCheckout = async (provider?: 'paystack' | 'bachs') => {
+    if (!token || startingCheckout) return;
+    setError(null);
+    setStartingCheckout(true);
+    try {
+      const res = await apiFetch<{ authorization_url: string }>(`/public/invoices/${token}/checkout`, {
+        method: 'POST',
+        body: JSON.stringify(provider ? { provider } : {}),
+      });
+      if (res.authorization_url) {
+        window.location.assign(res.authorization_url);
+      }
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Unable to start online checkout.');
+    } finally {
+      setStartingCheckout(false);
+    }
   };
 
   const handleSubmitProof = async (e: React.FormEvent) => {
@@ -103,10 +136,10 @@ export function PublicInvoicePage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#FAFAFA] px-4 py-12">
+      <div className="flex min-h-screen items-center justify-center bg-[#F9FAFB] px-4 py-12">
         <div className="w-full max-w-3xl space-y-5 animate-pulse">
-          <div className="h-24 rounded-2xl border border-[#EBECEE] bg-white" />
-          <div className="h-[420px] rounded-2xl border border-[#EBECEE] bg-white" />
+          <div className="h-24 rounded-2xl border border-[#EAECF0] bg-white" />
+          <div className="h-[420px] rounded-2xl border border-[#EAECF0] bg-white" />
         </div>
       </div>
     );
@@ -114,56 +147,59 @@ export function PublicInvoicePage() {
 
   if (!invoice) {
     return (
-      <div className="flex min-h-screen flex-col justify-between bg-[#FAFAFA] px-4 py-6 sm:px-6 sm:py-8">
+      <div className="flex min-h-screen flex-col justify-between bg-[#F9FAFB] px-4 py-6 sm:px-6 sm:py-8">
         <header className="mx-auto flex w-full max-w-3xl items-center justify-between">
-          <Link to="/welcome" className="inline-flex items-center gap-2 text-[#1B212D]">
-            <BrandMark size="sm" tone="dark" />
-            <span className="text-sm font-extrabold tracking-tight">TynBook</span>
+          <Link to="/" className="inline-flex items-center">
+            <img
+              src="/images/tynbook-logo.png"
+              alt="TynBook"
+              className="h-7 w-auto object-contain"
+            />
           </Link>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#EBECEE] bg-white px-3 py-1 text-[11px] font-medium text-[#787D86]">
-            <ShieldCheck className="h-3.5 w-3.5 text-[#29A073]" />
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#EAECF0] bg-white px-3 py-1 text-[11px] font-medium text-[#667085]">
+            <ShieldCheck className="h-3.5 w-3.5 text-[#0B5D38]" />
             Secure Invoice Portal
           </span>
         </header>
 
         <main className="mx-auto my-auto w-full max-w-md py-12">
-          <div className="rounded-2xl border border-[#EBECEE] bg-white p-6 shadow-2xs sm:p-8">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#EBECEE] bg-[#F8F9FA] text-[#1B212D]">
+          <div className="rounded-2xl border border-[#EAECF0] bg-white p-6 shadow-2xs sm:p-8">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#EAECF0] bg-[#F9FAFB] text-[#101828]">
               <FileX2 className="h-5 w-5" />
             </div>
 
-            <h1 className="mt-5 text-xl font-bold tracking-tight text-[#1B212D]">
+            <h1 className="mt-5 text-xl font-bold tracking-tight text-[#101828]">
               This invoice is unavailable
             </h1>
-            <p className="mt-2 text-xs leading-relaxed text-[#787D86] sm:text-[13px]">
+            <p className="mt-2 text-xs leading-relaxed text-[#667085] sm:text-[13px]">
               The link you followed may have expired, been withdrawn by the issuing business, or contain a typo.
             </p>
 
-            <div className="mt-6 divide-y divide-[#F0F1F3] rounded-xl border border-[#EBECEE] bg-[#F8F9FA] px-4 text-xs">
+            <div className="mt-6 divide-y divide-[#F0F1F3] rounded-xl border border-[#EAECF0] bg-[#F9FAFB] px-4 text-xs">
               <div className="flex items-center justify-between gap-4 py-2.5">
-                <span className="text-[#787D86]">Status</span>
-                <span className="font-medium text-[#1B212D] tabular-nums">404 · Not found</span>
+                <span className="text-[#667085]">Status</span>
+                <span className="font-medium text-[#101828] tabular-nums">404 · Not found</span>
               </div>
               {token && (
                 <div className="flex items-center justify-between gap-4 py-2.5">
-                  <span className="shrink-0 text-[#787D86]">Reference</span>
+                  <span className="shrink-0 text-[#667085]">Reference</span>
                   <span className="truncate font-mono text-[11px] text-[#4B5563]">{token}</span>
                 </div>
               )}
             </div>
 
-            <p className="mt-5 text-[11px] leading-relaxed text-[#929EAE]">
+            <p className="mt-5 text-[11px] leading-relaxed text-[#667085]">
               If you expected to pay an invoice here, ask the sender to share an updated payment link.
             </p>
 
             <div className="mt-6 flex flex-wrap items-center gap-2.5 border-t border-[#F0F1F3] pt-5">
-              <Link to="/welcome" className={`${BTN_PRIMARY} flex-1 justify-center`}>
+              <Link to="/" className={`${BTN_PRIMARY} flex-1 justify-center`}>
                 Go to TynBook
               </Link>
               <button
                 type="button"
                 onClick={() => window.history.back()}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#EBECEE] bg-white px-4 py-2.5 text-xs font-semibold text-[#1B212D] transition hover:bg-[#F8F9FA]"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#EAECF0] bg-white px-4 py-2.5 text-xs font-semibold text-[#101828] transition hover:bg-[#F9FAFB]"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
                 Back
@@ -172,7 +208,7 @@ export function PublicInvoicePage() {
           </div>
         </main>
 
-        <footer className="mx-auto flex w-full max-w-3xl items-center justify-center text-[11px] text-[#929EAE]">
+        <footer className="mx-auto flex w-full max-w-3xl items-center justify-center text-[11px] text-[#667085]">
           Powered by TynBook · Verified Business Invoicing
         </footer>
       </div>
@@ -182,17 +218,17 @@ export function PublicInvoicePage() {
   const safePaystackUrl = sanitizeExternalUrl(invoice.business?.paystack_payment_link);
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-[#FAFAFA] px-3 py-6 sm:px-4 sm:py-12">
+    <div className="min-h-screen overflow-x-clip bg-[#F9FAFB] px-3 py-6 sm:px-4 sm:py-12">
       <div className="mx-auto w-full min-w-0 max-w-3xl space-y-5 sm:space-y-6">
         {authenticity?.verified_record && (
-          <div className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-[#CDEFD2] bg-[#F1FBEF] p-4 text-xs text-[#1E7E45] sm:px-5 sm:py-4">
+          <div className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-[#CDEFD2] bg-[#F4FBF7] p-4 text-xs text-[#067647] sm:px-5 sm:py-4">
             <div className="flex min-w-0 flex-1 items-start gap-2.5">
               <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0" />
               <div className="min-w-0 space-y-1">
-                <div className="break-words font-bold text-[#1B212D]">
+                <div className="break-words font-bold text-[#101828]">
                   Verified TynBook Document · {invoice.invoice_number}
                 </div>
-                <div className="break-words text-[#1E7E45]">
+                <div className="break-words text-[#0B5D38]">
                   Issuer: <strong>{authenticity.issuer_name}</strong>
                   {authenticity.issuer_tin && ` · TIN: ${authenticity.issuer_tin}`}
                   {authenticity.issuer_rc_number && ` · RC: ${authenticity.issuer_rc_number}`}
@@ -208,8 +244,8 @@ export function PublicInvoicePage() {
             <span
               className={`max-w-full break-all rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
                 authenticity.official_government_clearance
-                  ? 'border-[#CDEFD2] bg-white text-[#1E7E45]'
-                  : 'border-[#EBECEE] bg-white text-[#4B5563]'
+                  ? 'border-[#CDEFD2] bg-white text-[#067647]'
+                  : 'border-[#EAECF0] bg-white text-[#4B5563]'
               }`}
             >
               {authenticity.official_government_clearance
@@ -219,7 +255,7 @@ export function PublicInvoicePage() {
           </div>
         )}
 
-        <div className="min-w-0 overflow-x-auto rounded-2xl border border-[#EBECEE] bg-white p-4 shadow-xs sm:p-8">
+        <div className="min-w-0 overflow-x-auto rounded-2xl border border-[#EAECF0] bg-white p-4 shadow-xs sm:p-8">
           <DocumentTemplateSheet
             template={invoice.template}
             business={invoice.business}
@@ -231,19 +267,20 @@ export function PublicInvoicePage() {
         {invoice.early_discount_eligible &&
           (invoice.early_discount_potential_kobo ?? 0) > 0 &&
           invoice.balance_kobo > 0 && (
-            <div className="rounded-2xl border border-[#CDEFD2] bg-[#F1FBEF] p-4 text-xs text-[#1E7E45]">
+            <div className="rounded-2xl border border-[#CDEFD2] bg-[#F4FBF7] p-4 text-xs text-[#067647]">
               <strong>Early Payment Discount Available:</strong> Pay by{' '}
               <span className="font-semibold">{invoice.early_discount_deadline}</span> to save{' '}
               <span className="font-semibold tabular-nums">
-                {formatNaira(invoice.early_discount_potential_kobo ?? 0)}
+                {formatCurrency(invoice.early_discount_potential_kobo ?? 0, invoice.currency ?? 'NGN')}
               </span>{' '}
               ({invoice.early_discount_rate}% off — settle{' '}
               <span className="font-bold tabular-nums">
-                {formatNaira(
+                {formatCurrency(
                   Math.max(
                     0,
                     invoice.balance_kobo - (invoice.early_discount_potential_kobo ?? 0)
-                  )
+                  ),
+                  invoice.currency ?? 'NGN'
                 )}
               </span>
               ).
@@ -254,7 +291,7 @@ export function PublicInvoicePage() {
           <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800">
             <strong>Overdue Late Fee Included:</strong>{' '}
             <span className="font-semibold tabular-nums">
-              {formatNaira(invoice.late_fee_kobo ?? 0)}
+              {formatCurrency(invoice.late_fee_kobo ?? 0, invoice.currency ?? 'NGN')}
             </span>{' '}
             has been applied under the invoice late-payment policy.
           </div>
@@ -265,20 +302,20 @@ export function PublicInvoicePage() {
           <div className="grid min-w-0 gap-4 sm:gap-6 md:grid-cols-2">
             <div className={`${CARD_CLASS} min-w-0 space-y-4 rounded-2xl p-4 sm:p-6`}>
               <div className="flex items-center gap-2">
-                <Landmark className="h-4 w-4 shrink-0 text-[#29A073]" />
-                <h2 className="text-sm font-bold text-[#1B212D]">Option 1: Nigerian Bank Transfer</h2>
+                <Landmark className="h-4 w-4 shrink-0 text-[#0B5D38]" />
+                <h2 className="text-sm font-bold text-[#101828]">Option 1: Nigerian Bank Transfer</h2>
               </div>
               <div className={`${SUBTLE_PANEL_CLASS} min-w-0 space-y-2.5 p-3.5 text-sm sm:p-4`}>
                 <div className="min-w-0">
-                  <div className="text-xs text-[#787D86]">Bank</div>
-                  <div className="break-words font-semibold text-[#1B212D]">
+                  <div className="text-xs text-[#667085]">Bank</div>
+                  <div className="break-words font-semibold text-[#101828]">
                     {invoice.business?.bank_name || 'Not configured'}
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="text-xs text-[#787D86]">Account Number</div>
-                    <div className="break-all font-mono text-lg font-bold text-[#1B212D]">
+                    <div className="text-xs text-[#667085]">Account Number</div>
+                    <div className="break-all font-mono text-lg font-bold text-[#101828]">
                       {invoice.business?.account_number || '—'}
                     </div>
                   </div>
@@ -286,39 +323,72 @@ export function PublicInvoicePage() {
                     <button
                       type="button"
                       onClick={copyAccount}
-                      className="inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-lg border border-[#E5E7EB] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#1B212D] hover:bg-[#F8F9FA]"
+                      className="inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-lg border border-[#EAECF0] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#101828] hover:bg-[#F9FAFB]"
                     >
-                      {copiedAcct ? <Check className="h-3.5 w-3.5 text-[#29A073]" /> : <Copy className="h-3.5 w-3.5" />}
+                      {copiedAcct ? <Check className="h-3.5 w-3.5 text-[#0B5D38]" /> : <Copy className="h-3.5 w-3.5" />}
                       {copiedAcct ? 'Copied' : 'Copy'}
                     </button>
                   )}
                 </div>
                 <div className="min-w-0">
-                  <div className="text-xs text-[#787D86]">Account Name</div>
-                  <div className="break-words font-medium text-[#1B212D]">{invoice.business?.account_name}</div>
+                  <div className="text-xs text-[#667085]">Account Name</div>
+                  <div className="break-words font-medium text-[#101828]">{invoice.business?.account_name}</div>
                 </div>
               </div>
 
-              {safePaystackUrl && (
-                <a
-                  href={safePaystackUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={`${BTN_DARK} w-full text-center`}
-                >
-                  <CreditCard className="h-4 w-4 shrink-0" /> Pay Online via Paystack <ExternalLink className="h-3.5 w-3.5 shrink-0" />
-                </a>
+              {onlinePayment?.enabled && onlinePayment.provider ? (
+                <div className="space-y-2">
+                  <button
+                    type="button"
+                    disabled={startingCheckout}
+                    onClick={() => void handleOnlineCheckout(onlinePayment.provider ?? undefined)}
+                    className={`${BTN_DARK} w-full justify-center`}
+                  >
+                    <CreditCard className="h-4 w-4 shrink-0" />
+                    {startingCheckout
+                      ? 'Redirecting to checkout...'
+                      : `Pay Online via ${onlinePayment.provider === 'bachs' ? 'Bachs' : 'Paystack'}`}
+                  </button>
+                  {onlinePayment.available_providers.length > 1 && (
+                    <div className="flex flex-wrap gap-2">
+                      {onlinePayment.available_providers
+                        .filter((p) => p !== onlinePayment.provider)
+                        .map((alt) => (
+                          <button
+                            key={alt}
+                            type="button"
+                            disabled={startingCheckout}
+                            onClick={() => void handleOnlineCheckout(alt)}
+                            className="w-full rounded-lg border border-[#EAECF0] bg-white px-3 py-2 text-xs font-semibold text-[#344054] transition hover:bg-[#F9FAFB]"
+                          >
+                            Or pay with {alt === 'bachs' ? 'Bachs' : 'Paystack'}
+                          </button>
+                        ))}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                safePaystackUrl && (
+                  <a
+                    href={safePaystackUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={`${BTN_DARK} w-full text-center`}
+                  >
+                    <CreditCard className="h-4 w-4 shrink-0" /> Pay Online via Paystack <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                  </a>
+                )
               )}
             </div>
 
             <div className={`${CARD_CLASS} min-w-0 rounded-2xl p-4 sm:p-6`}>
-              <h2 className="text-sm font-bold text-[#1B212D]">Option 2: Submit Transfer Proof</h2>
-              <p className="mt-1 text-xs text-[#787D86]">
+              <h2 className="text-sm font-bold text-[#101828]">Option 2: Submit Transfer Proof</h2>
+              <p className="mt-1 text-xs text-[#667085]">
                 Already transferred? Enter your bank reference so the finance team can confirm quickly.
               </p>
 
               {submittedMsg && (
-                <div className="mt-3 flex items-start gap-2 rounded-lg border border-[#CDEFD2] bg-[#F1FBEF] p-3 text-xs font-medium text-[#1E7E45]">
+                <div className="mt-3 flex items-start gap-2 rounded-lg border border-[#CDEFD2] bg-[#F4FBF7] p-3 text-xs font-medium text-[#067647]">
                   <CheckCircle2 className="h-4 w-4 shrink-0" />
                   <span>{submittedMsg}</span>
                 </div>
@@ -379,18 +449,18 @@ export function PublicInvoicePage() {
 
         {invoice.payments && invoice.payments.length > 0 && (
           <div className={`${CARD_CLASS} min-w-0 rounded-2xl p-4 sm:p-6`}>
-            <h2 className="text-sm font-bold text-[#1B212D]">Recorded Payments</h2>
+            <h2 className="text-sm font-bold text-[#101828]">Recorded Payments</h2>
             <div className="mt-3 space-y-2.5">
               {invoice.payments.map((p) => (
                 <div
                   key={p.id}
-                  className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F1F2F4] pb-2.5 text-xs last:border-b-0 last:pb-0"
+                  className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EAECF0] pb-2.5 text-xs last:border-b-0 last:pb-0"
                 >
                   <div className="min-w-0 break-words">
-                    <span className="font-semibold text-[#1B212D] tabular-nums">
-                      {formatNaira(p.amount_kobo)}
+                    <span className="font-semibold text-[#101828] tabular-nums">
+                      {formatCurrency(p.amount_kobo, invoice.currency ?? 'NGN')}
                     </span>{' '}
-                    · <span className="break-all font-mono text-[#787D86]">{p.reference || p.method}</span>
+                    · <span className="break-all font-mono text-[#667085]">{p.reference || p.method}</span>
                     {p.status === 'confirmed' && p.receipt && (
                       <>
                         {' '}
@@ -399,7 +469,7 @@ export function PublicInvoicePage() {
                           href={`/r/${p.receipt.public_token}`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="break-all font-mono font-semibold text-[#29A073] hover:underline"
+                          className="break-all font-mono font-semibold text-[#0B5D38] hover:underline"
                         >
                           {p.receipt.receipt_number}
                         </a>
