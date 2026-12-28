@@ -26,3 +26,7 @@ dist-ssr
 .dockerignore
 .env
 Dockerfile
+
+# Isolated local MCP module (excluded from git push)
+src/modules/mcp/
+mcp-modules/
